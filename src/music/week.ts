@@ -159,7 +159,7 @@ export function arcOf(inst: Instrument, id = weekOf(inst)?.id, now = Date.now())
 /** The part a step of the arc works on, as the player reads it: "den Refrain" is said by the caller. */
 export function nextLabel(a: Arc): string {
   const n = a.next;
-  if (n.kind === 'learn') return L(`${a.parts[n.part].label}: line by line`, `${a.parts[n.part].label}: Zeile für Zeile`);
+  if (n.kind === 'learn') return L(`${a.parts[n.part].label}: line by line, each until it is all green`, `${a.parts[n.part].label}: Zeile für Zeile, jede bis alles grün ist`);
   if (n.kind === 'click') return L(`${a.parts[n.part].label}: in time, with the band`, `${a.parts[n.part].label}: im Takt, mit Band`);
   if (n.kind === 'whole') return L('The whole song, with the band', 'Der ganze Song, mit Band');
   return L('On the shelf', 'Im Regal');

@@ -568,7 +568,7 @@ const sections: [string, () => Promise<void>][] = [
       await page.waitForSelector('#cbox');
       check('session: the new part of the song is step 3, with a chord diagram for the fingers', (await text(page, '#eb')).includes('Step 3 of 4') && (await page.locator('#cbox circle').count()) >= 3, `${await page.locator('#cbox circle').count()} dots, ${await text(page, '#eb')}`);
       await page.waitForTimeout(600);
-      await press(page, 'n', 12, 380);
+      await press(page, 'n', 12, 700);
       await page.screenshot({ path: resolve(out, 'session-song.png') });
       await page.click('#nextstep');
       // the encore: tonight's night, with this week's chords, said in one line, played on the groove
@@ -707,6 +707,50 @@ const sections: [string, () => Promise<void>][] = [
       await page.waitForTimeout(200);
       check('chord check: a chord that already rings is asked for from memory, and S shows its shape', hidden && (await text(page, '#tip')).startsWith('How to hold Am') && (await page.locator('#box circle[fill]:not([fill="none"])').count()) >= 3, (await text(page, '#tip')).slice(0, 60));
       check('practice instrument: hardly any string had to be played twice to be heard', repeated() <= 2, `${repeated()} repeated`);
+      check('practice instrument: no script errors', errors.length === 0, errors.join(' | '));
+      await browser.close();
+    }
+  }],
+  ['2s', async () => {
+    // 2s. practice instrument path: in a session the song's line is practised until it is all green
+    {
+      const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+      const ringing = (c: string): [string, unknown] => ['chord:' + c, { level: 2, best: 10, last: Date.now(), tops: 0, strings: 6 }];
+      const { browser, page, errors } = await guitarPage({ weeks: { guitar: { id: 'amazing-grace-chords', start: today } }, skills: Object.fromEntries(['G', 'C', 'D', 'Em'].map(ringing)) });
+      await page.goto(base + '?autostart#/session/new');
+      // through the warm-up and the focus to the song (heard first, then its first line)
+      for (let k = 0; k < 10 && !((await page.locator('#cbox').count()) && /Line \d+ of/.test(await text(page, '#eb'))); k++) {
+        const on = page.locator('#sp-go, #nextstep, #skip').first();
+        // the change drill of the focus goes on with Space once its minute is stopped
+        if (await on.count()) await on.click();
+        else await page.keyboard.press('Space');
+        await page.waitForTimeout(1500);
+      }
+      const lineOf = async (): Promise<string> => /Line (\d+) of/.exec(await text(page, '#eb'))?.[1] ?? '';
+      const first = await lineOf();
+      // two right strums, one wrong, then right ones to the end of the line
+      await press(page, 'n', 2, 800);
+      await page.keyboard.press('w');
+      await page.waitForTimeout(800);
+      const slipSaid = await text(page, '#fbk');
+      let again = false;
+      for (let i = 0; i < 30 && !again; i++) {
+        await page.keyboard.press('n');
+        await page.waitForTimeout(800);
+        again = /same line again/.test(await text(page, '#fbk'));
+      }
+      await page.screenshot({ path: resolve(out, 'session-same-line.png') });
+      // the countdown runs out: the same line opens again
+      await page.waitForFunction(() => /strum 1 of/.test(document.querySelector('#eb')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => undefined);
+      check('session: a line played with a wrong chord is played again until it is all green, not left for the next', first !== '' && again && (await lineOf()) === first, `line ${first}: ${slipSaid} … → line ${await lineOf()} | ${await text(page, '#eb')}`);
+      // played clean this time: it sits, and the next line of the part follows
+      let sits = false;
+      for (let i = 0; i < 30 && !sits; i++) {
+        await page.keyboard.press('n');
+        await page.waitForTimeout(800);
+        sits = /sits\. Now line|Every line of this part sits/.test(await text(page, '#fbk'));
+      }
+      check('session: played clean, the line sits and the next line of the part follows', sits, await text(page, '#fbk'));
       check('practice instrument: no script errors', errors.length === 0, errors.join(' | '));
       await browser.close();
     }
