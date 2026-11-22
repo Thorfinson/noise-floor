@@ -548,18 +548,24 @@ const sections: [string, () => Promise<void>][] = [
       const playChord = async (): Promise<void> => {
         const strings = await page.locator('#tiles .tile:not(.skip)').count();
         const have = await page.locator('#tiles .tile.clean').count();
-        const gone = await page.locator('#tiles .tile').filter({ hasText: 'next time' }).count();
+        const gone = await page.locator('#tiles .tile').filter({ hasText: 'left out' }).count();
         for (let i = have + 1; i <= strings - gone; i++) await pressUntil(page, 'n', '#tiles .tile.clean', i, '#brief');
         await page.waitForFunction(() => /ring(s)? clean/.test(document.querySelector('#h1')?.textContent ?? ''), null, { timeout: 4000 }).catch(() => undefined);
       };
-      // a string that will not ring: after three tries it is left for next time, and the check goes on
-      for (let i = 0; i < 5 && !(await text(page, '#tiles')).includes('next time'); i++) {
+      // a string that will not ring: after three tries it is left out of this round, and the check goes on
+      for (let i = 0; i < 5 && !(await text(page, '#tiles')).includes('left out'); i++) {
         await page.keyboard.press('m');
         await page.waitForTimeout(1300);
       }
-      check('session: a string that will not ring is left for next time after three tries', (await text(page, '#tiles')).includes('next time'), (await text(page, '#tiles')).replace(/\s+/g, ' '));
+      check('session: a string that will not ring is left out after three tries', (await text(page, '#tiles')).includes('left out'), (await text(page, '#tiles')).replace(/\s+/g, ' '));
       await playChord();
       check('session: the chord ends with what rang, without getting stuck', /\d of \d strings ring clean/.test(await text(page, '#h1')), await text(page, '#h1'));
+      // not all of it rang: the step is there to make it ring, so the chord comes again, from the first string
+      check('session: a chord that did not ring clean comes again, round 2 of 3, not the next step', /round 2 of 3/.test(await text(page, '#tip')) && /once more/.test(await text(page, '#fwdl')), `${await text(page, '#tip')} | ${await text(page, '#fwdl')}`);
+      await page.keyboard.press('ArrowRight');
+      await page.waitForFunction(() => document.querySelectorAll('#tiles .tile.clean').length === 0, null, { timeout: 4000 }).catch(() => undefined);
+      await playChord();
+      check('session: rung clean in the second round, the chord is done and the session goes on', /All \d strings clean/.test(await text(page, '#tip')) && /^Next step$/.test(await text(page, '#fwdl')), `${await text(page, '#tip')} | ${await text(page, '#fwdl')}`);
       await page.keyboard.press('ArrowRight');
       // a song not begun yet is heard first: its words and chords on show, the lesson one press away
       const heardFirst = await page.waitForSelector('.sp-pre', { timeout: 6000 }).then(() => true).catch(() => false);
@@ -2381,6 +2387,10 @@ const sections: [string, () => Promise<void>][] = [
       }
       check('voice: a phrase sung note by note is done, its speed measured, with no slip for staying on a note a moment', (await h1()).includes('Phrase done') && /% of full speed, no slips/.test(await text(page, '#fbk')), `${await h1()} | ${await text(page, '#fbk')}`);
       await page.screenshot({ path: resolve(out, 'voice-song.png') });
+      // in a session the song is sung phrase by phrase until each sits: one phrase is not the end of it
+      const onward = await text(page, '#fbk');
+      await page.waitForFunction(() => /^Sing /.test(document.querySelector('#h1')?.textContent ?? ''), null, { timeout: 6000 }).catch(() => undefined);
+      check('voice: in a session a phrase that sits leads to the next one that does not, one not yet flowing comes again; the step goes on', /Phrase 1 sits\. Now phrase 2|a little more flowing/.test(onward) && !/for today/.test(onward) && (await page.locator('#lane').count()) === 1 && /Phrase [12] of/.test(await text(page, '#eb')), `${onward} | ${await text(page, '#eb')}`);
 
       // the same song with the click: each note judged by where the voice lay in it
       await page.goto(base + '?autostart#/sing/ode-to-joy~voice/2');

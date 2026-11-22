@@ -61,17 +61,12 @@ export const home: Screen = (root) => {
       L(`${piece.title}: ${describe(pieceMaterial(piece)).toLowerCase()}`, `${piece.title}: ${describe(pieceMaterial(piece))}`);
   const intro = voice
     ? L(
-        'The app leads you through it. First it finds your range: a low note and a high one, both comfortable, and every song is moved into it. Then come five tones to sing back, a short game of sung patterns and two phrases of a song, with its words or in solfège (do re mi). Any octave counts. Nothing starts before you are ready, and nothing leaves your computer.',
-        'Die App führt dich hindurch. Zuerst findet sie deinen Umfang: einen tiefen und einen hohen Ton, beide bequem, und jeder Song wird hineingelegt. Dann kommen fünf Töne zum Nachsingen, ein kurzes Spiel mit gesungenen Mustern und zwei Phrasen eines Songs, mit Text oder in Solmisation (do re mi). Jede Oktave zählt. Nichts beginnt, bevor du bereit bist, und nichts verlässt deinen Computer.',
-      )
-    : piano
-    ? L(
-        'The app leads you through it. It listens to how your piano is tuned and gets the hand ready for the piece of the day: a short game for the fingers before a tune, the chords key by key before a piece of chords. Then come two phrases of the piece. Nothing starts before you are ready. You need the piano and the microphone, nothing else.',
-        'Die App führt dich hindurch. Sie hört, wie dein Klavier gestimmt ist, und macht die Hand bereit für das Stück des Tages: ein kurzes Spiel für die Finger vor einer Melodie, die Akkorde Taste für Taste vor einem Stück aus Akkorden. Dann kommen zwei Phrasen des Stücks. Nichts beginnt, bevor du bereit bist. Du brauchst das Klavier und das Mikrofon, sonst nichts.',
+        'The app leads you through it. First it finds your range: a low note and a high one, both comfortable, and every song is moved into it. Then come five tones to sing back, a short game of sung patterns and a song, phrase by phrase, each until it sits, with its words or in solfège (do re mi). Any octave counts. Nothing starts before you are ready, and nothing leaves your computer.',
+        'Die App führt dich hindurch. Zuerst findet sie deinen Umfang: einen tiefen und einen hohen Ton, beide bequem, und jeder Song wird hineingelegt. Dann kommen fünf Töne zum Nachsingen, ein kurzes Spiel mit gesungenen Mustern und ein Song, Phrase für Phrase, jede, bis sie sitzt, mit Text oder in Solmisation (do re mi). Jede Oktave zählt. Nichts beginnt, bevor du bereit bist, und nichts verlässt deinen Computer.',
       )
     : L(
-        'The app leads you through it. It tunes the guitar with you and checks the chords of today\'s lines string by string. Then come a short game with those chords and two lines of the song. The hard chord waits at the end, if you like. Nothing starts before you are ready.',
-        'Die App führt dich hindurch. Sie stimmt die Gitarre mit dir und prüft die Akkorde der heutigen Zeilen Saite für Saite. Dann kommen ein kurzes Spiel mit diesen Akkorden und zwei Zeilen des Songs. Der schwere Akkord wartet am Ende, wenn du magst. Nichts beginnt, bevor du bereit bist.',
+        'The app leads you through it. It listens to how your piano is tuned and gets the hand ready for the piece of the day: a short game for the fingers before a tune, the chords key by key before a piece of chords. Then comes the piece, phrase by phrase, each until it sits. Nothing starts before you are ready. You need the piano and the microphone, nothing else.',
+        'Die App führt dich hindurch. Sie hört, wie dein Klavier gestimmt ist, und macht die Hand bereit für das Stück des Tages: ein kurzes Spiel für die Finger vor einer Melodie, die Akkorde Taste für Taste vor einem Stück aus Akkorden. Dann kommt das Stück, Phrase für Phrase, jede, bis sie sitzt. Nichts beginnt, bevor du bereit bist. Du brauchst das Klavier und das Mikrofon, sonst nichts.',
       );
   // the ids in a link may come from a song of the player's own (or a backup): escaped like any text
   const link = (href: string, label: string): string => `<a class="hb" href="#/${esc(href)}">${esc(label)}</a>`;

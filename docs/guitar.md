@@ -2,15 +2,20 @@
 
 ## The session
 
-1. **Tune up.** Pluck any string: the app sees which one it is, says which way to turn, and ticks it off when it is in tune. Any string can be tuned at any time; a ticked string is measured again whenever it is plucked, and loses its tick when it has gone off (as it does when the wrong peg was turned). <kbd>←</kbd> <kbd>→</kbd> or a click pick a string by hand, for one so far off that it sounds like its neighbour.
-2. **An old song, from cold**, when one is due (see [Levels](levels.md#songs-that-come-back)): two lines of a song you can already play, at full speed, with no run-up.
-3. **Chord check.** Three open chords a session, with the fingering in a diagram and in words: first the ones today's lines of the song need, then other new ones, easiest first (Em, Am, E, A, D, C, G, Dm), then the ones whose time has come to be confirmed again, then the ones that need it most. Hold the chord and pluck one string at a time: each is called clean, muted, buzzing, or the wrong string. A string that will not ring is left for next time after three tries; <kbd>←</kbd> goes back a string, <kbd>→</kbd> skips one. A chord that already rings is asked for from memory: its picture stays hidden until you press S or a string does not ring.
-4. **One change, then the game.** The session takes the change that is furthest from 30 a minute, has you make it without a clock (the app waits and says how: which fingers stay down, which keep their shape and move together), then counts it over one calm minute, and only then starts a short run of chord changes with chords that have already rung clean.
-5. **By ear, or the strumming hand.** Three motifs of the song to play back before its tab is shown (for a song of strummed chords: three chords you know, told apart by their sound). When the song's strumming pattern is new and its chords already ring, the strumming trainer takes this place: a new chord never comes together with a new pattern. On a day with an old song from cold, this step is left out.
-6. **The song.** Two lines of the song you are learning. A song not begun yet is heard first: its tune over its chords, the words lighting up as they are sung; then its first line.
-7. **The hard chord**, last and optional: a barre chord the song needs, otherwise the next one on the way to F♯m and Bm.
+The session is built round **the song of the week**: you pick it from three on **Today** (or on any song's page), and over the week its parts are learned, then played in time with the band, then the whole song goes on your shelf.
 
-**Only 5 minutes** on the start page is the first step and the song; it counts as fully as the whole session.
+1. **Warm up.** Tune in passing: pluck each string once, and only a string that is off asks for more. Any string can be tuned at any time; <kbd>←</kbd> <kbd>→</kbd> or a click pick one by hand, for a string so far off that it sounds like its neighbour. Then music straight away: an old song from cold when one is due (see [Levels](levels.md#songs-that-come-back): two lines at full speed, no run-up, measured), else a song from your shelf in the groove, else three rounds of this week's song with the band. Nothing else in the warm-up is measured.
+2. **The focus**, one thing from the part that comes next, with its reason in the title: a chord it needs that does not ring yet, else its strumming pattern when that is new, else its slowest change (once without a clock, then one calm minute), else three of its motifs by ear.
+   - **The chord check** holds the chord and plucks one string at a time: each is called clean, muted, buzzing, or the wrong string, with what to change. A string that will not ring after three tries is left out of the round; <kbd>←</kbd> goes back a string, <kbd>→</kbd> skips one. A chord that did not ring clean comes again from its first string, up to three rounds; then it rests until next time. A chord that already rings is asked for from memory: its picture stays hidden until you press S or a string does not ring.
+   - **The strumming trainer** ends when the pattern has gone up a level, or after twelve takes: the hand learns a pattern over days.
+3. **The song of the week**, the next part on its rung. A song not begun yet is heard first: its tune over its chords, the words lighting up as they are sung.
+   - **Line by line, without a clock:** each line until it is all green. A line played with a slip comes again; one that sits leads to the next line of the part that does not; the step ends when the whole part sits, or after fourteen lines for one day. A line that will not sit after four tries rests until tomorrow, so the step never gets stuck.
+   - **With the click:** every line of the part once clean; a line that fell apart is played again (first the bar where it did, alone, and slower after two that fell apart badly). A line that fails eight times rests until tomorrow.
+   - **The whole song**, once every part sits in time: from start to end with the band, recorded; one that was not clean gets a second go, then the next is tomorrow.
+4. **The encore:** tonight's game with this week's chords; once the song is on the shelf, the whole song with the band.
+5. **The barre project**, last and optional, when you have begun one: two minutes a day on its chord, for thirty days.
+
+Every move the app makes by itself shows a countdown, and <kbd>Esc</kbd> stays where you are. **Only 5 minutes** on the start page is the warm-up and the song, with the song's step kept to six lines; it counts as fully as the whole session.
 
 ## A song's page
 

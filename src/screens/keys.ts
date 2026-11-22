@@ -57,6 +57,14 @@ export const keyCheck: Screen = (root, ids, ctx) => {
   let advice = false;
   /** a chord that already rings is first asked for from memory: its keys stay unmarked until asked for or needed */
   let shown = true;
+  /**
+   * In a session a chord that did not ring clean is checked once more from the start, up to three rounds:
+   * the step is there to make it ring, not to look at it once. After the third it rests until next time.
+   */
+  const rounds = new Map<string, number>();
+  const ROUNDS = 3;
+  /** the chord just checked comes again */
+  let again = false;
 
   root.innerHTML = frame(
     `<b>${L('Chord check', 'Akkord-Check')}</b> · <span id="cname"></span>`,
@@ -70,7 +78,7 @@ export const keyCheck: Screen = (root, ids, ctx) => {
      </div>`,
     `<div class="grp"><button class="btn" id="again">${L('Start over', 'Von vorn')} <kbd>R</kbd></button><button class="btn" id="back">${icon('left')}${L('Back a key', 'Eine Taste zurück')} <kbd>←</kbd></button><button class="btn" id="fwd"><span id="fwdl"></span> <kbd>→</kbd></button>${nextStep(ctx)}</div>${
       ctx
-        ? `<p class="auto">${L('No clock. A key that will not ring after three tries is left for next time.', 'Keine Uhr. Eine Taste, die nach drei Versuchen nicht klingt, bleibt fürs nächste Mal.')}</p>`
+        ? `<p class="auto">${L('No clock. A key that will not ring after three tries is left out; then the chord comes again, up to three rounds.', 'Keine Uhr. Eine Taste, die nach drei Versuchen nicht klingt, wird ausgelassen; dann kommt der Akkord noch einmal, bis zu drei Runden.')}</p>`
         : `<nav class="chords" aria-label="${L('Chord', 'Akkord')}">${[...KEY_CHORDS, ...KEY_CHORDS_ON]
             .map((c) => `<a href="#/keys/${encodeURIComponent(c)}" aria-current="${c === chord.id}">${esc(pianoChord(c).name)}</a>`)
             .join('')}</nav>`
@@ -137,11 +145,11 @@ export const keyCheck: Screen = (root, ids, ctx) => {
       .map((label, i) => {
         const res = results[i];
         const now = !done && i === at;
-        const word = now ? (res && res !== 'clean' ? (res === 'muted' ? L('short', 'kurz') : L('again', 'nochmal')) : L('now', 'jetzt')) : res === 'clean' ? L('clean', 'sauber') : left.has(i) ? L('next time', 'nächstes Mal') : res ? (res === 'muted' ? L('short', 'kurz') : L('not it', 'falsch')) : L('next', 'kommt noch');
+        const word = now ? (res && res !== 'clean' ? (res === 'muted' ? L('short', 'kurz') : L('again', 'nochmal')) : L('now', 'jetzt')) : res === 'clean' ? L('clean', 'sauber') : left.has(i) ? L('left out', 'ausgelassen') : res ? (res === 'muted' ? L('short', 'kurz') : L('not it', 'falsch')) : L('next', 'kommt noch');
         return `<div class="tile ${now ? 'now ' + (res ?? '') : (res ?? '')}" role="listitem"><b>${label}</b><span>${word}</span></div>`;
       })
       .join('');
-    $('#fwdl', root).textContent = !done ? (all ? L('Skip this', 'Überspringen') : L('Skip this key', 'Taste überspringen')) : nextName() ? L(`Next chord: ${nextName()}`, `Nächster Akkord: ${nextName()}`) : ctx ? L('Next step', 'Nächster Schritt') : L('Once more', 'Noch einmal');
+    $('#fwdl', root).textContent = !done ? (all ? L('Skip this', 'Überspringen') : L('Skip this key', 'Taste überspringen')) : again ? L(`${chord.name} once more`, `Noch einmal ${chord.name}`) : nextName() ? L(`Next chord: ${nextName()}`, `Nächster Akkord: ${nextName()}`) : ctx ? L('Next step', 'Nächster Schritt') : L('Once more', 'Noch einmal');
     // a chord that is through stays through: going back into it would let a replay count twice
     $<HTMLButtonElement>('#back', root).disabled = at === 0 || done;
     const l = engine.listener;
@@ -164,6 +172,7 @@ export const keyCheck: Screen = (root, ids, ctx) => {
   function start(k = q): void {
     stopTimer(timer);
     q = k;
+    again = false;
     chord = queue[q];
     n = chord.midis.length + 1;
     at = 0;
@@ -180,7 +189,8 @@ export const keyCheck: Screen = (root, ids, ctx) => {
   /** What comes after a chord: the next of today's chords, the next step of the session, or the same chord again. */
   function onward(): void {
     stopTimer(timer);
-    if (q + 1 < queue.length) start(q + 1);
+    if (again) start(q);
+    else if (q + 1 < queue.length) start(q + 1);
     else if (ctx) ctx.next();
     else if (stageCheck) location.hash = '/progress';
     else start(q);
@@ -190,7 +200,10 @@ export const keyCheck: Screen = (root, ids, ctx) => {
   function finishChord(time: number): void {
     const clean = cleanCount();
     const key = chordKey(chord.id, true);
-    const after = nextName() ? L(`Next: ${nextName()}.`, `Als Nächstes: ${nextName()}.`) : ctx ? L(`Next: ${ctx.after}.`, `Als Nächstes: ${ctx.after}.`) : L('It starts over in a moment.', 'Gleich geht es von vorn los.');
+    const round = (rounds.get(chord.id) ?? 0) + 1;
+    rounds.set(chord.id, round);
+    again = !!ctx && !(clean === n && !left.size && startT >= 0) && round < ROUNDS;
+    const after = again ? L(`Once more from the first key: round ${round + 1} of ${ROUNDS}.`, `Noch einmal von der ersten Taste: Runde ${round + 1} von ${ROUNDS}.`) : nextName() ? L(`Next: ${nextName()}.`, `Als Nächstes: ${nextName()}.`) : ctx ? L(`Next: ${ctx.after}.`, `Als Nächstes: ${ctx.after}.`) : L('It starts over in a moment.', 'Gleich geht es von vorn los.');
     if (clean === n && !left.size && startT >= 0) {
       passed.add(chord.id);
       const secs = time - startT;
@@ -199,7 +212,7 @@ export const keyCheck: Screen = (root, ids, ctx) => {
     } else {
       store.skills.record(key, Infinity, Date.now(), Math.min(5, Math.round((clean / n) * 6)));
       const missing = [...chord.midis.map(plain), L('the chord as a whole', 'der Akkord als Ganzes')].filter((_, i) => results[i] !== 'clean');
-      tip = L(`${missing.join(', ')}: not there yet. That is normal for a chord that is new to the hand; it comes back next time. ${after}`, `${missing.join(', ')}: noch nicht so weit. Das ist normal bei einem Akkord, der für die Hand neu ist; beim nächsten Mal kommt er wieder dran. ${after}`);
+      tip = again ? L(`${missing.join(', ')}: not there yet. ${after}`, `${missing.join(', ')}: noch nicht so weit. ${after}`) : L(`${missing.join(', ')}: not there yet. That is normal for a chord that is new to the hand; it comes back next time. ${after}`, `${missing.join(', ')}: noch nicht so weit. Das ist normal bei einem Akkord, der für die Hand neu ist; beim nächsten Mal kommt er wieder dran. ${after}`);
     }
     if (stageCheck && q === queue.length - 1) {
       const t = stageTally(asked, passed);
@@ -209,7 +222,7 @@ export const keyCheck: Screen = (root, ids, ctx) => {
         : L(`${t.passed} of ${t.of} chords rang clean in a row. The stage is confirmed when all of them do; the ones that did not are on the path.`, `${t.passed} von ${t.of} Akkorden ${t.passed === 1 ? 'hat' : 'haben'} in einem Zug sauber geklungen. Die Etappe ist bestätigt, wenn alle es tun; die übrigen findest du auf dem Weg.`);
     }
     store.save();
-    timer = later(guided ? 4000 : 6000, onward, q + 1 < queue.length ? L(`the next chord, ${queue[q + 1].name}`, `der nächste Akkord, ${queue[q + 1].name}`) : ctx ? ctx.after : stageCheck ? L('the path', 'der Weg') : L(`${chord.name} once more`, `noch einmal ${chord.name}`));
+    timer = later(guided ? 4000 : 6000, onward, again ? L(`${chord.name} once more`, `noch einmal ${chord.name}`) : q + 1 < queue.length ? L(`the next chord, ${queue[q + 1].name}`, `der nächste Akkord, ${queue[q + 1].name}`) : ctx ? ctx.after : stageCheck ? L('the path', 'der Weg') : L(`${chord.name} once more`, `noch einmal ${chord.name}`));
   }
 
   /** Leaves the key (or the whole chord) that is being checked. */
@@ -242,7 +255,7 @@ export const keyCheck: Screen = (root, ids, ctx) => {
       if (guided && tries[i] >= TRIES) {
         skip(time);
         if (at < n) {
-          tip = L(`${i < chord.midis.length ? plain(chord.midis[i]) : 'The whole chord'} is left for next time. On with ${at < chord.midis.length ? plain(chord.midis[at]) : 'the whole chord'}.`, `${i < chord.midis.length ? plain(chord.midis[i]) : 'Der ganze Akkord'} bleibt fürs nächste Mal. Weiter mit ${at < chord.midis.length ? plain(chord.midis[at]) : 'dem ganzen Akkord'}.`);
+          tip = L(`${i < chord.midis.length ? plain(chord.midis[i]) : 'The whole chord'} is left out this round. On with ${at < chord.midis.length ? plain(chord.midis[at]) : 'the whole chord'}.`, `${i < chord.midis.length ? plain(chord.midis[i]) : 'Der ganze Akkord'} bleibt in dieser Runde aus. Weiter mit ${at < chord.midis.length ? plain(chord.midis[at]) : 'dem ganzen Akkord'}.`);
           advice = false;
         }
       }

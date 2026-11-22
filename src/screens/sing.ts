@@ -457,6 +457,8 @@ export const holdTone: Screen = (root, _params, ctx) => {
   let timer = 0;
   let trail: { u: number; midi: number }[] = [];
   const tol = store.settings.voiceTol;
+  /** in a session a hold too short to measure is tried again, up to three times, before the session goes on */
+  let attempts = 0;
 
   root.innerHTML = frame(
     `<b>${L('Hold a tone', 'Einen Ton halten')}</b>`,
@@ -523,7 +525,8 @@ export const holdTone: Screen = (root, _params, ctx) => {
         : L('The voice has to stay on the note for a few seconds. Breathe in first, then sing.', 'Die Stimme muss ein paar Sekunden auf dem Ton bleiben. Erst einatmen, dann singen.');
     say(held.length >= 20 ? 'good' : 'info', `${held.length >= 20 ? icon('check') : ''}${news}`);
     draw();
-    if (ctx) timer = later(6000, ctx.next, ctx.after);
+    attempts++;
+    if (ctx) timer = held.length >= 20 || attempts >= 3 ? later(6000, ctx.next, ctx.after) : later(4000, play, L('the tone once more', 'der Ton noch einmal'));
   }
 
   function onFrame(f: Frame): void {
@@ -628,6 +631,29 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
   let tempo = review?.relearn ? 85 : stage === 1 ? (TEMPOS.find((t) => t >= 50 && t > (store.skills.get(sungPhraseKey(song, line))?.best ?? 0)) ?? 100) : 50;
   let mode: { stop: () => void; frame: (f: Frame) => void; onset: (t: number) => void; toggle: () => void } | null = null;
   let linesDone = 0;
+  /**
+   * In a session a phrase is sung until it sits (at most a few tries), then the next one that does not sit;
+   * the step ends when every phrase sits, or after enough phrases for one day. A phrase that will not sit
+   * today rests until tomorrow: never a trap. Outside a session the singer chooses.
+   */
+  const tries = { line: -1, n: 0 };
+  const clickTries = { line: -1, n: 0 };
+  /** with the click, in a session: the phrases sung clean in this step */
+  const cleanToday = new Set<number>();
+  const rested = new Set<number>();
+  let wholeTakes = 0;
+  const TRIES = 4;
+  const ENOUGH = ctx?.short ? 6 : 12;
+  /** the next phrase after this one (round the song) for which `open` holds */
+  const nextOpen = (li: number, open: (k: number) => boolean): number | undefined => {
+    const ks = lines.map((_, k) => k);
+    return [...ks.slice(li + 1), ...ks.slice(0, li)].find(open);
+  };
+  const phraseNo = (k: number): string => L(`phrase ${k + 1}`, `Phrase ${k + 1}`);
+  const restedSaid = (): string => {
+    const ks = [...rested].sort((a, b) => a - b);
+    return L(`The other phrases sit; ${ks.map(phraseNo).join(' and ')} ${ks.length > 1 ? 'come' : 'comes'} again tomorrow.`, `Die anderen Phrasen sitzen; ${ks.map(phraseNo).join(' und ')} ${ks.length > 1 ? 'kommen' : 'kommt'} morgen wieder.`);
+  };
   let voice: number | null = null;
   let lastT = -1;
 
@@ -722,12 +748,43 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
       const speed = took > 0 && written > 0 ? (written / took) * 100 : 0;
       const news = !slips && speed > 0 ? levelNews([store.skills.record(sungPhraseKey(song, line), speed, Date.now())]) : '';
       linesDone++;
-      store.progress[song.id] = (line + 1) % n;
+      let leave = false;
+      let target = line + 1;
+      let then = L('Next phrase in a moment.', 'Gleich die nächste Phrase.');
+      if (ctx) {
+        // the phrase sits: sung without a slip, at half speed or more
+        const sitsNow = !slips && level(line) >= 1;
+        tries.n = tries.line === line ? tries.n + 1 : 1;
+        tries.line = line;
+        const open = nextOpen(line, (k) => level(k) < 1 && !rested.has(k));
+        if (linesDone >= ENOUGH) {
+          leave = true;
+          then = L('Enough for today: it will be there tomorrow.', 'Genug für heute: Morgen ist es noch da.');
+        } else if (sitsNow && open === undefined) {
+          leave = true;
+          then = rested.size ? restedSaid() : L('Every phrase of the song sits.', 'Jede Phrase des Songs sitzt.');
+        } else if (sitsNow) {
+          target = open!;
+          then = L(`Phrase ${line + 1} sits. Now ${phraseNo(target)}.`, `Phrase ${line + 1} sitzt. Jetzt ${phraseNo(target)}.`);
+        } else if (tries.n >= TRIES) {
+          rested.add(line);
+          if (open === undefined) {
+            leave = true;
+            then = L('This phrase needs more time: tomorrow it starts here.', 'Diese Phrase braucht noch Zeit: Morgen geht es hier weiter.');
+          } else {
+            target = open;
+            then = L(`This phrase rests until tomorrow. Now ${phraseNo(target)}.`, `Diese Phrase ruht bis morgen. Jetzt ${phraseNo(target)}.`);
+          }
+        } else {
+          target = line;
+          then = slips ? L('The same phrase again, until it sits.', 'Noch einmal dieselbe Phrase, bis sie sitzt.') : L('Clean. Once more, a little more flowing.', 'Sauber. Noch einmal, etwas flüssiger.');
+        }
+        store.progress[song.id] = leave ? (open ?? line) : target;
+      } else store.progress[song.id] = (line + 1) % n;
       store.save();
-      const leave = !!ctx && linesDone >= 2;
-      say('good', `${icon('check')}${speed ? L(`${Math.round(speed)}% of full speed, `, `${Math.round(speed)}% vom vollen Tempo, `) : ''}${slips ? L(`${slips} ${slips === 1 ? 'slip' : 'slips'}`, `${slips} ${slips === 1 ? 'Patzer' : 'Patzer'}`) : L('no slips', 'keine Patzer')}.${news} ${leave ? L('That is the song for today.', 'Das war der Song für heute.') : L('Next phrase in a moment.', 'Gleich die nächste Phrase.')}`);
+      say('good', `${icon('check')}${speed ? L(`${Math.round(speed)}% of full speed, `, `${Math.round(speed)}% vom vollen Tempo, `) : ''}${slips ? L(`${slips} ${slips === 1 ? 'slip' : 'slips'}`, `${slips} ${slips === 1 ? 'Patzer' : 'Patzer'}`) : L('no slips', 'keine Patzer')}.${news} ${then}`);
       draw();
-      timer = later(2800, () => (leave ? ctx!.next() : go(line + 1)), leave ? ctx!.after : L('the next phrase', 'die nächste Phrase'));
+      timer = later(2800, () => (leave ? ctx!.next() : go(target)), leave ? ctx!.after : target === line ? L('the same phrase again', 'noch einmal dieselbe Phrase') : phraseNo(((target % n) + n) % n));
     }
     say('info', L('Read left to right. A higher bar is a higher note.', 'Von links nach rechts lesen. Ein höherer Balken ist ein höherer Ton.'));
     draw();
@@ -778,6 +835,8 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
     };
   }
 
+  /** in a session, with the click: the phrase to go on with after this take (-1: the next, or the same again) */
+  let clickTo = -1;
   /** Rungs 2 and 3: with the click. A note counts when the voice lay on it for most of its length. */
   function clickMode(): typeof mode {
     const whole = stage === 2 && !review;
@@ -918,17 +977,42 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
         review = null;
       } else if (whole) {
         store.progress[song.id] = 0;
-        leave = !!ctx;
-        then = clean ? L('That is the whole song at full speed.', 'Das war der ganze Song im vollen Tempo.') : L('Press R or Space to sing it again.', 'Drück R oder die Leertaste, um ihn nochmal zu singen.');
+        wholeTakes++;
+        // in a session a take that was not clean gets a second go, then it is tomorrow's
+        leave = !!ctx && (clean || wholeTakes >= 2);
+        then = clean ? L('That is the whole song at full speed.', 'Das war der ganze Song im vollen Tempo.') : leave ? L('The next go is tomorrow.', 'Der nächste Versuch ist morgen.') : ctx ? L('One more go: press Space when you are ready.', 'Noch ein Versuch: Drück die Leertaste, wenn du bereit bist.') : L('Press R or Space to sing it again.', 'Drück R oder die Leertaste, um ihn nochmal zu singen.');
       } else if (clean) {
         linesDone++;
+        clickTries.n = 0;
         store.progress[song.id] = (line + 1) % n;
-        leave = !!ctx && linesDone >= 2;
         if (line === n - 1 && tempo < 100) tempo = TEMPOS[TEMPOS.indexOf(tempo) + 1] ?? 100;
-        then = leave ? L('That is it for today.', 'Das war es für heute.') : L('Next phrase.', 'Nächste Phrase.');
+        if (ctx) {
+          // every phrase once clean with the click, then the step is done
+          cleanToday.add(line);
+          const open = nextOpen(line, (k) => !cleanToday.has(k) && !rested.has(k));
+          leave = open === undefined || linesDone >= ENOUGH;
+          if (!leave) clickTo = open!;
+          then = leave ? (open !== undefined ? L('Enough for today: it will be there tomorrow.', 'Genug für heute: Morgen ist es noch da.') : rested.size ? restedSaid() : L('Every phrase went clean with the click.', 'Jede Phrase lief sauber mit Klick.')) : L(`Clean. Now ${phraseNo(open!)}.`, `Sauber. Jetzt ${phraseNo(open!)}.`);
+          store.progress[song.id] = open ?? line;
+        } else then = L('Next phrase.', 'Nächste Phrase.');
       } else {
         if (hits + close < 0.6 * notes.length && tempo > TEMPOS[0]) tempo = TEMPOS[Math.max(0, TEMPOS.indexOf(tempo) - 1)];
         then = L('Once more.', 'Nochmal.');
+        if (ctx) {
+          clickTries.n = clickTries.line === line ? clickTries.n + 1 : 1;
+          clickTries.line = line;
+          if (clickTries.n >= 2 * TRIES) {
+            rested.add(line);
+            const open = nextOpen(line, (k) => !cleanToday.has(k) && !rested.has(k));
+            if (open === undefined) {
+              leave = true;
+              then = L('This phrase needs more time: tomorrow it starts here.', 'Diese Phrase braucht noch Zeit: Morgen geht es hier weiter.');
+            } else {
+              clickTo = open;
+              then = L(`This phrase rests until tomorrow. Now ${phraseNo(open)}.`, `Diese Phrase ruht bis morgen. Jetzt ${phraseNo(open)}.`);
+            }
+          }
+        }
       }
       if (enlist('voice', song.id)) then += L(` New in your repertoire: it comes back in ${REVIEW_DAYS[0]} days, from cold.`, ` Neu in deinem Repertoire: Er kommt in ${REVIEW_DAYS[0]} Tagen wieder, aus dem Stand.`);
       store.save();
@@ -937,8 +1021,12 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
       $('#h1', root).textContent = clean ? L('Clean.', 'Sauber.') : L(`${hits} of ${notes.length}.`, `${hits} von ${notes.length}.`);
       if (leave) timer = later(3200, ctx!.next, ctx!.after);
       else if (visit) $('#pause span', root).textContent = L('Play', 'Start');
-      else if (!whole) timer = later(2600, () => go(clean ? line + 1 : line), clean ? L('the next phrase', 'die nächste Phrase') : L('the same phrase again', 'noch einmal dieselbe Phrase'));
-      else $('#pause span', root).textContent = L('Play', 'Start');
+      else if (!whole) {
+        // in a session the next phrase is the next one not yet clean; outside it, simply the next
+        const to = clickTo >= 0 ? clickTo : clean ? line + 1 : line;
+        clickTo = -1;
+        timer = later(2600, () => go(to), to === line ? L('the same phrase again', 'noch einmal dieselbe Phrase') : phraseNo(((to % n) + n) % n));
+      } else $('#pause span', root).textContent = L('Play', 'Start');
     }
     begin();
     return {

@@ -90,6 +90,14 @@ export const chordCheck: Screen = (root, ids, ctx) => {
   let advice = false;
   /** a chord that already rings is first asked for from memory: its picture stays hidden until asked for or needed */
   let shown = true;
+  /**
+   * In a session a chord that did not ring clean is checked once more from the start, up to three rounds:
+   * the step is there to make it ring, not to look at it once. After the third it rests until next time.
+   */
+  const rounds = new Map<string, number>();
+  const ROUNDS = 3;
+  /** the chord just checked comes again */
+  let again = false;
 
   // the rule of the guided check is said the first two times
   const showRule = hintFresh('chordcheck');
@@ -106,7 +114,7 @@ export const chordCheck: Screen = (root, ids, ctx) => {
      </div>`,
     `<div class="grp"><button class="btn" id="again">${L('Start over', 'Von vorn')} <kbd>R</kbd></button><button class="btn" id="back">${icon('left')}${L('Back a string', 'Eine Saite zurück')} <kbd>←</kbd></button><button class="btn" id="fwd"><span id="fwdl"></span> <kbd>→</kbd></button>${nextStep(ctx)}</div>${
       ctx
-        ? `<p class="auto"${!ids.includes('stay') && !showRule ? ' hidden' : ''}>${ids.includes('stay') ? L('Optional. A barre takes weeks, not minutes: a few tries a day do more than one long fight.', 'Freiwillig. Ein Barré braucht Wochen, nicht Minuten: Ein paar Versuche am Tag bringen mehr als ein langer Kampf.') : L('No clock. A string that will not ring after three tries is left for next time.', 'Keine Uhr. Eine Saite, die nach drei Versuchen nicht klingt, bleibt fürs nächste Mal.')}</p>`
+        ? `<p class="auto"${!ids.includes('stay') && !showRule ? ' hidden' : ''}>${ids.includes('stay') ? L('Optional. A barre takes weeks, not minutes: a few tries a day do more than one long fight.', 'Freiwillig. Ein Barré braucht Wochen, nicht Minuten: Ein paar Versuche am Tag bringen mehr als ein langer Kampf.') : L('No clock. A string that will not ring after three tries is left out; then the chord comes again, up to three rounds.', 'Keine Uhr. Eine Saite, die nach drei Versuchen nicht klingt, wird ausgelassen; dann kommt der Akkord noch einmal, bis zu drei Runden.')}</p>`
         : `<nav class="chords" aria-label="${L('Chord', 'Akkord')}">${[...new Set(['Em', 'Am', 'E', 'A', 'D', 'C', 'G', 'Dm', 'F', chord.id])]
             .map((id) => CHORDS[id])
             .map((c) => `<a href="#/chord/${encodeURIComponent(c.id)}" aria-current="${c.id === chord.id}">${c.name}</a>`)
@@ -162,10 +170,10 @@ export const chordCheck: Screen = (root, ids, ctx) => {
     const said = (r: Mark): string => L(String(r), r === 'muted' ? 'abgedämpft' : r === 'buzz' ? 'schnarrt' : r === 'wrong' ? 'falsch' : r === 'clean' ? 'sauber' : String(r));
     $('#tiles', root).innerHTML = STRING_NAMES.map((n, i) => {
       const m = marks[i];
-      const word = midis[i] === null ? L('not played', 'nicht gespielt') : m === 'now' ? (results[i] && results[i] !== 'clean' ? said(results[i]) : L('now', 'jetzt')) : m === 'clean' ? L('clean', 'sauber') : left.has(i) ? L('next time', 'nächstes Mal') : m ? said(m) : L('next', 'kommt noch');
+      const word = midis[i] === null ? L('not played', 'nicht gespielt') : m === 'now' ? (results[i] && results[i] !== 'clean' ? said(results[i]) : L('now', 'jetzt')) : m === 'clean' ? L('clean', 'sauber') : left.has(i) ? L('left out', 'ausgelassen') : m ? said(m) : L('next', 'kommt noch');
       return `<div class="tile ${midis[i] === null ? 'skip' : m === 'now' ? 'now ' + (results[i] ?? '') : (m ?? '')}" role="listitem"><b>${n}</b><span>${word}</span></div>`;
     }).join('');
-    $('#fwdl', root).textContent = !done ? L('Skip this string', 'Saite überspringen') : nextName() ? L(`Next chord: ${nextName()}`, `Nächster Akkord: ${nextName()}`) : stay ? L('Done for today', 'Fertig für heute') : ctx ? L('Next step', 'Nächster Schritt') : L('Once more', 'Noch einmal');
+    $('#fwdl', root).textContent = !done ? L('Skip this string', 'Saite überspringen') : again ? L(`${chord.name} once more`, `Noch einmal ${chord.name}`) : nextName() ? L(`Next chord: ${nextName()}`, `Nächster Akkord: ${nextName()}`) : stay ? L('Done for today', 'Fertig für heute') : ctx ? L('Next step', 'Nächster Schritt') : L('Once more', 'Noch einmal');
     $<HTMLButtonElement>('#back', root).disabled = at === 0;
     setSimTarget(done ? null : { kind: 'note', midi: midis[s]!, string: s });
     if (done) engine.listener?.cancelStringCheck();
@@ -176,6 +184,7 @@ export const chordCheck: Screen = (root, ids, ctx) => {
   function start(n = q): void {
     stopTimer(timer);
     q = n;
+    again = false;
     chord = queue[q];
     midis = chordMidis(chord);
     strings = midis.map((m, i) => (m === null ? -1 : i)).filter((i) => i >= 0);
@@ -194,7 +203,8 @@ export const chordCheck: Screen = (root, ids, ctx) => {
   /** What comes after a chord: the next of today's chords, the next step of the session, or the same chord again. */
   function onward(): void {
     stopTimer(timer);
-    if (q + 1 < queue.length) start(q + 1);
+    if (again) start(q);
+    else if (q + 1 < queue.length) start(q + 1);
     else if (ctx) ctx.next();
     else if (stageCheck) location.hash = '/progress';
     else start(q);
@@ -204,8 +214,11 @@ export const chordCheck: Screen = (root, ids, ctx) => {
   function finishChord(time: number): void {
     const n = strings.length;
     const clean = cleanCount();
+    const round = (rounds.get(chord.id) ?? 0) + 1;
+    rounds.set(chord.id, round);
+    again = !!ctx && !stay && !(clean === n && !left.size && startT >= 0) && round < ROUNDS;
     // the tip is shown as HTML: what the session says comes next can hold the title of an own song
-    const after = nextName() ? L(`Next: ${nextName()}.`, `Als Nächstes: ${nextName()}.`) : stay ? L('Once more with R, or finish with the right arrow.', 'Noch einmal mit R, oder mit dem Pfeil nach rechts abschließen.') : ctx ? L(`Next: ${esc(ctx.after)}.`, `Als Nächstes: ${esc(ctx.after)}.`) : L('It starts over in a moment.', 'Gleich geht es von vorn los.');
+    const after = again ? L(`Once more from the first string: round ${round + 1} of ${ROUNDS}.`, `Noch einmal von der ersten Saite: Runde ${round + 1} von ${ROUNDS}.`) : nextName() ? L(`Next: ${nextName()}.`, `Als Nächstes: ${nextName()}.`) : stay ? L('Once more with R, or finish with the right arrow.', 'Noch einmal mit R, oder mit dem Pfeil nach rechts abschließen.') : ctx ? L(`Next: ${esc(ctx.after)}.`, `Als Nächstes: ${esc(ctx.after)}.`) : L('It starts over in a moment.', 'Gleich geht es von vorn los.');
     // the barre project keeps the most strings that rang on each day, its course over the thirty days
     if (store.barre && store.barre.chord === chord.id) {
       const d = String(dayOf(Date.now()));
@@ -221,7 +234,9 @@ export const chordCheck: Screen = (root, ids, ctx) => {
       passed.delete(chord.id);
       store.skills.record(`chord:${chord.id}`, Infinity, Date.now(), Math.min(5, Math.round((clean / n) * 6)));
       const missing = strings.filter((i) => results[i] !== 'clean').map((i) => STRING_NAMES[i]);
-      tip = L(`${missing.join(', ')} ${missing.length > 1 ? 'do' : 'does'} not ring yet. That is normal for a chord that is new to the hand; it comes back next time. ${after}`, `${missing.join(', ')} ${missing.length > 1 ? 'klingen' : 'klingt'} noch nicht. Das ist normal bei einem Akkord, der für die Hand neu ist; beim nächsten Mal kommt er wieder dran. ${after}`);
+      tip = again
+        ? L(`${missing.join(', ')} ${missing.length > 1 ? 'do' : 'does'} not ring yet. ${after}`, `${missing.join(', ')} ${missing.length > 1 ? 'klingen' : 'klingt'} noch nicht. ${after}`)
+        : L(`${missing.join(', ')} ${missing.length > 1 ? 'do' : 'does'} not ring yet. That is normal for a chord that is new to the hand; it comes back next time. ${after}`, `${missing.join(', ')} ${missing.length > 1 ? 'klingen' : 'klingt'} noch nicht. Das ist normal bei einem Akkord, der für die Hand neu ist; beim nächsten Mal kommt er wieder dran. ${after}`);
     }
     if (stageCheck && required.length && q === queue.length - 1) {
       // every chord of the stage, each string clean, in one go: the stage is confirmed
@@ -233,7 +248,7 @@ export const chordCheck: Screen = (root, ids, ctx) => {
         : L(`${rang} of ${required.length} chords rang clean in a row. The stage is confirmed when all of them do; the ones that did not are on the path.`, `${rang} von ${required.length} Akkorden ${rang === 1 ? 'hat' : 'haben'} in einem Zug sauber geklungen. Die Etappe ist bestätigt, wenn alle es tun; die übrigen findest du auf dem Weg.`);
     }
     store.save();
-    if (!stay) timer = later(guided ? 4000 : 6000, onward, q + 1 < queue.length ? L(`the next chord, ${queue[q + 1].name}`, `der nächste Akkord, ${queue[q + 1].name}`) : ctx ? ctx.after : stageCheck ? L('the path', 'der Weg') : L(`${chord.name} once more`, `noch einmal ${chord.name}`));
+    if (!stay) timer = later(guided ? 4000 : 6000, onward, again ? L(`${chord.name} once more`, `noch einmal ${chord.name}`) : q + 1 < queue.length ? L(`the next chord, ${queue[q + 1].name}`, `der nächste Akkord, ${queue[q + 1].name}`) : ctx ? ctx.after : stageCheck ? L('the path', 'der Weg') : L(`${chord.name} once more`, `noch einmal ${chord.name}`));
   }
 
   /** Leaves the string that is being checked. */
@@ -266,11 +281,11 @@ export const chordCheck: Screen = (root, ids, ctx) => {
           shown = true;
           store.skills.record(`chord:${chord.id}`, Infinity, Date.now(), Math.min(5, Math.round((cleanCount() / strings.length) * 6)));
           store.save();
-          // in the session nothing may take for ever: after three tries the string is left for next time
+          // in the session nothing may take for ever: after three tries the string is left out of this round
           if (guided && tries[s] >= TRIES) {
             skip(e.time);
             if (at < strings.length) {
-              tip = L(`The ${STRING_FULL[s]} string is left for next time. On with the ${STRING_FULL[strings[at]]} string.`, `Die ${STRING_FULL[s]}-Saite bleibt fürs nächste Mal. Weiter mit der ${stringName(strings[at], true)}.`);
+              tip = L(`The ${STRING_FULL[s]} string is left out this round. On with the ${STRING_FULL[strings[at]]} string.`, `Die ${STRING_FULL[s]}-Saite bleibt in dieser Runde aus. Weiter mit der ${stringName(strings[at], true)}.`);
               advice = false;
             }
           }

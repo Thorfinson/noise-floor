@@ -57,6 +57,12 @@ export const strumTrainer: Screen = (root, [pid, stageParam, a, b], ctx?: Sessio
   let strays = 0;
   let cleanRuns = 0;
   let latency = 0;
+  /**
+   * Takes in a session: the step ends when the pattern has gone up a level, or after this many takes. It is
+   * never a trap: the hand learns a pattern over days, and tomorrow it starts where it stopped today.
+   */
+  let takes = 0;
+  const TAKES = 12;
 
   root.innerHTML = frame(
     `<b>${L('Strumming', 'Anschlagen')}</b> · ${esc(pattern.name)}`,
@@ -213,10 +219,15 @@ export const strumTrainer: Screen = (root, [pid, stageParam, a, b], ctx?: Sessio
     } else then = L('Once more.', 'Noch einmal.');
     store.speeds[strumKey(pattern.id)] = bpm;
     store.save();
+    takes++;
+    const up = !!ctx && store.skills.level(strumKey(pattern.id)) > level;
+    const enough = !!ctx && !up && takes >= TAKES;
+    if (up) then = L('The pattern is a level up: on to the next step.', 'Das Muster ist eine Stufe weiter: weiter zum nächsten Schritt.');
+    else if (enough) then = L('Enough strumming for today: tomorrow it goes on from here.', 'Genug Anschlag für heute: Morgen geht es hier weiter.');
     $('#h1', root).innerHTML = clean ? L('In time.', 'Im Takt.') : L(`${hits} of ${slots.length}.`, `${hits} von ${slots.length}.`);
     say(clean ? 'good' : 'info', `${clean ? icon('check') : ''}${L(`${hits} of ${slots.length} strokes on time${strays ? `, ${strays} between them` : ''}.`, `${hits} von ${slots.length} Anschlägen im Takt${strays ? `, ${strays} dazwischen` : ''}.`)}${news} ${then}`);
     draw();
-    if (ctx && store.skills.level(strumKey(pattern.id)) > level) timer = later(3500, ctx.next, ctx.after);
+    if (up || enough) timer = later(3500, ctx!.next, ctx!.after);
     else timer = later(2600, begin, L('the next take', 'der nächste Durchgang'));
   }
 

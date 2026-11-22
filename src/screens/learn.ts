@@ -157,7 +157,20 @@ function lesson(root: HTMLElement, m: Material, wanted: string | undefined, ctx?
   };
   /** tries on one line before a session lets it rest until tomorrow, and lines in all before it calls it a day */
   const TRIES = 4;
-  const ENOUGH = 14;
+  const ENOUGH = ctx?.short ? 6 : 14;
+  /** in a session: the lines that would not sit today and rest until tomorrow; they do not come round again */
+  const rested = new Set<number>();
+  /** in a session, with the click: takes of the line being played that were not clean */
+  const clickTries = { line: -1, n: 0 };
+  /** in a session: takes of the whole song; one that was not clean gets a second go */
+  let wholeTakes = 0;
+  /** "line 3", "phrase 3" */
+  const unitNo = (k: number): string => (m.piano ? L(`phrase ${k + 1}`, `Phrase ${k + 1}`) : L(`line ${k + 1}`, `Zeile ${k + 1}`));
+  /** what is said when the part is through and some of its lines rested: they come again tomorrow */
+  const restedSaid = (): string => {
+    const ks = [...rested].sort((a, b) => a - b);
+    return L(`The rest of this part sits; ${ks.map(unitNo).join(' and ')} ${ks.length > 1 ? 'come' : 'comes'} again tomorrow.`, `Der Rest dieses Teils sitzt; ${ks.map(unitNo).join(' und ')} ${ks.length > 1 ? 'kommen' : 'kommt'} morgen wieder.`);
+  };
   const range = m.piano ? keyRange(m.lines.flatMap((l) => l.steps.flatMap((s) => stepKeys(s.key!)))) : { lowC: 60, octaves: 2 };
   /** the name of a chord as this lesson shows it */
   const nameOf = (id: string): string => (m.piano ? chordName(id, true) : shapeOf(id).name);
@@ -574,19 +587,20 @@ function lesson(root: HTMLElement, m: Material, wanted: string | undefined, ctx?
         // in a session: the same line until it sits (at most a few tries), then the next of the part that does not
         tries.n = tries.line === line ? tries.n + 1 : 1;
         tries.line = line;
-        const open = nextInPart(line, (k) => !pathNow().lines[k].learned);
-        const unit = (k: number): string => (m.piano ? L(`phrase ${k + 1}`, `Phrase ${k + 1}`) : L(`line ${k + 1}`, `Zeile ${k + 1}`));
+        const open = nextInPart(line, (k) => !pathNow().lines[k].learned && !rested.has(k));
+        const unit = unitNo;
         if (linesDone >= ENOUGH) {
           leave = true;
           then = L('Enough for today: it will be there tomorrow.', 'Genug für heute: Morgen ist es noch da.');
         } else if (sitsNow && open === undefined) {
           leave = true;
-          then = L(`Every ${m.unit} of this part sits.`, `Jede ${unitDe(m)} dieses Teils sitzt.`);
+          then = rested.size ? restedSaid() : L(`Every ${m.unit} of this part sits.`, `Jede ${unitDe(m)} dieses Teils sitzt.`);
         } else if (sitsNow) {
           target = open!;
           then = L(`${cap(unit(line))} sits. Now ${unit(target)}.`, `${cap(unit(line))} sitzt. Jetzt ${unit(target)}.`);
         } else if (tries.n >= TRIES) {
           // never a trap: a line that will not sit today rests until tomorrow
+          rested.add(line);
           if (open === undefined) {
             leave = true;
             then = L(`This ${m.unit} needs more time: tomorrow it starts here.`, `Diese ${unitDe(m)} braucht noch Zeit: Morgen geht es hier weiter.`);
@@ -1064,26 +1078,30 @@ function lesson(root: HTMLElement, m: Material, wanted: string | undefined, ctx?
         review = null;
       } else if (whole) {
         store.progress[m.id] = 0;
-        leave = !!ctx;
+        wholeTakes++;
+        leave = !!ctx && (clean || wholeTakes >= 2);
         then = clean
           ? L(`That is the whole ${m.piano ? 'piece' : 'song'} at full speed.`, `Das ist ${m.piano ? 'das ganze Stück' : 'der ganze Song'} in vollem Tempo.`)
-          : L(`${r.cleanBars.length} of ${r.bars.length} ${m.piano ? 'phrases' : 'bars'} clean.${leave ? '' : ' Press R or Space to play it again.'}`, `${r.cleanBars.length} von ${r.bars.length} ${m.piano ? 'Phrasen' : 'Takten'} sauber.${leave ? '' : ' Drück R oder die Leertaste, um es noch einmal zu spielen.'}`);
+          : L(`${r.cleanBars.length} of ${r.bars.length} ${m.piano ? 'phrases' : 'bars'} clean.${leave ? ' The next go is tomorrow.' : ctx ? ' One more go: press Space when you are ready.' : ' Press R or Space to play it again.'}`, `${r.cleanBars.length} von ${r.bars.length} ${m.piano ? 'Phrasen' : 'Takten'} sauber.${leave ? ' Der nächste Versuch ist morgen.' : ctx ? ' Noch ein Versuch: Drück die Leertaste, wenn du bereit bist.' : ' Drück R oder die Leertaste, um es noch einmal zu spielen.'}`);
       } else if (clean) {
         linesDone++;
         fails = 0;
+        clickTries.n = 0;
         const wrapped = line === n - 1;
         store.progress[m.id] = (line + 1) % n;
         sits = !ctx && played >= 100;
         if (!sits && wrapped && tempo < 100) tempo = TEMPOS.find((x) => x > tempo) ?? 100;
         if (ctx) cleanToday.add(line);
-        const open = ctx ? nextInPart(line, (k) => !cleanToday.has(k)) : undefined;
+        const open = ctx ? nextInPart(line, (k) => !cleanToday.has(k) && !rested.has(k)) : undefined;
         leave = !!ctx && (open === undefined || takes >= 2 * ENOUGH);
         if (ctx && open !== undefined) clickNext = open;
         then = sits
           ? ''
           : leave
             ? open === undefined
-              ? L(`Every ${m.unit} of this part went clean with the click.`, `Jede ${unitDe(m)} dieses Teils lief sauber mit Klick.`)
+              ? rested.size
+                ? restedSaid()
+                : L(`Every ${m.unit} of this part went clean with the click.`, `Jede ${unitDe(m)} dieses Teils lief sauber mit Klick.`)
               : L('Enough for today: it will be there tomorrow.', 'Genug für heute: Morgen ist es noch da.')
             : ctx
               ? L(`Clean. Now ${m.unit} ${open! + 1}.`, `Sauber. Jetzt ${unitDe(m)} ${open! + 1}.`)
@@ -1097,12 +1115,28 @@ function lesson(root: HTMLElement, m: Material, wanted: string | undefined, ctx?
           tempo = [...TEMPOS].reverse().find((x) => x < tempo) ?? TEMPOS[0];
           fails = 0;
         }
-        leave = !!ctx && takes >= 2 * ENOUGH;
+        let rest = false;
+        if (ctx) {
+          clickTries.n = clickTries.line === line ? clickTries.n + 1 : 1;
+          clickTries.line = line;
+          if (clickTries.n >= 2 * TRIES) {
+            rest = true;
+            rested.add(line);
+            const open = nextInPart(line, (k) => !cleanToday.has(k) && !rested.has(k));
+            if (open === undefined) leave = true;
+            else clickNext = open;
+          }
+        }
+        leave = leave || (!!ctx && takes >= 2 * ENOUGH);
         // where it fell apart is where the practice is: that bar alone first, then the line again
         const failed = r.bars.filter((b) => !r.cleanBars.includes(b));
-        spot = !leave && !slower && r.bars.length > 1 && failed.length ? failed[0] : null;
+        spot = !leave && !rest && !slower && r.bars.length > 1 && failed.length ? failed[0] : null;
         then = leave
-          ? L('Enough for today. It will be there tomorrow.', 'Genug für heute. Morgen ist es noch da.')
+          ? rest
+            ? L(`This ${m.unit} needs more time: tomorrow it starts here.`, `Diese ${unitDe(m)} braucht noch Zeit: Morgen geht es hier weiter.`)
+            : L('Enough for today. It will be there tomorrow.', 'Genug für heute. Morgen ist es noch da.')
+          : rest
+            ? L(`This ${m.unit} rests until tomorrow. Now ${unitNo(clickNext)}.`, `Diese ${unitDe(m)} ruht bis morgen. Jetzt ${unitNo(clickNext)}.`)
           : slower
             ? L(`Once more, a little slower: ${tempo}%.`, `Noch einmal, etwas langsamer: ${tempo}%.`)
             : spot !== null
@@ -1134,8 +1168,9 @@ function lesson(root: HTMLElement, m: Material, wanted: string | undefined, ctx?
         else if (!whole) {
           // in a session the next line is the next of the part not yet clean; outside it, simply the next
           const to = ctx && clickNext >= 0 ? clickNext : line + 1;
+          const onTo = clean || (!!ctx && clickNext >= 0);
           clickNext = -1;
-          timer = later(2600, () => (clean ? go(to, true) : spot !== null ? begin() : go(line, true)), clean ? L(`${m.unit} ${(to % n) + 1}`, `${unitDe(m)} ${(to % n) + 1}`) : spot !== null ? L(`bar ${spot + 1} alone`, `Takt ${spot + 1} allein`) : L(`the same ${m.unit} again`, `noch einmal dieselbe ${unitDe(m)}`));
+          timer = later(2600, () => (onTo ? go(to, true) : spot !== null ? begin() : go(line, true)), onTo ? L(`${m.unit} ${(to % n) + 1}`, `${unitDe(m)} ${(to % n) + 1}`) : spot !== null ? L(`bar ${spot + 1} alone`, `Takt ${spot + 1} allein`) : L(`the same ${m.unit} again`, `noch einmal dieselbe ${unitDe(m)}`));
         }
         else $('#pause span', root).textContent = L('Play', 'Spielen');
       };

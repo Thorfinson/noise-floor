@@ -4,12 +4,12 @@ The voice track was built after comparing how singing apps (Singing Carrots, You
 
 ## The session
 
-1. **Your range** the first time (`#/range`): glide down to a low note that is still easy and hold it a moment, then up to a high one. Songs are then set two semitones inside it, a little above the middle, because an untrained voice tends to sit low. Measure it again in a few weeks: it grows. The app gives no voice-type label, only where the songs are set. Later sessions start with **a held tone** to warm up (`#/hold`): five seconds on one note, as steady as you can.
+1. **Your range** the first time (`#/range`): glide down to a low note that is still easy and hold it a moment, then up to a high one. Songs are then set two semitones inside it, a little above the middle, because an untrained voice tends to sit low. Measure it again in a few weeks: it grows. The app gives no voice-type label, only where the songs are set. Later sessions start with **a held tone** to warm up (`#/hold`): five seconds on one note, as steady as you can; a hold too short to measure is tried again, up to three times.
 2. **An old song, from cold**, when one is due: two phrases, at full speed.
 3. **Match the tone** (`#/match`): the app sings a note in a voice-like "oo", you sing it back and hold it until the ring round the dot is full. Five notes from the middle of your voice.
 4. **Intervals** (`#/ear`): the app sings a note and names a distance ("a fourth up"), with a song that begins with it ("as at the start of Amazing Grace"); you sing the note that far away and hold it. Steps and thirds first, then fourths, fifths, a minor third down, then the sixth and the octave. T lets you hear the target, but then it counts as helped.
 5. **The voice gym:** sung patterns at the lighthouse (a step, a third, do-mi-sol, five notes up and down, thirds), in three keys that suit your voice, the middle one with its third on the middle of your range.
-6. **The song** (`#/sing/<id>`): two phrases.
+6. **The song** (`#/sing/<id>`): phrase by phrase, each until it sits. A phrase sung with a slip comes again; one that sits leads to the next one that does not; the step ends when every phrase sits, or after twelve phrases for one day. A phrase that will not sit after four tries rests until tomorrow, so the step never gets stuck. With the click, every phrase once clean; the whole song gets a second go when the first was not clean.
 
 ## The pitch lane
 

@@ -568,6 +568,7 @@ export const session: Screen = (root, [how]) => {
         show();
       },
       after: steps[i + 1]?.as ?? L('the summary', 'die Zusammenfassung'),
+      short,
     };
     cleanup = step.screen(root, step.params, ctx);
   }

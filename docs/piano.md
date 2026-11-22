@@ -8,10 +8,10 @@ The session follows the piece of the day.
 
 1. **The piano's pitch.** Play the A above middle C and hold it: the app adopts your piano's tuning. An old piano is rarely at 440 Hz and drifts with the seasons. If it is more than half a semitone off, enter its pitch under **Settings → Piano: pitch of its A**.
 2. **An old piece, from cold**, when one is due: two phrases of a piece you can already play, at full speed.
-3. **Before a tune:** the finger gym, a short game of five-finger patterns. **Before a piece of chords:** the chord check, with the chords today's phrases need, key by key and then all at once.
+3. **Before a tune:** the finger gym, a short game of five-finger patterns. **Before a piece of chords:** the chord check, with the chords today's phrases need, key by key and then all at once. A chord that did not ring clean comes again from its first key, up to three rounds.
 4. **Before chords struck as a whole:** one change without a clock, a calm minute, a short run of changes. **Before broken chords:** the finger gym.
 5. **By ear:** three motifs of the piece to play back before the notes are shown (left out on a day with an old piece).
-6. **The piece:** two phrases.
+6. **The piece:** phrase by phrase, each until it sits. A phrase played with a slip comes again; one that sits leads to the next of its half (or part) that does not; the step ends when the whole half sits. A phrase that will not sit after four tries rests until tomorrow, so the step never gets stuck. With the click, each phrase of the half once clean.
 
 Left to itself the session takes a tune, a piece of whole chords and one of broken chords in turn, easiest first.
 

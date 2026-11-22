@@ -25,6 +25,8 @@ export interface SessionCtx {
   next: () => void;
   /** what comes after this step, e.g. "the chord check" or "the summary" */
   after: string;
+  /** the five-minute session: a step that practises until things sit keeps to a few minutes */
+  short?: boolean;
 }
 
 /**
