@@ -13,6 +13,7 @@ tests/real/pieces/
 tests/real/chords/
 tests/real/vocadito/
 tests/real/legato/
+tests/real/accordion/
 *.wav
 
 # what the browser checks write: screenshots and recordings
