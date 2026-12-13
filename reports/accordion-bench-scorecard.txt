@@ -1,0 +1,129 @@
+
+== RIGHT HAND: single keys, each heard alone (note path free and waited for; YIN pitch path) ==
+  Cellini, L+M (16'+8', dry): 41 keys
+    note path, free:       34 -1 octave, 7 right
+    note path, waited for: 32 -1 octave, 9 right
+    more than one onset or note: 41
+    YIN, middle reading:   41 -1 octave; tuning 6 cents (A = 441.5 Hz); spread round its middle 0.3 cents; held (voice rule, 50 c, 0.3 s) 41 of 41
+      (41 clips; V=1 lists them)
+  Giulietti, MM (musette): 10 keys
+    note path, free:       10 right
+    note path, waited for: 10 right
+    more than one onset or note: 3
+    YIN, middle reading:   9 right, 1 -1 octave; tuning 13 cents (A = 443.4 Hz); spread round its middle 0.3 cents; held (voice rule, 50 c, 0.3 s) 10 of 10
+      (10 clips; V=1 lists them)
+  Toriana, pulled (sharp): 15 keys
+    note path, free:       13 right, 2 nothing
+    note path, waited for: 14 right, 1 nothing
+    more than one onset or note: 3
+    YIN, middle reading:   14 right, 1 -1 octave; tuning 18 cents (A = 444.5 Hz); spread round its middle 0.2 cents; held (voice rule, 50 c, 0.3 s) 15 of 15
+      (15 clips; V=1 lists them)
+
+== RIGHT HAND: melodies, notes one after the other, legato as an accordion plays them ==
+  commons.chromatic.up (one reed): 31 notes. free: 31 right, 0 an octave off, 0 missed, 0 extra. waited for in turn: 31 of 31 taken, 0 other notes heard
+  commons.chromatic.down (one reed): 31 notes. free: 31 right, 0 an octave off, 0 missed, 1 extra. waited for in turn: 31 of 31 taken, 1 other notes heard
+  commons.chromatic.tune (one reed): 8 notes. free: 8 right, 0 an octave off, 0 missed, 3 extra. waited for in turn: 8 of 8 taken, 3 other notes heard
+  lq.dfa (register unknown): 3 notes. free: 3 right, 0 an octave off, 0 missed, 1 extra. waited for in turn: 3 of 3 taken, 1 other notes heard
+  commons.bellows, C major scale up and down: 15 notes. free: 15 right, 0 an octave off, 0 missed, 1 extra. waited for in turn: 15 of 15 taken, 1 other notes heard
+
+== LEFT HAND: Stradella bass buttons (one piano accordion, 12 buttons, sustained) ==
+  note path, free:                 11 right name, 1 nothing
+  note path, any octave waited for: 11 right name, 1 nothing; in octave 4 2, 4 3, 3 4
+  YIN, middle reading:             12 right name  (A2 G♯2 B1 A♯1 C2 D2 C♯2 E2 D♯2 F2 G2 F♯2)
+  with the key's chords waited for (piano voicing): 7 taken for a chord, 5 no chord event
+      (12 clips; V=1 lists them)
+
+== LEFT HAND: chord buttons as recorded (one piano accordion, 12 major and 12 minor, staccato, 0.2 to 0.5 s) ==
+  recorded buttons
+    piano voicing, the key's chords          21 of 24 right   (21 right, 2 nothing, 1 other (Ab))
+      the same, anyOctave off                21 of 24 right   (21 right, 2 nothing, 1 other (Ab))
+    piano voicing, all 24 major and minor    21 of 24 right   (21 right, 2 nothing, 1 other (Ab))
+    piano voicing, its column (M m 7)        22 of 24 right   (22 right, 2 nothing)
+    button keys, its column (M m 7 d)        22 of 24 right   (22 right, 2 nothing)
+    note path (no chords waited for)         0 of 24 right   (2 one note (A = root), 2 one note (Ab = root), 2 one note (Bb = root), 2 one note (Ab ≠ root), 2 one note (E = root), 2 one note (Eb = root), 2 one note (F = root), 2 one note (G = root), 1 one note (B = root), 1 one note (C = root), 1 one note (D = root), 1 one note (F# = root), 1 one note (F# ≠ root), 1 one note (G ≠ root), 1 one note (F ≠ root), 1 one note (A ≠ root))
+      (24 clips; V=1 lists them)
+
+== LEFT HAND: chord buttons put together from three real keys of the same accordion (no 7th or diminished button was recorded) ==
+  each key sounds its note and the octave above (its 16' and 8' reeds), as chord reeds sound in two or three octaves
+  composed major buttons
+    piano voicing, the key's chords          12 of 12 right   (12 right)
+      the same, anyOctave off                12 of 12 right   (12 right)
+    piano voicing, all 24 major and minor    12 of 12 right   (12 right)
+    piano voicing, its column (M m 7)        12 of 12 right   (12 right)
+    button keys, its column (M m 7 d)        12 of 12 right   (12 right)
+    note path (no chords waited for)         0 of 12 right   (1 one note (C = root), 1 one note (C# = root), 1 one note (D = root), 1 one note (Eb = root), 1 one note (E = root), 1 one note (F = root), 1 one note (F# = root), 1 one note (G = root), 1 one note (Ab = root), 1 one note (A = root), 1 one note (Bb = root), 1 one note (B = root))
+      (12 clips; V=1 lists them)
+  composed minor buttons
+    piano voicing, the key's chords          12 of 12 right   (12 right)
+      the same, anyOctave off                12 of 12 right   (12 right)
+    piano voicing, all 24 major and minor    12 of 12 right   (12 right)
+    piano voicing, its column (M m 7)        12 of 12 right   (12 right)
+    button keys, its column (M m 7 d)        12 of 12 right   (12 right)
+    note path (no chords waited for)         0 of 12 right   (1 one note (Eb ≠ root), 1 one note (C# = root), 1 one note (D = root), 1 one note (Eb = root), 1 one note (E = root), 1 one note (F = root), 1 one note (F# = root), 1 one note (G = root), 1 one note (Ab = root), 1 one note (A = root), 1 one note (Bb = root), 1 one note (B = root))
+      (12 clips; V=1 lists them)
+  composed seventh (root, 3rd, 7th: no fifth) buttons
+    piano voicing, the key's chords          12 of 12 right   (12 right)
+      the same, anyOctave off                12 of 12 right   (12 right)
+    piano voicing, its column (M m 7)        12 of 12 right   (12 right)
+    button keys, its column (M m 7 d)        12 of 12 right   (12 right)
+    note path (no chords waited for)         0 of 12 right   (2 one note (D ≠ root), 1 one note (E ≠ root), 1 one note (C# = root), 1 one note (D = root), 1 one note (Eb = root), 1 no note, 1 one note (F# = root), 1 one note (G = root), 1 one note (Ab = root), 1 one note (A = root), 1 one note (B = root))
+      (12 clips; V=1 lists them)
+  composed diminished (root, b3, 6th: no fifth) buttons
+    button keys, its column (M m 7 d)        12 of 12 right   (12 right)
+    note path (no chords waited for)         0 of 12 right   (3 one note (D ≠ root), 2 one note (Eb ≠ root), 2 one note (C# ≠ root), 1 one note (C# = root), 1 one note (D = root), 1 one note (Ab ≠ root), 1 one note (G = root), 1 one note (B ≠ root))
+      (12 clips; V=1 lists them)
+
+== RIGHT HAND: chords on the keys in a musette register (another accordion) ==
+  piano voicing, the four chords (C Cm C#m C#7): 2 right, 2 nothing, 1 not in the piano's chords
+  the chords' own keys, all five:               3 right, 2 nothing
+      (5 clips; V=1 lists them)
+
+== LEFT HAND: oom-pah and waltz, put together from the recorded bass and chord buttons (piano voicing, the song's chords waited for) ==
+  polka C F G, 2/4 at 100, free           : bass 8 of 8 (8 right); chords 8 of 8 (8 right); bass taken for a chord 3; a note also reported at a chord 8
+  polka C F G, 2/4 at 100, bass waited for: bass 8 of 8 (8 right); chords 8 of 8 (8 right); bass taken for a chord 3; a note also reported at a chord 8
+  polka C F G, 2/4 at 132, free           : bass 8 of 8 (8 right); chords 8 of 8 (8 right); bass taken for a chord 3; a note also reported at a chord 8
+  polka C F G, 2/4 at 132, bass waited for: bass 8 of 8 (8 right); chords 8 of 8 (8 right); bass taken for a chord 3; a note also reported at a chord 8
+  polka with alternating bass, 2/4 at 100, free           : bass 8 of 8 (8 right); chords 8 of 8 (8 right); bass taken for a chord 7; a note also reported at a chord 8
+  polka with alternating bass, 2/4 at 100, bass waited for: bass 8 of 8 (8 right); chords 8 of 8 (8 right); bass taken for a chord 7; a note also reported at a chord 8
+  minor Am Dm E, 2/4 at 100, free           : bass 8 of 8 (8 right); chords 8 of 8 (8 right); bass taken for a chord 6; a note also reported at a chord 8
+  minor Am Dm E, 2/4 at 100, bass waited for: bass 8 of 8 (8 right); chords 8 of 8 (8 right); bass taken for a chord 6; a note also reported at a chord 8
+  waltz C F G, 3/4 at 132, free           : bass 8 of 8 (8 right); chords 16 of 16 (16 right); bass taken for a chord 4; a note also reported at a chord 16
+  waltz C F G, 3/4 at 132, bass waited for: bass 8 of 8 (8 right); chords 16 of 16 (16 right); bass taken for a chord 4; a note also reported at a chord 16
+  waltz G D7 (composed 7th), 3/4 at 132, free           : bass 8 of 8 (8 right); chords 16 of 16 (16 right); bass taken for a chord 7; a note also reported at a chord 16
+  waltz G D7 (composed 7th), 3/4 at 132, bass waited for: bass 8 of 8 (8 right); chords 16 of 16 (16 right); bass taken for a chord 7; a note also reported at a chord 12
+
+== REGISTERS: the same scale C4 to C5 in five registers of one piano accordion ==
+  M (one reed, dry): 8 notes. free: 8 right, 0 an octave off, 0 missed, 2 extra. waited for in turn: 8 of 8 taken, 1 other notes heard
+      YIN: read 79% of the time; 8 steady stretches, 8 on a note of the scale, 8 in its octave; spread round the middle 0.5 cents (most 1.6)
+  MM (two reeds about 17 cents apart, tremolo): 8 notes. free: 7 right, 1 an octave off, 0 missed, 1 extra. waited for in turn: 8 of 8 taken, 0 other notes heard
+      YIN: read 83% of the time; 8 steady stretches, 8 on a note of the scale, 8 in its octave; spread round the middle 1.0 cents (most 2.5)
+  LMM (bassoon and two tremolo reeds): 8 notes. free: 2 right, 5 an octave off, 1 missed, 1 extra. waited for in turn: 5 of 8 taken, 3 other notes heard
+      YIN: read 78% of the time; 5 steady stretches, 5 on a note of the scale, 1 in its octave; spread round the middle 1.2 cents (most 2.0)
+  LM (bassoon and clarinet): 8 notes. free: 3 right, 4 an octave off, 1 missed, 2 extra. waited for in turn: 4 of 8 taken, 4 other notes heard
+      YIN: read 82% of the time; 6 steady stretches, 6 on a note of the scale, 1 in its octave; spread round the middle 0.7 cents (most 2.9)
+  L (bassoon alone, sounds an octave lower): 8 notes. free: 7 right, 0 an octave off, 1 missed, 0 extra. waited for in turn: 8 of 8 taken, 1 other notes heard
+      YIN: read 72% of the time; 7 steady stretches, 7 on a note of the scale, 7 in its octave; spread round the middle 1.5 cents (most 3.0)
+
+== BELLOWS: one key held while the bellows turn from pulling to pushing (Toriana, 15 keys) ==
+  the dip at the reversal: 15.8 dB in the middle (10.3 .. 51.2), 240.0 ms below -6 dB (30.0 .. 900.0)
+  note path: 10 an onset at the reversal, 5 no onset; 7 no note, 4 another note, 4 the same note again
+  YIN: longest gap in the readings around the reversal 21.3 ms (21.3 .. 64.0); pushed against pulled 2.2 cents (-1896.5 .. 1195.1); held (voice rule) both before and after: 12 of 15
+      (15 clips; V=1 lists them)
+  the effects of the bellows on a held C4 (one piano accordion):
+    C4 held, swelling: 7 dips of 6 dB or more; onsets 3; notes [C4]; YIN read 100%, middle C3, spread 0.8 cents
+    C4 held with a bellows shake (fast reversals): 53 dips of 6 dB or more; onsets 39; notes [F2 C4 C4 C3 C4 C4 C3 C3 C4 C3 C4 C3 C4 C3 C3 C4 C3 C3 C3 C3 C4 C3 C4 C3 C4 C3 C4 C3 C4 C3 C3 C4 C3]; YIN read 97%, middle C4, spread 3.0 cents
+    bellows accents on a held C4: 49 dips of 6 dB or more; onsets 21; notes [C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3]; YIN read 100%, middle C3, spread 3.0 cents
+
+== TUNER STEP: the piano tuner's way (strongest partial near the note, 12 readings within 6 cents) and YIN, per held key ==
+  Cellini, L+M (16'+8', dry), 41 keys
+    partial path: settled 41 of 41, after 0.25 s in the middle; A = 441.3 Hz (keys from 439.5 to 444.2); readings spread 2.4 cents in the middle (most 10.2)
+    YIN:          A = 441.4 Hz in the middle (keys from 440.4 to 443.6)
+      (41 clips; V=1 lists them)
+  Giulietti, MM (musette), 10 keys
+    partial path: settled 5 of 10, after 0.26 s in the middle; A = 444.3 Hz (keys from 440.7 to 444.3); readings spread 15.0 cents in the middle (most 29.8)
+    YIN:          A = 443.4 Hz in the middle (keys from 441.9 to 444.8)
+      (10 clips; V=1 lists them)
+  Toriana, the pull before the reversal, 15 keys
+    partial path: settled 14 of 15, after 0.25 s in the middle; A = 444.5 Hz (keys from 442.6 to 448.1); readings spread 2.1 cents in the middle (most 9.8)
+    YIN:          A = 444.5 Hz in the middle (keys from 443.6 to 448.2)
+      (15 clips; V=1 lists them)

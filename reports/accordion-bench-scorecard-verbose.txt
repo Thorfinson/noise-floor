@@ -1,0 +1,361 @@
+
+== RIGHT HAND: single keys, each heard alone (note path free and waited for; YIN pitch path) ==
+  Cellini, L+M (16'+8', dry): 41 keys
+    note path, free:       34 -1 octave, 7 right
+    note path, waited for: 32 -1 octave, 9 right
+    more than one onset or note: 41
+    YIN, middle reading:   41 -1 octave; tuning 6 cents (A = 441.5 Hz); spread round its middle 0.3 cents; held (voice rule, 50 c, 0.3 s) 41 of 41
+      cellini.key.41 want F3: free [F2 F3] onsets at [0.00 0.12 1.45] of 1.71 s; waited right; YIN F2 5c, read 93%
+      cellini.key.42 want F♯3: free [F♯3] onsets at [0.08 0.15 1.10] of 1.37 s; waited right; YIN F♯2 6c, read 90%
+      cellini.key.43 want G3: free [G3 G3] onsets at [0.09 0.21 1.35] of 1.66 s; waited right; YIN G2 11c, read 88%
+      cellini.key.44 want G♯3: free [G♯2] onsets at [0.14 1.12] of 1.41 s; waited -1 octave; YIN G♯2 8c, read 91%
+      cellini.key.45 want A3: free [A3] onsets at [0.00 0.08 1.07] of 1.19 s; waited right; YIN A2 4c, read 100%
+      cellini.key.46 want A♯3: free [A♯3] onsets at [0.00 0.08 1.02] of 1.22 s; waited right; YIN A♯2 6c, read 100%
+      cellini.key.47 want B3: free [B2] onsets at [0.05 0.14 1.07] of 1.30 s; waited -1 octave; YIN B2 6c, read 90%
+      cellini.key.48 want C4: free [C4] onsets at [0.08 1.02] of 1.22 s; waited right; YIN C3 5c, read 95%
+      cellini.key.49 want C♯4: free [C♯4] onsets at [-0.01 0.92] of 1.17 s; waited right; YIN C♯3 9c, read 90%
+      cellini.key.50 want D4: free [D4] onsets at [-0.01 0.07 0.95] of 1.07 s; waited right; YIN D3 7c, read 100%
+      cellini.key.51 want D♯4: free [D♯3] onsets at [-0.01 0.77] of 0.94 s; waited -1 octave; YIN D♯3 5c, read 100%
+      cellini.key.52 want E4: free [E3] onsets at [-0.01 0.71] of 0.85 s; waited -1 octave; YIN E3 5c, read 100%
+      cellini.key.53 want F4: free [F3] onsets at [0.01 0.09 0.78] of 0.96 s; waited -1 octave; YIN F3 4c, read 100%
+      cellini.key.54 want F♯4: free [F♯3] onsets at [-0.01 0.81] of 1.05 s; waited -1 octave; YIN F♯3 2c, read 94%
+      cellini.key.55 want G4: free [G3] onsets at [0.13 0.96] of 1.09 s; waited -1 octave; YIN G3 4c, read 100%
+      cellini.key.56 want G♯4: free [G♯3] onsets at [0.00 0.91] of 1.07 s; waited right; YIN G♯3 8c, read 100%
+      cellini.key.57 want A4: free [A3] onsets at [0.03 0.12 0.99] of 1.13 s; waited -1 octave; YIN A3 3c, read 100%
+      cellini.key.58 want A♯4: free [A♯3] onsets at [0.11 1.09] of 1.15 s; waited -1 octave; YIN A♯3 6c, read 100%
+      cellini.key.59 want B4: free [B3] onsets at [0.08 0.15 0.88] of 0.98 s; waited -1 octave; YIN B3 3c, read 100%
+      cellini.key.60 want C5: free [C4] onsets at [0.12 0.99] of 1.05 s; waited -1 octave; YIN C4 4c, read 100%
+      cellini.key.61 want C♯5: free [C♯4] onsets at [-0.01 0.79] of 0.92 s; waited -1 octave; YIN C♯4 7c, read 100%
+      cellini.key.62 want D5: free [D4] onsets at [0.01 0.78] of 0.87 s; waited -1 octave; YIN D4 5c, read 100%
+      cellini.key.63 want D♯5: free [D♯4] onsets at [-0.01 0.62] of 0.75 s; waited -1 octave; YIN D♯4 3c, read 100%
+      cellini.key.64 want E5: free [E4] onsets at [-0.01 0.79] of 0.81 s; waited -1 octave; YIN E4 5c, read 100%
+      cellini.key.65 want F5: free [F4] onsets at [-0.01 0.66] of 0.75 s; waited -1 octave; YIN F4 7c, read 100%
+      cellini.key.66 want F♯5: free [F♯4] onsets at [0.01 0.09 0.81] of 0.83 s; waited -1 octave; YIN F♯4 6c, read 100%
+      cellini.key.67 want G5: free [G4] onsets at [0.06 0.67] of 0.83 s; waited -1 octave; YIN G4 7c, read 100%
+      cellini.key.68 want G♯5: free [G♯4] onsets at [0.03 0.85] of 0.96 s; waited -1 octave; YIN G♯4 2c, read 100%
+      cellini.key.69 want A5: free [A4] onsets at [0.06 0.83] of 0.98 s; waited -1 octave; YIN A4 5c, read 100%
+      cellini.key.70 want A♯5: free [A♯4 A♯4] onsets at [-0.01 0.10 0.87] of 1.02 s; waited -1 octave; YIN A♯4 4c, read 100%
+      cellini.key.71 want B5: free [B4] onsets at [0.02 0.77] of 0.94 s; waited -1 octave; YIN B4 6c, read 100%
+      cellini.key.72 want C6: free [C5] onsets at [0.08 0.80] of 0.98 s; waited -1 octave; YIN C5 6c, read 100%
+      cellini.key.73 want C♯6: free [C♯5] onsets at [-0.01 0.79] of 0.90 s; waited -1 octave; YIN C♯5 13c, read 100%
+      cellini.key.74 want D6: free [D5] onsets at [-0.01 0.77] of 0.92 s; waited -1 octave; YIN D5 10c, read 100%
+      cellini.key.75 want D♯6: free [D♯5] onsets at [-0.01 0.73] of 0.90 s; waited -1 octave; YIN D♯5 5c, read 100%
+      cellini.key.76 want E6: free [E5 E5] onsets at [-0.01 0.43 0.79 0.99] of 1.00 s; waited -1 octave; YIN E5 5c, read 100%
+      cellini.key.77 want F6: free [F5] onsets at [-0.01 0.86] of 1.05 s; waited -1 octave; YIN F5 7c, read 100%
+      cellini.key.78 want F♯6: free [F♯5] onsets at [-0.01 0.83] of 0.92 s; waited -1 octave; YIN F♯5 11c, read 100%
+      cellini.key.79 want G6: free [G5] onsets at [0.06 0.69 0.77] of 0.90 s; waited -1 octave; YIN G5 6c, read 100%
+      cellini.key.80 want G♯6: free [G♯5 G♯5] onsets at [-0.01 0.07 0.55 0.81] of 0.83 s; waited -1 octave; YIN G♯5 9c, read 100%
+      cellini.key.81 want A6: free [A5] onsets at [-0.01 1.69] of 1.79 s; waited -1 octave; YIN A5 14c, read 100%
+  Giulietti, MM (musette): 10 keys
+    note path, free:       10 right
+    note path, waited for: 10 right
+    more than one onset or note: 3
+    YIN, middle reading:   9 right, 1 -1 octave; tuning 13 cents (A = 443.4 Hz); spread round its middle 0.3 cents; held (voice rule, 50 c, 0.3 s) 10 of 10
+      giulietti.mm.67 want G4: free [G4] onsets at [-0.01] of 10.00 s; waited right; YIN G4 8c, read 100%
+      giulietti.mm.60 want C4: free [C4] onsets at [-0.01] of 10.01 s; waited right; YIN C4 18c, read 100%
+      giulietti.mm.59 want B3: free [B3] onsets at [-0.01] of 10.00 s; waited right; YIN B3 19c, read 100%
+      giulietti.mm.55 want G3: free [G3] onsets at [-0.01] of 9.98 s; waited right; YIN G3 10c, read 100%
+      giulietti.mm.88 want E6: free [E6] onsets at [-0.01 7.66 8.65 9.36] of 10.01 s; waited right; YIN E6 7c, read 100%
+      giulietti.mm.84 want C6: free [C6] onsets at [-0.01] of 10.04 s; waited right; YIN C6 13c, read 100%
+      giulietti.mm.76 want E5: free [E5 E5] onsets at [-0.01 3.02] of 10.03 s; waited right; YIN E5 14c, read 100%
+      giulietti.mm.72 want C5: free [C5] onsets at [-0.01] of 10.02 s; waited right; YIN C5 10c, read 100%
+      giulietti.mm.82 want A♯5: free [A♯5 A♯5 A♯5] onsets at [-0.01 7.67 8.30] of 10.02 s; waited right; YIN A♯5 15c, read 100%
+      giulietti.mm.79 want G5: free [G5] onsets at [-0.01] of 10.02 s; waited right; YIN G4 10c, read 100%
+  Toriana, pulled (sharp): 15 keys
+    note path, free:       13 right, 2 nothing
+    note path, waited for: 14 right, 1 nothing
+    more than one onset or note: 3
+    YIN, middle reading:   14 right, 1 -1 octave; tuning 18 cents (A = 444.5 Hz); spread round its middle 0.2 cents; held (voice rule, 50 c, 0.3 s) 15 of 15
+      toriana.B5 want B5: free [B5] onsets at [-0.01] of 1.55 s; waited right; YIN B5 24c, read 100%
+      toriana.B4 want B4: free [-] onsets at [-0.01] of 1.55 s; waited nothing; YIN B4 29c, read 100%
+      toriana.A5 want A5: free [A5] onsets at [-0.01] of 1.55 s; waited right; YIN A5 25c, read 100%
+      toriana.A4 want A4: free [A4] onsets at [0.00] of 1.55 s; waited right; YIN A4 16c, read 100%
+      toriana.C5 want C6: free [C6] onsets at [-0.01] of 1.55 s; waited right; YIN C5 32c, read 100%
+      toriana.C4 want C5: free [C5 C5] onsets at [-0.01 0.14] of 1.55 s; waited right; YIN C5 17c, read 100%
+      toriana.C3 want C4: free [C4] onsets at [-0.01] of 1.55 s; waited right; YIN C4 14c, read 100%
+      toriana.D4 want D5: free [D5] onsets at [-0.01] of 1.55 s; waited right; YIN D5 21c, read 100%
+      toriana.D3 want D4: free [D4 B2] onsets at [-0.01 0.30] of 1.55 s; waited right; YIN D4 16c, read 100%
+      toriana.G3 want G4: free [G4] onsets at [0.00] of 1.55 s; waited right; YIN G4 16c, read 100%
+      toriana.E3 want E4: free [-] onsets at [-0.01] of 1.55 s; waited right; YIN E4 14c, read 100%
+      toriana.G4 want G5: free [G5] onsets at [0.00] of 1.55 s; waited right; YIN G5 23c, read 100%
+      toriana.F3 want F4: free [F4 F4] onsets at [-0.01 0.26] of 1.55 s; waited right; YIN F4 18c, read 100%
+      toriana.F4 want F5: free [F5] onsets at [-0.01] of 1.55 s; waited right; YIN F5 17c, read 100%
+      toriana.E4 want E5: free [E5] onsets at [-0.01] of 1.55 s; waited right; YIN E5 19c, read 100%
+
+== RIGHT HAND: melodies, notes one after the other, legato as an accordion plays them ==
+  commons.chromatic.up (one reed): 31 notes. free: 31 right, 0 an octave off, 0 missed, 0 extra. waited for in turn: 31 of 31 taken, 0 other notes heard
+      heard: F♯3 G3 G♯3 A3 A♯3 B3 C4 C♯4 D4 D♯4 E4 F4 F♯4 G4 G♯4 A4 A♯4 B4 C5 C♯5 D5 D♯5 E5 F5 F♯5 G5 G♯5 A5 A♯5 B5 C6
+  commons.chromatic.down (one reed): 31 notes. free: 31 right, 0 an octave off, 0 missed, 1 extra. waited for in turn: 31 of 31 taken, 1 other notes heard
+      heard: C6 B5 A♯5 A5 G♯5 G5 F♯5 F5 E5 D♯5 D5 C♯5 C♯5 C5 B4 A♯4 A4 G♯4 G4 F♯4 F4 E4 D♯4 D4 C♯4 C4 B3 A♯3 A3 G♯3 G3 F♯3
+  commons.chromatic.tune (one reed): 8 notes. free: 8 right, 0 an octave off, 0 missed, 3 extra. waited for in turn: 8 of 8 taken, 3 other notes heard
+      heard: C4 C4 C4 D4 E4 D4 C4 E4 D4 D4 C4
+  lq.dfa (register unknown): 3 notes. free: 3 right, 0 an octave off, 0 missed, 1 extra. waited for in turn: 3 of 3 taken, 1 other notes heard
+      heard: D4 F4 A4 A4
+  commons.bellows, C major scale up and down: 15 notes. free: 15 right, 0 an octave off, 0 missed, 1 extra. waited for in turn: 15 of 15 taken, 1 other notes heard
+      heard: C4 D4 E4 F4 G4 A4 B4 C5 C5 B4 A4 G4 F4 E4 D4 C4
+
+== LEFT HAND: Stradella bass buttons (one piano accordion, 12 buttons, sustained) ==
+  note path, free:                 11 right name, 1 nothing
+  note path, any octave waited for: 11 right name, 1 nothing; in octave 4 2, 4 3, 3 4
+  YIN, middle reading:             12 right name  (A2 G♯2 B1 A♯1 C2 D2 C♯2 E2 D♯2 F2 G2 F♯2)
+  with the key's chords waited for (piano voicing): 7 taken for a chord, 5 no chord event
+      cellini.bass.A: free [A2], any octave waited [A2], YIN A2 read 100%, chords: A
+      cellini.bass.Ab: free [G♯3], any octave waited [G♯3], YIN G♯2 read 100%, chords: Ab
+      cellini.bass.B: free [B3], any octave waited [B3], YIN B1 read 100%, chords: B
+      cellini.bass.Bb: free [A♯4], any octave waited [A♯4], YIN A♯1 read 100%, chords: Bb
+      cellini.bass.C: free [C4], any octave waited [C4], YIN C2 read 100%, chords: -
+      cellini.bass.D: free [D2], any octave waited [D2], YIN D2 read 100%, chords: D
+      cellini.bass.Db: free [C♯3], any octave waited [C♯3], YIN C♯2 read 100%, chords: -
+      cellini.bass.E: free [E4], any octave waited [E4], YIN E2 read 100%, chords: -
+      cellini.bass.Eb: free [-], any octave waited [-], YIN D♯2 read 100%, chords: -
+      cellini.bass.F: free [F3], any octave waited [F3], YIN F2 read 100%, chords: -
+      cellini.bass.G: free [G2], any octave waited [G2], YIN G2 read 100%, chords: G
+      cellini.bass.Gb: free [F♯2], any octave waited [F♯2], YIN F♯2 read 100%, chords: F#
+
+== LEFT HAND: chord buttons as recorded (one piano accordion, 12 major and 12 minor, staccato, 0.2 to 0.5 s) ==
+  recorded buttons
+    piano voicing, the key's chords          21 of 24 right   (21 right, 2 nothing, 1 other (Ab))
+      the same, anyOctave off                21 of 24 right   (21 right, 2 nothing, 1 other (Ab))
+    piano voicing, all 24 major and minor    21 of 24 right   (21 right, 2 nothing, 1 other (Ab))
+    piano voicing, its column (M m 7)        22 of 24 right   (22 right, 2 nothing)
+    button keys, its column (M m 7 d)        22 of 24 right   (22 right, 2 nothing)
+    note path (no chords waited for)         0 of 24 right   (2 one note (A = root), 2 one note (Ab = root), 2 one note (Bb = root), 2 one note (Ab ≠ root), 2 one note (E = root), 2 one note (Eb = root), 2 one note (F = root), 2 one note (G = root), 1 one note (B = root), 1 one note (C = root), 1 one note (D = root), 1 one note (F# = root), 1 one note (F# ≠ root), 1 one note (G ≠ root), 1 one note (F ≠ root), 1 one note (A ≠ root))
+      cellini.major.A A: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (A = root)
+      cellini.major.Ab Ab: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Ab = root)
+      cellini.major.B B: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (B = root)
+      cellini.major.Bb Bb: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Bb = root)
+      cellini.major.C C: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (C = root)
+      cellini.major.D D: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (D = root)
+      cellini.major.Db Db: piano voicing, the key's chords=other (Ab); the same, anyOctave off=other (Ab); piano voicing, all 24 major and minor=other (Ab); piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Ab ≠ root)
+      cellini.major.E E: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (E = root)
+      cellini.major.Eb Eb: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Eb = root)
+      cellini.major.F F: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (F = root)
+      cellini.major.G G: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (G = root)
+      cellini.major.Gb F#: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (F# = root)
+      cellini.minor.A Am: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (A = root)
+      cellini.minor.Ab G#m: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Ab = root)
+      cellini.minor.B Bm: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (F# ≠ root)
+      cellini.minor.Bb Bbm: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Bb = root)
+      cellini.minor.C Cm: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (G ≠ root)
+      cellini.minor.D Dm: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (F ≠ root)
+      cellini.minor.Db C#m: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Ab ≠ root)
+      cellini.minor.E Em: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (E = root)
+      cellini.minor.Eb Ebm: piano voicing, the key's chords=nothing; the same, anyOctave off=nothing; piano voicing, all 24 major and minor=nothing; piano voicing, its column (M m 7)=nothing; button keys, its column (M m 7 d)=nothing; note path (no chords waited for)=one note (Eb = root)
+      cellini.minor.F Fm: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (F = root)
+      cellini.minor.G Gm: piano voicing, the key's chords=nothing; the same, anyOctave off=nothing; piano voicing, all 24 major and minor=nothing; piano voicing, its column (M m 7)=nothing; button keys, its column (M m 7 d)=nothing; note path (no chords waited for)=one note (G = root)
+      cellini.minor.Gb F#m: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (A ≠ root)
+
+== LEFT HAND: chord buttons put together from three real keys of the same accordion (no 7th or diminished button was recorded) ==
+  each key sounds its note and the octave above (its 16' and 8' reeds), as chord reeds sound in two or three octaves
+  composed major buttons
+    piano voicing, the key's chords          12 of 12 right   (12 right)
+      the same, anyOctave off                12 of 12 right   (12 right)
+    piano voicing, all 24 major and minor    12 of 12 right   (12 right)
+    piano voicing, its column (M m 7)        12 of 12 right   (12 right)
+    button keys, its column (M m 7 d)        12 of 12 right   (12 right)
+    note path (no chords waited for)         0 of 12 right   (1 one note (C = root), 1 one note (C# = root), 1 one note (D = root), 1 one note (Eb = root), 1 one note (E = root), 1 one note (F = root), 1 one note (F# = root), 1 one note (G = root), 1 one note (Ab = root), 1 one note (A = root), 1 one note (Bb = root), 1 one note (B = root))
+      composed M C: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (C = root)
+      composed M Db: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (C# = root)
+      composed M D: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (D = root)
+      composed M Eb: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Eb = root)
+      composed M E: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (E = root)
+      composed M F: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (F = root)
+      composed M F#: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (F# = root)
+      composed M G: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (G = root)
+      composed M Ab: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Ab = root)
+      composed M A: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (A = root)
+      composed M Bb: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Bb = root)
+      composed M B: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (B = root)
+  composed minor buttons
+    piano voicing, the key's chords          12 of 12 right   (12 right)
+      the same, anyOctave off                12 of 12 right   (12 right)
+    piano voicing, all 24 major and minor    12 of 12 right   (12 right)
+    piano voicing, its column (M m 7)        12 of 12 right   (12 right)
+    button keys, its column (M m 7 d)        12 of 12 right   (12 right)
+    note path (no chords waited for)         0 of 12 right   (1 one note (Eb ≠ root), 1 one note (C# = root), 1 one note (D = root), 1 one note (Eb = root), 1 one note (E = root), 1 one note (F = root), 1 one note (F# = root), 1 one note (G = root), 1 one note (Ab = root), 1 one note (A = root), 1 one note (Bb = root), 1 one note (B = root))
+      composed m Cm: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Eb ≠ root)
+      composed m C#m: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (C# = root)
+      composed m Dm: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (D = root)
+      composed m Ebm: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Eb = root)
+      composed m Em: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (E = root)
+      composed m Fm: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (F = root)
+      composed m F#m: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (F# = root)
+      composed m Gm: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (G = root)
+      composed m G#m: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Ab = root)
+      composed m Am: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (A = root)
+      composed m Bbm: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Bb = root)
+      composed m Bm: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, all 24 major and minor=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (B = root)
+  composed seventh (root, 3rd, 7th: no fifth) buttons
+    piano voicing, the key's chords          12 of 12 right   (12 right)
+      the same, anyOctave off                12 of 12 right   (12 right)
+    piano voicing, its column (M m 7)        12 of 12 right   (12 right)
+    button keys, its column (M m 7 d)        12 of 12 right   (12 right)
+    note path (no chords waited for)         0 of 12 right   (2 one note (D ≠ root), 1 one note (E ≠ root), 1 one note (C# = root), 1 one note (D = root), 1 one note (Eb = root), 1 no note, 1 one note (F# = root), 1 one note (G = root), 1 one note (Ab = root), 1 one note (A = root), 1 one note (B = root))
+      composed 7 C7: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (E ≠ root)
+      composed 7 Db7: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (C# = root)
+      composed 7 D7: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (D = root)
+      composed 7 Eb7: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Eb = root)
+      composed 7 E7: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (D ≠ root)
+      composed 7 F7: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=no note
+      composed 7 F#7: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (F# = root)
+      composed 7 G7: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (G = root)
+      composed 7 Ab7: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Ab = root)
+      composed 7 A7: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (A = root)
+      composed 7 Bb7: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (D ≠ root)
+      composed 7 B7: piano voicing, the key's chords=right; the same, anyOctave off=right; piano voicing, its column (M m 7)=right; button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (B = root)
+  composed diminished (root, b3, 6th: no fifth) buttons
+    button keys, its column (M m 7 d)        12 of 12 right   (12 right)
+    note path (no chords waited for)         0 of 12 right   (3 one note (D ≠ root), 2 one note (Eb ≠ root), 2 one note (C# ≠ root), 1 one note (C# = root), 1 one note (D = root), 1 one note (Ab ≠ root), 1 one note (G = root), 1 one note (B ≠ root))
+      composed d Cdim: button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Eb ≠ root)
+      composed d Dbdim: button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (C# = root)
+      composed d Ddim: button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (D = root)
+      composed d Ebdim: button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Ab ≠ root)
+      composed d Edim: button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (C# ≠ root)
+      composed d Fdim: button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (D ≠ root)
+      composed d F#dim: button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (Eb ≠ root)
+      composed d Gdim: button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (G = root)
+      composed d Abdim: button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (B ≠ root)
+      composed d Adim: button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (D ≠ root)
+      composed d Bbdim: button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (C# ≠ root)
+      composed d Bdim: button keys, its column (M m 7 d)=right; note path (no chords waited for)=one note (D ≠ root)
+
+== RIGHT HAND: chords on the keys in a musette register (another accordion) ==
+  piano voicing, the four chords (C Cm C#m C#7): 2 right, 2 nothing, 1 not in the piano's chords
+  the chords' own keys, all five:               3 right, 2 nothing
+      juskiddink.Cdim: piano voicing not in the piano's chords; own keys right
+      juskiddink.C: piano voicing right; own keys right
+      juskiddink.Cm: piano voicing nothing; own keys nothing
+      juskiddink.Cs7: piano voicing right; own keys right
+      juskiddink.Csm: piano voicing nothing; own keys nothing
+
+== LEFT HAND: oom-pah and waltz, put together from the recorded bass and chord buttons (piano voicing, the song's chords waited for) ==
+  polka C F G, 2/4 at 100, free           : bass 8 of 8 (8 right); chords 8 of 8 (8 right); bass taken for a chord 3; a note also reported at a chord 8
+  polka C F G, 2/4 at 100, bass waited for: bass 8 of 8 (8 right); chords 8 of 8 (8 right); bass taken for a chord 3; a note also reported at a chord 8
+  polka C F G, 2/4 at 132, free           : bass 8 of 8 (8 right); chords 8 of 8 (8 right); bass taken for a chord 3; a note also reported at a chord 8
+  polka C F G, 2/4 at 132, bass waited for: bass 8 of 8 (8 right); chords 8 of 8 (8 right); bass taken for a chord 3; a note also reported at a chord 8
+  polka with alternating bass, 2/4 at 100, free           : bass 8 of 8 (8 right); chords 8 of 8 (8 right); bass taken for a chord 7; a note also reported at a chord 8
+  polka with alternating bass, 2/4 at 100, bass waited for: bass 8 of 8 (8 right); chords 8 of 8 (8 right); bass taken for a chord 7; a note also reported at a chord 8
+  minor Am Dm E, 2/4 at 100, free           : bass 8 of 8 (8 right); chords 8 of 8 (8 right); bass taken for a chord 6; a note also reported at a chord 8
+  minor Am Dm E, 2/4 at 100, bass waited for: bass 8 of 8 (8 right); chords 8 of 8 (8 right); bass taken for a chord 6; a note also reported at a chord 8
+  waltz C F G, 3/4 at 132, free           : bass 8 of 8 (8 right); chords 16 of 16 (16 right); bass taken for a chord 4; a note also reported at a chord 16
+  waltz C F G, 3/4 at 132, bass waited for: bass 8 of 8 (8 right); chords 16 of 16 (16 right); bass taken for a chord 4; a note also reported at a chord 16
+  waltz G D7 (composed 7th), 3/4 at 132, free           : bass 8 of 8 (8 right); chords 16 of 16 (16 right); bass taken for a chord 7; a note also reported at a chord 16
+  waltz G D7 (composed 7th), 3/4 at 132, bass waited for: bass 8 of 8 (8 right); chords 16 of 16 (16 right); bass taken for a chord 7; a note also reported at a chord 12
+
+== REGISTERS: the same scale C4 to C5 in five registers of one piano accordion ==
+  M (one reed, dry): 8 notes. free: 8 right, 0 an octave off, 0 missed, 2 extra. waited for in turn: 8 of 8 taken, 1 other notes heard
+      heard: D♯2 C4 D4 D4 E4 F4 G4 A4 B4 C5
+      YIN: read 79% of the time; 8 steady stretches, 8 on a note of the scale, 8 in its octave; spread round the middle 0.5 cents (most 1.6)
+  MM (two reeds about 17 cents apart, tremolo): 8 notes. free: 7 right, 1 an octave off, 0 missed, 1 extra. waited for in turn: 8 of 8 taken, 0 other notes heard
+      heard: C4 D3 D♯3 E4 F4 G4 A4 B4 C5
+      YIN: read 83% of the time; 8 steady stretches, 8 on a note of the scale, 8 in its octave; spread round the middle 1.0 cents (most 2.5)
+  LMM (bassoon and two tremolo reeds): 8 notes. free: 2 right, 5 an octave off, 1 missed, 1 extra. waited for in turn: 5 of 8 taken, 3 other notes heard
+      heard: C4 D2 A2 F4 G3 A3 B3 C4
+      YIN: read 78% of the time; 5 steady stretches, 5 on a note of the scale, 1 in its octave; spread round the middle 1.2 cents (most 2.0)
+  LM (bassoon and clarinet): 8 notes. free: 3 right, 4 an octave off, 1 missed, 2 extra. waited for in turn: 4 of 8 taken, 4 other notes heard
+      heard: C4 D4 D3 E4 F3 G3 D2 A3 B3
+      YIN: read 82% of the time; 6 steady stretches, 6 on a note of the scale, 1 in its octave; spread round the middle 0.7 cents (most 2.9)
+  L (bassoon alone, sounds an octave lower): 8 notes. free: 7 right, 0 an octave off, 1 missed, 0 extra. waited for in turn: 8 of 8 taken, 1 other notes heard
+      heard: D3 E3 F3 G3 A3 B3 C4
+      YIN: read 72% of the time; 7 steady stretches, 7 on a note of the scale, 7 in its octave; spread round the middle 1.5 cents (most 3.0)
+
+== BELLOWS: one key held while the bellows turn from pulling to pushing (Toriana, 15 keys) ==
+  the dip at the reversal: 15.8 dB in the middle (10.3 .. 51.2), 240.0 ms below -6 dB (30.0 .. 900.0)
+  note path: 10 an onset at the reversal, 5 no onset; 7 no note, 4 another note, 4 the same note again
+  YIN: longest gap in the readings around the reversal 21.3 ms (21.3 .. 64.0); pushed against pulled 2.2 cents (-1896.5 .. 1195.1); held (voice rule) both before and after: 12 of 15
+      toriana.B5 (B5): dip 27.8 dB, 300 ms below -6 dB at 7.10 s; onsets near it 0; notes near it [-]; YIN gap 43 ms; push vs pull 1.5 cents
+      toriana.B4 (B4): dip 16.9 dB, 670 ms below -6 dB at 4.11 s; onsets near it 1; notes near it [E2]; YIN gap 43 ms; push vs pull -6.3 cents
+      toriana.A5 (A5): dip 51.2 dB, 900 ms below -6 dB at 6.72 s; onsets near it 0; notes near it [-]; YIN gap 21 ms; push vs pull 2.6 cents
+      toriana.A4 (A4): dip 15.7 dB, 240 ms below -6 dB at 4.37 s; onsets near it 1; notes near it [A4]; YIN gap 21 ms; push vs pull 2.2 cents
+      toriana.C5 (C6): dip 10.3 dB, 80 ms below -6 dB at 5.14 s; onsets near it 1; notes near it [E2]; YIN gap 21 ms; push vs pull 1195.1 cents
+      toriana.C4 (C5): dip 15.8 dB, 160 ms below -6 dB at 4.70 s; onsets near it 1; notes near it [C5]; YIN gap 21 ms; push vs pull 4.4 cents
+      toriana.C3 (C4): dip 12.3 dB, 140 ms below -6 dB at 2.53 s; onsets near it 1; notes near it [G2]; YIN gap 21 ms; push vs pull 4.4 cents
+      toriana.D4 (D5): dip 21.7 dB, 340 ms below -6 dB at 6.34 s; onsets near it 0; notes near it [-]; YIN gap 21 ms; push vs pull -6.6 cents
+      toriana.D3 (D4): dip 13.3 dB, 50 ms below -6 dB at 2.51 s; onsets near it 1; notes near it [-]; YIN gap 21 ms; push vs pull -6.6 cents
+      toriana.G3 (G4): dip 14.1 dB, 30 ms below -6 dB at 3.90 s; onsets near it 1; notes near it [G4]; YIN gap 21 ms; push vs pull 7.0 cents
+      toriana.E3 (E4): dip 12.3 dB, 170 ms below -6 dB at 2.80 s; onsets near it 1; notes near it [-]; YIN gap 21 ms; push vs pull -1896.5 cents
+      toriana.G4 (G5): dip 21.5 dB, 240 ms below -6 dB at 6.30 s; onsets near it 1; notes near it [G5]; YIN gap 21 ms; push vs pull 2.9 cents
+      toriana.F3 (F4): dip 14.9 dB, 260 ms below -6 dB at 2.89 s; onsets near it 1; notes near it [D♯2]; YIN gap 21 ms; push vs pull -1.4 cents
+      toriana.F4 (F5): dip 39.2 dB, 360 ms below -6 dB at 4.51 s; onsets near it 0; notes near it [-]; YIN gap 64 ms; push vs pull 2.7 cents
+      toriana.E4 (E5): dip 33.0 dB, 420 ms below -6 dB at 5.28 s; onsets near it 0; notes near it [-]; YIN gap 21 ms; push vs pull -3.8 cents
+  the effects of the bellows on a held C4 (one piano accordion):
+    C4 held, swelling: 7 dips of 6 dB or more; onsets 3; notes [C4]; YIN read 100%, middle C3, spread 0.8 cents
+    C4 held with a bellows shake (fast reversals): 53 dips of 6 dB or more; onsets 39; notes [F2 C4 C4 C3 C4 C4 C3 C3 C4 C3 C4 C3 C4 C3 C3 C4 C3 C3 C3 C3 C4 C3 C4 C3 C4 C3 C4 C3 C4 C3 C3 C4 C3]; YIN read 97%, middle C4, spread 3.0 cents
+    bellows accents on a held C4: 49 dips of 6 dB or more; onsets 21; notes [C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3]; YIN read 100%, middle C3, spread 3.0 cents
+
+== TUNER STEP: the piano tuner's way (strongest partial near the note, 12 readings within 6 cents) and YIN, per held key ==
+  Cellini, L+M (16'+8', dry), 41 keys
+    partial path: settled 41 of 41, after 0.25 s in the middle; A = 441.3 Hz (keys from 439.5 to 444.2); readings spread 2.4 cents in the middle (most 10.2)
+    YIN:          A = 441.4 Hz in the middle (keys from 440.4 to 443.6)
+      cellini.key.41 F3: settled at 2.7 cents after 0.29 s; readings spread (10th to 90th) 8.7 cents; YIN 5.0 cents
+      cellini.key.42 F♯3: settled at 2.9 cents after 0.30 s; readings spread (10th to 90th) 7.0 cents; YIN 5.5 cents
+      cellini.key.43 G3: settled at 10.7 cents after 0.31 s; readings spread (10th to 90th) 5.8 cents; YIN 11.0 cents
+      cellini.key.44 G♯3: settled at 4.5 cents after 0.25 s; readings spread (10th to 90th) 7.1 cents; YIN 7.9 cents
+      cellini.key.45 A3: settled at 2.6 cents after 0.36 s; readings spread (10th to 90th) 7.4 cents; YIN 4.0 cents
+      cellini.key.46 A♯3: settled at 2.8 cents after 0.30 s; readings spread (10th to 90th) 6.9 cents; YIN 5.5 cents
+      cellini.key.47 B3: settled at 1.8 cents after 0.28 s; readings spread (10th to 90th) 7.9 cents; YIN 6.2 cents
+      cellini.key.48 C4: settled at 1.4 cents after 0.24 s; readings spread (10th to 90th) 8.1 cents; YIN 5.3 cents
+      cellini.key.49 C♯4: settled at 9.0 cents after 0.28 s; readings spread (10th to 90th) 4.3 cents; YIN 9.2 cents
+      cellini.key.50 D4: settled at 5.1 cents after 0.25 s; readings spread (10th to 90th) 3.8 cents; YIN 6.8 cents
+      cellini.key.51 D♯4: settled at 5.3 cents after 0.25 s; readings spread (10th to 90th) 9.8 cents; YIN 5.5 cents
+      cellini.key.52 E4: settled at 3.6 cents after 0.25 s; readings spread (10th to 90th) 3.5 cents; YIN 5.1 cents
+      cellini.key.53 F4: settled at -0.2 cents after 0.26 s; readings spread (10th to 90th) 5.2 cents; YIN 3.8 cents
+      cellini.key.54 F♯4: settled at 1.5 cents after 0.27 s; readings spread (10th to 90th) 1.6 cents; YIN 2.2 cents
+      cellini.key.55 G4: settled at 2.8 cents after 0.25 s; readings spread (10th to 90th) 1.2 cents; YIN 4.1 cents
+      cellini.key.56 G♯4: settled at 5.8 cents after 0.24 s; readings spread (10th to 90th) 2.5 cents; YIN 7.6 cents
+      cellini.key.57 A4: settled at 1.9 cents after 0.25 s; readings spread (10th to 90th) 2.5 cents; YIN 2.9 cents
+      cellini.key.58 A♯4: settled at 4.3 cents after 0.25 s; readings spread (10th to 90th) 2.4 cents; YIN 5.8 cents
+      cellini.key.59 B4: settled at -2.0 cents after 0.24 s; readings spread (10th to 90th) 4.0 cents; YIN 3.4 cents
+      cellini.key.60 C5: settled at 1.0 cents after 0.26 s; readings spread (10th to 90th) 2.2 cents; YIN 4.4 cents
+      cellini.key.61 C♯5: settled at 5.6 cents after 0.25 s; readings spread (10th to 90th) 1.0 cents; YIN 7.4 cents
+      cellini.key.62 D5: settled at 4.1 cents after 0.26 s; readings spread (10th to 90th) 1.9 cents; YIN 4.9 cents
+      cellini.key.63 D♯5: settled at 5.1 cents after 0.25 s; readings spread (10th to 90th) 0.6 cents; YIN 3.5 cents
+      cellini.key.64 E5: settled at 5.6 cents after 0.24 s; readings spread (10th to 90th) 1.0 cents; YIN 4.7 cents
+      cellini.key.65 F5: settled at 4.1 cents after 0.25 s; readings spread (10th to 90th) 1.6 cents; YIN 6.9 cents
+      cellini.key.66 F♯5: settled at 6.6 cents after 0.24 s; readings spread (10th to 90th) 0.4 cents; YIN 5.7 cents
+      cellini.key.67 G5: settled at 7.3 cents after 0.24 s; readings spread (10th to 90th) 10.2 cents; YIN 6.9 cents
+      cellini.key.68 G♯5: settled at 6.8 cents after 0.24 s; readings spread (10th to 90th) 1.0 cents; YIN 1.7 cents
+      cellini.key.69 A5: settled at 6.7 cents after 0.24 s; readings spread (10th to 90th) 4.3 cents; YIN 5.1 cents
+      cellini.key.70 A♯5: settled at 5.5 cents after 0.30 s; readings spread (10th to 90th) 4.3 cents; YIN 3.7 cents
+      cellini.key.71 B5: settled at 6.5 cents after 0.25 s; readings spread (10th to 90th) 1.1 cents; YIN 6.0 cents
+      cellini.key.72 C6: settled at 5.5 cents after 0.27 s; readings spread (10th to 90th) 1.7 cents; YIN 5.6 cents
+      cellini.key.73 C♯6: settled at 11.1 cents after 0.24 s; readings spread (10th to 90th) 1.1 cents; YIN 12.7 cents
+      cellini.key.74 D6: settled at 9.4 cents after 0.25 s; readings spread (10th to 90th) 1.9 cents; YIN 9.9 cents
+      cellini.key.75 D♯6: settled at 4.4 cents after 0.25 s; readings spread (10th to 90th) 0.6 cents; YIN 5.0 cents
+      cellini.key.76 E6: settled at 3.8 cents after 0.24 s; readings spread (10th to 90th) 1.2 cents; YIN 5.4 cents
+      cellini.key.77 F6: settled at 6.6 cents after 0.24 s; readings spread (10th to 90th) 4.3 cents; YIN 7.2 cents
+      cellini.key.78 F♯6: settled at 9.6 cents after 0.24 s; readings spread (10th to 90th) 0.5 cents; YIN 10.8 cents
+      cellini.key.79 G6: settled at 6.3 cents after 0.25 s; readings spread (10th to 90th) 0.7 cents; YIN 6.4 cents
+      cellini.key.80 G♯6: settled at 12.1 cents after 0.26 s; readings spread (10th to 90th) 1.6 cents; YIN 8.8 cents
+      cellini.key.81 A6: settled at 16.5 cents after 0.24 s; readings spread (10th to 90th) 0.9 cents; YIN 14.2 cents
+  Giulietti, MM (musette), 10 keys
+    partial path: settled 5 of 10, after 0.26 s in the middle; A = 444.3 Hz (keys from 440.7 to 444.3); readings spread 15.0 cents in the middle (most 29.8)
+    YIN:          A = 443.4 Hz in the middle (keys from 441.9 to 444.8)
+      giulietti.mm.67 G4: never settled; readings spread (10th to 90th) 17.8 cents; YIN 8.3 cents
+      giulietti.mm.60 C4: never settled; readings spread (10th to 90th) 29.8 cents; YIN 18.0 cents
+      giulietti.mm.59 B3: never settled; readings spread (10th to 90th) 23.7 cents; YIN 18.9 cents
+      giulietti.mm.55 G3: settled at 14.9 cents after 0.50 s; readings spread (10th to 90th) 23.6 cents; YIN 10.0 cents
+      giulietti.mm.88 E6: settled at 2.7 cents after 0.25 s; readings spread (10th to 90th) 0.2 cents; YIN 7.3 cents
+      giulietti.mm.84 C6: settled at 16.8 cents after 0.25 s; readings spread (10th to 90th) 7.4 cents; YIN 13.3 cents
+      giulietti.mm.76 E5: never settled; readings spread (10th to 90th) 10.7 cents; YIN 13.9 cents
+      giulietti.mm.72 C5: never settled; readings spread (10th to 90th) 15.0 cents; YIN 10.2 cents
+      giulietti.mm.82 A♯5: settled at 16.8 cents after 4.58 s; readings spread (10th to 90th) 6.7 cents; YIN 15.0 cents
+      giulietti.mm.79 G5: settled at 16.8 cents after 0.26 s; readings spread (10th to 90th) 9.1 cents; YIN 10.2 cents
+  Toriana, the pull before the reversal, 15 keys
+    partial path: settled 14 of 15, after 0.25 s in the middle; A = 444.5 Hz (keys from 442.6 to 448.1); readings spread 2.1 cents in the middle (most 9.8)
+    YIN:          A = 444.5 Hz in the middle (keys from 443.6 to 448.2)
+      toriana.B5 B5: settled at 19.7 cents after 0.24 s; readings spread (10th to 90th) 5.3 cents; YIN 23.9 cents
+      toriana.B4 B4: settled at 27.6 cents after 0.26 s; readings spread (10th to 90th) 2.0 cents; YIN 28.9 cents
+      toriana.A5 A5: settled at 20.0 cents after 0.25 s; readings spread (10th to 90th) 6.3 cents; YIN 25.0 cents
+      toriana.A4 A4: settled at 15.2 cents after 0.24 s; readings spread (10th to 90th) 0.7 cents; YIN 16.5 cents
+      toriana.C5 C6: settled at 31.5 cents after 0.25 s; readings spread (10th to 90th) 0.5 cents; YIN 31.9 cents
+      toriana.C4 C5: settled at 16.8 cents after 0.25 s; readings spread (10th to 90th) 1.1 cents; YIN 17.5 cents
+      toriana.C3 C4: settled at 10.4 cents after 0.26 s; readings spread (10th to 90th) 5.0 cents; YIN 13.9 cents
+      toriana.D4 D5: never settled; readings spread (10th to 90th) 9.8 cents; YIN 21.5 cents
+      toriana.D3 D4: settled at 13.9 cents after 0.24 s; readings spread (10th to 90th) 2.9 cents; YIN 16.2 cents
+      toriana.G3 G4: settled at 15.2 cents after 0.24 s; readings spread (10th to 90th) 1.0 cents; YIN 15.9 cents
+      toriana.E3 E4: settled at 11.2 cents after 0.28 s; readings spread (10th to 90th) 2.7 cents; YIN 14.5 cents
+      toriana.G4 G5: settled at 18.0 cents after 0.37 s; readings spread (10th to 90th) 8.0 cents; YIN 22.7 cents
+      toriana.F3 F4: settled at 18.6 cents after 0.24 s; readings spread (10th to 90th) 2.1 cents; YIN 17.5 cents
+      toriana.F4 F5: settled at 15.3 cents after 0.24 s; readings spread (10th to 90th) 0.9 cents; YIN 16.6 cents
+      toriana.E4 E5: settled at 17.7 cents after 0.25 s; readings spread (10th to 90th) 0.8 cents; YIN 19.3 cents

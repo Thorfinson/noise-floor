@@ -5,7 +5,7 @@
  * tracking of the tuner and the voice).
  *
  * Run with: npx vite-node tests/real/accordionbench.ts [part ...]
- *   parts: keys melody bass buttons composed rhchords oompah registers bellows
+ *   parts: keys melody bass buttons composed rhchords oompah registers bellows tuner
  * ROOM=1 (or ROOM=rt60,wet) puts every signal into a simulated living room with a laptop microphone, as in bench.ts.
  * V=1 shows every clip. Not a test: it prints what was heard and what not, case by case, to plan the accordion by.
  *
@@ -526,7 +526,8 @@ if (want('bellows')) {
   const items = clipsOf('bellows').filter((c) => c.name.startsWith('toriana.'));
   for (const c of items) {
     const s = level(accordion(c.name));
-    const env = envelope(s);
+    // the dip as the microphone gets it: in the room too, when ROOM is set
+    const env = envelope(ROOM ? room(s, ROOM[0] > 0.05 ? ROOM[0] : 0.5, ROOM[1] ?? 0.7) : s);
     const on = Math.round(onsetOf(s) / 0.01);
     const loud = env.slice(on).map((v, i) => [v, i + on] as const).filter(([v]) => v > Math.max(...env) - 30);
     const end = loud.length ? loud[loud.length - 1][1] : env.length - 1;
@@ -591,6 +592,80 @@ if (want('bellows')) {
       const st = steadiness(fr, 60);
       console.log(`    ${p.what}: ${n} dips of 6 dB or more; onsets ${g.onsets.length}; notes [${names(g.notes.map((e) => e.midi))}]; YIN read ${(100 * sum.share).toFixed(0)}%, middle ${Number.isNaN(sum.mid) ? '-' : noteName(Math.round(sum.mid))}, spread ${st.spread.toFixed(1)} cents`);
     }
+  }
+}
+
+// ---------------------------------------------------------------- the tuner step: the app takes on the instrument's pitch
+
+/**
+ * The piano tuner's way (src/screens/tuner.ts, piano()): the strongest partial within five semitones of the note,
+ * against A = 440, about fifty times a second (the onPartial path); the pitch is taken once 12 readings in a row lie
+ * within 6 cents of their middle. Here with the note of each clip in place of the A, and the YIN reading beside it.
+ */
+function tunerRun(sig: Float32Array, midi: number, from: number, to: number): { settled: number | null; after: number; spread: number; yin: number } {
+  const f = 440 * Math.pow(2, (midi - 69) / 12);
+  const readings: { t: number; c: number }[] = [];
+  const g = listen(sig, (l) => {
+    l.a4 = 440;
+    l.pitchTracking = true;
+    l.noteDetection = false;
+    l.partialBand = [f * Math.pow(2, -5 / 12), f * Math.pow(2, 5 / 12)];
+    l.onPartial = (e) => {
+      if (e.level >= 0.004 && e.time >= from && e.time <= to) readings.push({ t: e.time, c: 1200 * Math.log2(e.freq / f) });
+    };
+  });
+  const mid = (v: number[]): number => v.slice().sort((a, b) => a - b)[v.length >> 1];
+  let settled: number | null = null;
+  let after = NaN;
+  for (let i = 12; i <= readings.length && settled === null; i++) {
+    const last = readings.slice(i - 12, i).map((r) => r.c);
+    const m = mid(last);
+    if (last.every((c) => Math.abs(c - m) <= 6)) {
+      settled = m;
+      after = readings[i - 1].t - from;
+    }
+  }
+  const sorted = readings.map((r) => r.c).sort((a, b) => a - b);
+  const spread = sorted.length ? sorted[Math.floor(0.9 * (sorted.length - 1))] - sorted[Math.floor(0.1 * (sorted.length - 1))] : NaN;
+  // YIN: cents against the note in whichever octave it was read
+  const ys = g.pitches.filter((p) => p.time >= from && p.time <= to).map((p) => {
+    const d = p.midi + p.cents / 100 - midi;
+    return 100 * (d - 12 * Math.round(d / 12));
+  });
+  return { settled, after, spread, yin: ys.length ? mid(ys) : NaN };
+}
+
+if (want('tuner')) {
+  console.log('\n== TUNER STEP: the piano tuner\'s way (strongest partial near the note, 12 readings within 6 cents) and YIN, per held key ==');
+  const sets: { title: string; items: { name: string; s: Float32Array; midi: number }[] }[] = [
+    { title: 'Cellini, L+M (16\'+8\', dry), 41 keys', items: clipsOf('note').filter((c) => c.name.startsWith('cellini.')).map((c) => ({ name: c.name, s: accordion(c.name), midi: c.truth.midi! + 12 })) },
+    { title: 'Giulietti, MM (musette), 10 keys', items: clipsOf('note').filter((c) => c.name.startsWith('giulietti.')).map((c) => ({ name: c.name, s: accordion(c.name), midi: c.truth.midi! })) },
+    { title: 'Toriana, the pull before the reversal, 15 keys', items: clipsOf('bellows').filter((c) => c.name.startsWith('toriana.')).map((c) => { const s = accordion(c.name); return { name: c.name, s: stretch(s, 0, onsetOf(s) + 1.5), midi: c.truth.midi! }; }) },
+  ];
+  for (const set of sets) {
+    const lines: string[] = [];
+    const took: number[] = [];
+    const afters: number[] = [];
+    const spreads: number[] = [];
+    const yins: number[] = [];
+    for (const it of set.items) {
+      const s = level(it.s);
+      const start = 0.6 + onsetOf(s);
+      const r = tunerRun(heard(s), it.midi, start + 0.15, 0.6 + s.length / SR);
+      if (r.settled !== null) {
+        took.push(r.settled);
+        afters.push(r.after);
+      }
+      if (!Number.isNaN(r.spread)) spreads.push(r.spread);
+      if (!Number.isNaN(r.yin)) yins.push(r.yin);
+      lines.push(`${it.name} ${noteName(it.midi)}: ${r.settled === null ? 'never settled' : `settled at ${r.settled.toFixed(1)} cents after ${r.after.toFixed(2)} s`}; readings spread (10th to 90th) ${r.spread.toFixed(1)} cents; YIN ${r.yin.toFixed(1)} cents`);
+    }
+    const med = (v: number[]): number => v.slice().sort((a, b) => a - b)[v.length >> 1];
+    const hz = (c: number): string => (440 * Math.pow(2, c / 1200)).toFixed(1);
+    console.log(`  ${set.title}`);
+    console.log(`    partial path: settled ${took.length} of ${set.items.length}${took.length ? `, after ${med(afters).toFixed(2)} s in the middle; A = ${hz(med(took))} Hz (keys from ${hz(Math.min(...took))} to ${hz(Math.max(...took))})` : ''}; readings spread ${spreads.length ? med(spreads).toFixed(1) : '-'} cents in the middle (most ${spreads.length ? Math.max(...spreads).toFixed(1) : '-'})`);
+    console.log(`    YIN:          A = ${yins.length ? hz(med(yins)) : '-'} Hz in the middle (keys from ${yins.length ? hz(Math.min(...yins)) : '-'} to ${yins.length ? hz(Math.max(...yins)) : '-'})`);
+    show(set.title, lines);
   }
 }
 
