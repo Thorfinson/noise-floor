@@ -1,0 +1,1751 @@
+{
+ "about": [
+  "Recordings of real accordions for tests/real/accordionbench.ts, fetched by `npm run samples -- accordion` into tests/real/accordion (never committed).",
+  "Each clip names where it was published, its licence and its author as published. Freesound clips are the public previews (lossy Ogg); the originals need a login.",
+  "case: bass = a Stradella bass button; button = a Stradella chord button; note = one treble key; rhchord = a chord played with the right hand; melody = notes one after the other; register = the same scale in several registers; bellows = notes held across bellows changes.",
+  "truth: what is played, as the uploader states it (titles, descriptions). Octaves that the uploader named wrongly were measured and are noted."
+ ],
+ "clips": [
+  {
+   "name": "cellini.bass.A",
+   "case": "bass",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560788/",
+   "url": "https://cdn.freesound.org/previews/560/560788_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Bass Long A",
+   "truth": {
+    "root": "A"
+   }
+  },
+  {
+   "name": "cellini.bass.Ab",
+   "case": "bass",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560787/",
+   "url": "https://cdn.freesound.org/previews/560/560787_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Bass Long Ab",
+   "truth": {
+    "root": "Ab"
+   }
+  },
+  {
+   "name": "cellini.bass.B",
+   "case": "bass",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560786/",
+   "url": "https://cdn.freesound.org/previews/560/560786_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Bass Long B",
+   "truth": {
+    "root": "B"
+   }
+  },
+  {
+   "name": "cellini.bass.Bb",
+   "case": "bass",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560785/",
+   "url": "https://cdn.freesound.org/previews/560/560785_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Bass Long Bb",
+   "truth": {
+    "root": "Bb"
+   }
+  },
+  {
+   "name": "cellini.bass.C",
+   "case": "bass",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560792/",
+   "url": "https://cdn.freesound.org/previews/560/560792_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Bass Long C",
+   "truth": {
+    "root": "C"
+   }
+  },
+  {
+   "name": "cellini.bass.D",
+   "case": "bass",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560791/",
+   "url": "https://cdn.freesound.org/previews/560/560791_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Bass Long D",
+   "truth": {
+    "root": "D"
+   }
+  },
+  {
+   "name": "cellini.bass.Db",
+   "case": "bass",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560790/",
+   "url": "https://cdn.freesound.org/previews/560/560790_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Bass Long Db",
+   "truth": {
+    "root": "Db"
+   }
+  },
+  {
+   "name": "cellini.bass.E",
+   "case": "bass",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560789/",
+   "url": "https://cdn.freesound.org/previews/560/560789_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Bass Long E",
+   "truth": {
+    "root": "E"
+   }
+  },
+  {
+   "name": "cellini.bass.Eb",
+   "case": "bass",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560794/",
+   "url": "https://cdn.freesound.org/previews/560/560794_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Bass Long Eb",
+   "truth": {
+    "root": "Eb"
+   }
+  },
+  {
+   "name": "cellini.bass.F",
+   "case": "bass",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560793/",
+   "url": "https://cdn.freesound.org/previews/560/560793_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Bass Long F",
+   "truth": {
+    "root": "F"
+   }
+  },
+  {
+   "name": "cellini.bass.G",
+   "case": "bass",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560837/",
+   "url": "https://cdn.freesound.org/previews/560/560837_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Bass Long G",
+   "truth": {
+    "root": "G"
+   }
+  },
+  {
+   "name": "cellini.bass.Gb",
+   "case": "bass",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560836/",
+   "url": "https://cdn.freesound.org/previews/560/560836_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Bass Long Gb",
+   "truth": {
+    "root": "Gb"
+   }
+  },
+  {
+   "name": "cellini.major.A",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560842/",
+   "url": "https://cdn.freesound.org/previews/560/560842_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Major A",
+   "truth": {
+    "chord": "A",
+    "row": "M"
+   }
+  },
+  {
+   "name": "cellini.major.Ab",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560828/",
+   "url": "https://cdn.freesound.org/previews/560/560828_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Major Ab",
+   "truth": {
+    "chord": "Ab",
+    "row": "M"
+   }
+  },
+  {
+   "name": "cellini.major.B",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560833/",
+   "url": "https://cdn.freesound.org/previews/560/560833_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Major B",
+   "truth": {
+    "chord": "B",
+    "row": "M"
+   }
+  },
+  {
+   "name": "cellini.major.Bb",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560797/",
+   "url": "https://cdn.freesound.org/previews/560/560797_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Major Bb",
+   "truth": {
+    "chord": "Bb",
+    "row": "M"
+   }
+  },
+  {
+   "name": "cellini.major.C",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560822/",
+   "url": "https://cdn.freesound.org/previews/560/560822_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Major C",
+   "truth": {
+    "chord": "C",
+    "row": "M"
+   }
+  },
+  {
+   "name": "cellini.major.D",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560853/",
+   "url": "https://cdn.freesound.org/previews/560/560853_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Major D",
+   "truth": {
+    "chord": "D",
+    "row": "M"
+   }
+  },
+  {
+   "name": "cellini.major.Db",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560852/",
+   "url": "https://cdn.freesound.org/previews/560/560852_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Major Db",
+   "truth": {
+    "chord": "Db",
+    "row": "M"
+   }
+  },
+  {
+   "name": "cellini.major.E",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560823/",
+   "url": "https://cdn.freesound.org/previews/560/560823_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Major E",
+   "truth": {
+    "chord": "E",
+    "row": "M"
+   }
+  },
+  {
+   "name": "cellini.major.Eb",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560825/",
+   "url": "https://cdn.freesound.org/previews/560/560825_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Major Eb",
+   "truth": {
+    "chord": "Eb",
+    "row": "M"
+   }
+  },
+  {
+   "name": "cellini.major.F",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560795/",
+   "url": "https://cdn.freesound.org/previews/560/560795_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Major F",
+   "truth": {
+    "chord": "F",
+    "row": "M"
+   }
+  },
+  {
+   "name": "cellini.major.G",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560845/",
+   "url": "https://cdn.freesound.org/previews/560/560845_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Major G",
+   "truth": {
+    "chord": "G",
+    "row": "M"
+   }
+  },
+  {
+   "name": "cellini.major.Gb",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560826/",
+   "url": "https://cdn.freesound.org/previews/560/560826_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Major Gb",
+   "truth": {
+    "chord": "Gb",
+    "row": "M"
+   }
+  },
+  {
+   "name": "cellini.minor.A",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560821/",
+   "url": "https://cdn.freesound.org/previews/560/560821_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Minor A",
+   "truth": {
+    "chord": "Am",
+    "row": "m"
+   }
+  },
+  {
+   "name": "cellini.minor.Ab",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560803/",
+   "url": "https://cdn.freesound.org/previews/560/560803_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Minor Ab",
+   "truth": {
+    "chord": "Abm",
+    "row": "m"
+   }
+  },
+  {
+   "name": "cellini.minor.B",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560801/",
+   "url": "https://cdn.freesound.org/previews/560/560801_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Minor B",
+   "truth": {
+    "chord": "Bm",
+    "row": "m"
+   }
+  },
+  {
+   "name": "cellini.minor.Bb",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560802/",
+   "url": "https://cdn.freesound.org/previews/560/560802_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Minor Bb",
+   "truth": {
+    "chord": "Bbm",
+    "row": "m"
+   }
+  },
+  {
+   "name": "cellini.minor.C",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560849/",
+   "url": "https://cdn.freesound.org/previews/560/560849_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Minor C",
+   "truth": {
+    "chord": "Cm",
+    "row": "m"
+   }
+  },
+  {
+   "name": "cellini.minor.D",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560796/",
+   "url": "https://cdn.freesound.org/previews/560/560796_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Minor D",
+   "truth": {
+    "chord": "Dm",
+    "row": "m"
+   }
+  },
+  {
+   "name": "cellini.minor.Db",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560800/",
+   "url": "https://cdn.freesound.org/previews/560/560800_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Minor Db",
+   "truth": {
+    "chord": "Dbm",
+    "row": "m"
+   }
+  },
+  {
+   "name": "cellini.minor.E",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560850/",
+   "url": "https://cdn.freesound.org/previews/560/560850_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Minor E",
+   "truth": {
+    "chord": "Em",
+    "row": "m"
+   }
+  },
+  {
+   "name": "cellini.minor.Eb",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560832/",
+   "url": "https://cdn.freesound.org/previews/560/560832_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Minor Eb",
+   "truth": {
+    "chord": "Ebm",
+    "row": "m"
+   }
+  },
+  {
+   "name": "cellini.minor.F",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560798/",
+   "url": "https://cdn.freesound.org/previews/560/560798_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Minor F",
+   "truth": {
+    "chord": "Fm",
+    "row": "m"
+   }
+  },
+  {
+   "name": "cellini.minor.G",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560830/",
+   "url": "https://cdn.freesound.org/previews/560/560830_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Minor G",
+   "truth": {
+    "chord": "Gm",
+    "row": "m"
+   }
+  },
+  {
+   "name": "cellini.minor.Gb",
+   "case": "button",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560799/",
+   "url": "https://cdn.freesound.org/previews/560/560799_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Minor Gb",
+   "truth": {
+    "chord": "Gbm",
+    "row": "m"
+   }
+  },
+  {
+   "name": "cellini.key.41",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560806/",
+   "url": "https://cdn.freesound.org/previews/560/560806_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave F2",
+   "truth": {
+    "midi": 41,
+    "register": "LM",
+    "also": 53
+   }
+  },
+  {
+   "name": "cellini.key.42",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560811/",
+   "url": "https://cdn.freesound.org/previews/560/560811_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave Gb2",
+   "truth": {
+    "midi": 42,
+    "register": "LM",
+    "also": 54
+   }
+  },
+  {
+   "name": "cellini.key.43",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560810/",
+   "url": "https://cdn.freesound.org/previews/560/560810_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave G2",
+   "truth": {
+    "midi": 43,
+    "register": "LM",
+    "also": 55
+   }
+  },
+  {
+   "name": "cellini.key.44",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560834/",
+   "url": "https://cdn.freesound.org/previews/560/560834_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave Ab2",
+   "truth": {
+    "midi": 44,
+    "register": "LM",
+    "also": 56
+   }
+  },
+  {
+   "name": "cellini.key.45",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560835/",
+   "url": "https://cdn.freesound.org/previews/560/560835_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave A2",
+   "truth": {
+    "midi": 45,
+    "register": "LM",
+    "also": 57
+   }
+  },
+  {
+   "name": "cellini.key.46",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560816/",
+   "url": "https://cdn.freesound.org/previews/560/560816_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave Bb2",
+   "truth": {
+    "midi": 46,
+    "register": "LM",
+    "also": 58
+   }
+  },
+  {
+   "name": "cellini.key.47",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560815/",
+   "url": "https://cdn.freesound.org/previews/560/560815_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave B2",
+   "truth": {
+    "midi": 47,
+    "register": "LM",
+    "also": 59
+   }
+  },
+  {
+   "name": "cellini.key.48",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560817/",
+   "url": "https://cdn.freesound.org/previews/560/560817_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave C3",
+   "truth": {
+    "midi": 48,
+    "register": "LM",
+    "also": 60
+   }
+  },
+  {
+   "name": "cellini.key.49",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560855/",
+   "url": "https://cdn.freesound.org/previews/560/560855_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave Db3",
+   "truth": {
+    "midi": 49,
+    "register": "LM",
+    "also": 61
+   }
+  },
+  {
+   "name": "cellini.key.50",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560808/",
+   "url": "https://cdn.freesound.org/previews/560/560808_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave D3",
+   "truth": {
+    "midi": 50,
+    "register": "LM",
+    "also": 62
+   }
+  },
+  {
+   "name": "cellini.key.51",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560861/",
+   "url": "https://cdn.freesound.org/previews/560/560861_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave Eb3",
+   "truth": {
+    "midi": 51,
+    "register": "LM",
+    "also": 63
+   }
+  },
+  {
+   "name": "cellini.key.52",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560858/",
+   "url": "https://cdn.freesound.org/previews/560/560858_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave E3",
+   "truth": {
+    "midi": 52,
+    "register": "LM",
+    "also": 64
+   }
+  },
+  {
+   "name": "cellini.key.53",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560804/",
+   "url": "https://cdn.freesound.org/previews/560/560804_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave F3",
+   "truth": {
+    "midi": 53,
+    "register": "LM",
+    "also": 65
+   }
+  },
+  {
+   "name": "cellini.key.54",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560829/",
+   "url": "https://cdn.freesound.org/previews/560/560829_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave Gb3",
+   "truth": {
+    "midi": 54,
+    "register": "LM",
+    "also": 66
+   }
+  },
+  {
+   "name": "cellini.key.55",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560812/",
+   "url": "https://cdn.freesound.org/previews/560/560812_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave G3",
+   "truth": {
+    "midi": 55,
+    "register": "LM",
+    "also": 67
+   }
+  },
+  {
+   "name": "cellini.key.56",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560840/",
+   "url": "https://cdn.freesound.org/previews/560/560840_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave Ab3",
+   "truth": {
+    "midi": 56,
+    "register": "LM",
+    "also": 68
+   }
+  },
+  {
+   "name": "cellini.key.57",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560841/",
+   "url": "https://cdn.freesound.org/previews/560/560841_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave A3",
+   "truth": {
+    "midi": 57,
+    "register": "LM",
+    "also": 69
+   }
+  },
+  {
+   "name": "cellini.key.58",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560814/",
+   "url": "https://cdn.freesound.org/previews/560/560814_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave Bb3",
+   "truth": {
+    "midi": 58,
+    "register": "LM",
+    "also": 70
+   }
+  },
+  {
+   "name": "cellini.key.59",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560813/",
+   "url": "https://cdn.freesound.org/previews/560/560813_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave B3",
+   "truth": {
+    "midi": 59,
+    "register": "LM",
+    "also": 71
+   }
+  },
+  {
+   "name": "cellini.key.60",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560818/",
+   "url": "https://cdn.freesound.org/previews/560/560818_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave C4",
+   "truth": {
+    "midi": 60,
+    "register": "LM",
+    "also": 72
+   }
+  },
+  {
+   "name": "cellini.key.61",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560857/",
+   "url": "https://cdn.freesound.org/previews/560/560857_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave Db4",
+   "truth": {
+    "midi": 61,
+    "register": "LM",
+    "also": 73
+   }
+  },
+  {
+   "name": "cellini.key.62",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560854/",
+   "url": "https://cdn.freesound.org/previews/560/560854_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave D4",
+   "truth": {
+    "midi": 62,
+    "register": "LM",
+    "also": 74
+   }
+  },
+  {
+   "name": "cellini.key.63",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560848/",
+   "url": "https://cdn.freesound.org/previews/560/560848_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave Eb4",
+   "truth": {
+    "midi": 63,
+    "register": "LM",
+    "also": 75
+   }
+  },
+  {
+   "name": "cellini.key.64",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560860/",
+   "url": "https://cdn.freesound.org/previews/560/560860_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave E4",
+   "truth": {
+    "midi": 64,
+    "register": "LM",
+    "also": 76
+   }
+  },
+  {
+   "name": "cellini.key.65",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560827/",
+   "url": "https://cdn.freesound.org/previews/560/560827_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave F4",
+   "truth": {
+    "midi": 65,
+    "register": "LM",
+    "also": 77
+   }
+  },
+  {
+   "name": "cellini.key.66",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560824/",
+   "url": "https://cdn.freesound.org/previews/560/560824_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave Gb4",
+   "truth": {
+    "midi": 66,
+    "register": "LM",
+    "also": 78
+   }
+  },
+  {
+   "name": "cellini.key.67",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560831/",
+   "url": "https://cdn.freesound.org/previews/560/560831_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave G4",
+   "truth": {
+    "midi": 67,
+    "register": "LM",
+    "also": 79
+   }
+  },
+  {
+   "name": "cellini.key.68",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560838/",
+   "url": "https://cdn.freesound.org/previews/560/560838_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave Ab4",
+   "truth": {
+    "midi": 68,
+    "register": "LM",
+    "also": 80
+   }
+  },
+  {
+   "name": "cellini.key.69",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560839/",
+   "url": "https://cdn.freesound.org/previews/560/560839_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave A4",
+   "truth": {
+    "midi": 69,
+    "register": "LM",
+    "also": 81
+   }
+  },
+  {
+   "name": "cellini.key.70",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560820/",
+   "url": "https://cdn.freesound.org/previews/560/560820_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave Bb4",
+   "truth": {
+    "midi": 70,
+    "register": "LM",
+    "also": 82
+   }
+  },
+  {
+   "name": "cellini.key.71",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560819/",
+   "url": "https://cdn.freesound.org/previews/560/560819_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave B4",
+   "truth": {
+    "midi": 71,
+    "register": "LM",
+    "also": 83
+   }
+  },
+  {
+   "name": "cellini.key.72",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560807/",
+   "url": "https://cdn.freesound.org/previews/560/560807_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave C5",
+   "truth": {
+    "midi": 72,
+    "register": "LM",
+    "also": 84
+   }
+  },
+  {
+   "name": "cellini.key.73",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560859/",
+   "url": "https://cdn.freesound.org/previews/560/560859_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave Db5",
+   "truth": {
+    "midi": 73,
+    "register": "LM",
+    "also": 85
+   }
+  },
+  {
+   "name": "cellini.key.74",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560856/",
+   "url": "https://cdn.freesound.org/previews/560/560856_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave D5",
+   "truth": {
+    "midi": 74,
+    "register": "LM",
+    "also": 86
+   }
+  },
+  {
+   "name": "cellini.key.75",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560805/",
+   "url": "https://cdn.freesound.org/previews/560/560805_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave Eb5",
+   "truth": {
+    "midi": 75,
+    "register": "LM",
+    "also": 87
+   }
+  },
+  {
+   "name": "cellini.key.76",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560847/",
+   "url": "https://cdn.freesound.org/previews/560/560847_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave E5",
+   "truth": {
+    "midi": 76,
+    "register": "LM",
+    "also": 88
+   }
+  },
+  {
+   "name": "cellini.key.77",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560809/",
+   "url": "https://cdn.freesound.org/previews/560/560809_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave F5",
+   "truth": {
+    "midi": 77,
+    "register": "LM",
+    "also": 89
+   }
+  },
+  {
+   "name": "cellini.key.78",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560846/",
+   "url": "https://cdn.freesound.org/previews/560/560846_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave Gb5",
+   "truth": {
+    "midi": 78,
+    "register": "LM",
+    "also": 90
+   }
+  },
+  {
+   "name": "cellini.key.79",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560851/",
+   "url": "https://cdn.freesound.org/previews/560/560851_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave G5",
+   "truth": {
+    "midi": 79,
+    "register": "LM",
+    "also": 91
+   }
+  },
+  {
+   "name": "cellini.key.80",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560843/",
+   "url": "https://cdn.freesound.org/previews/560/560843_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave Ab5",
+   "truth": {
+    "midi": 80,
+    "register": "LM",
+    "also": 92
+   }
+  },
+  {
+   "name": "cellini.key.81",
+   "case": "note",
+   "page": "https://freesound.org/people/Miles_Thompson/sounds/560844/",
+   "url": "https://cdn.freesound.org/previews/560/560844_12390108-hq.ogg",
+   "licence": "CC0 1.0",
+   "credit": "Miles_Thompson (Freesound pack \"Cellini Accordion\")",
+   "title": "Accordion Keyboard Octave A5",
+   "truth": {
+    "midi": 81,
+    "register": "LM",
+    "also": 93
+   }
+  },
+  {
+   "name": "commons.chromatic.up",
+   "case": "melody",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/9/92/Accord%C3%A9on_chromatique_-_exercice_1_audio.ogg",
+   "page": "https://commons.wikimedia.org/wiki/File:Accordéon_chromatique_-_exercice_1_audio.ogg",
+   "licence": "CC BY-SA 3.0 (also GFDL 1.2 or later)",
+   "credit": "Savant-fou (Wikimedia Commons, Wikibooks \"Accordéon chromatique\")",
+   "title": "Accordéon chromatique - exercice 1 audio",
+   "truth": {
+    "notes": [
+     54,
+     55,
+     56,
+     57,
+     58,
+     59,
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     72,
+     73,
+     74,
+     75,
+     76,
+     77,
+     78,
+     79,
+     80,
+     81,
+     82,
+     83,
+     84
+    ],
+    "register": "M",
+    "instrument": "chromatic button accordion"
+   }
+  },
+  {
+   "name": "commons.chromatic.down",
+   "case": "melody",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/2/28/Accord%C3%A9on_chromatique_-_Exercice_2_audio.ogg",
+   "page": "https://commons.wikimedia.org/wiki/File:Accordéon_chromatique_-_Exercice_2_audio.ogg",
+   "licence": "CC BY-SA 3.0 (also GFDL 1.2 or later)",
+   "credit": "Savant-fou (Wikimedia Commons, Wikibooks \"Accordéon chromatique\")",
+   "title": "Accordéon chromatique - Exercice 2 audio",
+   "truth": {
+    "notes": [
+     84,
+     83,
+     82,
+     81,
+     80,
+     79,
+     78,
+     77,
+     76,
+     75,
+     74,
+     73,
+     72,
+     71,
+     70,
+     69,
+     68,
+     67,
+     66,
+     65,
+     64,
+     63,
+     62,
+     61,
+     60,
+     59,
+     58,
+     57,
+     56,
+     55,
+     54
+    ],
+    "register": "M",
+    "instrument": "chromatic button accordion"
+   }
+  },
+  {
+   "name": "commons.chromatic.tune",
+   "case": "melody",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/5/5d/Accord%C3%A9on_chromatique_-_Exercice_3_audio.ogg",
+   "page": "https://commons.wikimedia.org/wiki/File:Accordéon_chromatique_-_Exercice_3_audio.ogg",
+   "licence": "CC BY-SA 3.0 (also GFDL 1.2 or later)",
+   "credit": "Savant-fou (Wikimedia Commons, Wikibooks \"Accordéon chromatique\")",
+   "title": "Accordéon chromatique - Exercice 3 audio",
+   "truth": {
+    "notes": [
+     60,
+     62,
+     64,
+     62,
+     60,
+     64,
+     62,
+     60
+    ],
+    "register": "M",
+    "instrument": "chromatic button accordion"
+   }
+  },
+  {
+   "name": "commons.registers",
+   "case": "register",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/9/91/Accordion_registers.ogg",
+   "page": "https://commons.wikimedia.org/wiki/File:Accordion_registers.ogg",
+   "licence": "Public domain (released by its author)",
+   "credit": "Necz0r (Wikimedia Commons)",
+   "title": "Accordion registers (the same octave in five keyboard tones, piano accordion)",
+   "truth": {
+    "parts": [
+     {
+      "from": 0.6,
+      "to": 5.3,
+      "register": "M (one reed, dry)",
+      "notes": [
+       60,
+       62,
+       64,
+       65,
+       67,
+       69,
+       71,
+       72
+      ]
+     },
+     {
+      "from": 5.7,
+      "to": 10.6,
+      "register": "MM (two reeds about 17 cents apart, tremolo)",
+      "notes": [
+       60,
+       62,
+       64,
+       65,
+       67,
+       69,
+       71,
+       72
+      ]
+     },
+     {
+      "from": 10.7,
+      "to": 15.8,
+      "register": "LMM (bassoon and two tremolo reeds)",
+      "notes": [
+       60,
+       62,
+       64,
+       65,
+       67,
+       69,
+       71,
+       72
+      ]
+     },
+     {
+      "from": 16.2,
+      "to": 20.8,
+      "register": "LM (bassoon and clarinet)",
+      "notes": [
+       60,
+       62,
+       64,
+       65,
+       67,
+       69,
+       71,
+       72
+      ]
+     },
+     {
+      "from": 20.9,
+      "to": 26.3,
+      "register": "L (bassoon alone, sounds an octave lower)",
+      "notes": [
+       48,
+       50,
+       52,
+       53,
+       55,
+       57,
+       59,
+       60
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "commons.bellows",
+   "case": "bellows",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/b/b3/AccordionBellowsSounds.ogg",
+   "page": "https://commons.wikimedia.org/wiki/File:AccordionBellowsSounds.ogg",
+   "licence": "Public domain (released by its author)",
+   "credit": "Necz0r (Wikimedia Commons)",
+   "title": "Accordion bellows sounds (effects of the bellows)",
+   "truth": {
+    "parts": [
+     {
+      "from": 0.7,
+      "to": 9,
+      "what": "C4 held, swelling",
+      "notes": [
+       60
+      ]
+     },
+     {
+      "from": 9.3,
+      "to": 15.5,
+      "what": "C4 held with a bellows shake (fast reversals)",
+      "notes": [
+       60
+      ]
+     },
+     {
+      "from": 15.6,
+      "to": 21.8,
+      "what": "bellows accents on a held C4",
+      "notes": [
+       60
+      ]
+     },
+     {
+      "from": 21.8,
+      "to": 28,
+      "what": "C major scale up and down",
+      "notes": [
+       60,
+       62,
+       64,
+       65,
+       67,
+       69,
+       71,
+       72,
+       71,
+       69,
+       67,
+       65,
+       64,
+       62,
+       60
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "lq.dfa",
+   "case": "melody",
+   "page": "https://freesound.org/people/LQ_/sounds/368509/",
+   "url": "https://cdn.freesound.org/previews/368/368509_4821490-hq.ogg",
+   "licence": "CC BY 3.0",
+   "credit": "LQ_ (Freesound)",
+   "title": "accordion_DFA.wav",
+   "truth": {
+    "notes": [
+     62,
+     65,
+     69
+    ],
+    "register": "unknown",
+    "note": "flea-market accordion, laptop microphone"
+   }
+  },
+  {
+   "name": "giulietti.mm.67",
+   "case": "note",
+   "page": "https://freesound.org/people/LeQuest/sounds/419265/",
+   "url": "https://cdn.freesound.org/previews/419/419265_8328107-hq.ogg",
+   "licence": "CC BY-NC 3.0",
+   "credit": "LeQuest (Freesound)",
+   "title": "Giulietti Master - Violin 4 - G3.wav",
+   "truth": {
+    "midi": 67,
+    "register": "MM (violin, musette)"
+   }
+  },
+  {
+   "name": "giulietti.mm.60",
+   "case": "note",
+   "page": "https://freesound.org/people/LeQuest/sounds/419266/",
+   "url": "https://cdn.freesound.org/previews/419/419266_8328107-hq.ogg",
+   "licence": "CC BY-NC 3.0",
+   "credit": "LeQuest (Freesound)",
+   "title": "Giulietti Master - Violin 3 - C2.wav",
+   "truth": {
+    "midi": 60,
+    "register": "MM (violin, musette)"
+   }
+  },
+  {
+   "name": "giulietti.mm.59",
+   "case": "note",
+   "page": "https://freesound.org/people/LeQuest/sounds/419267/",
+   "url": "https://cdn.freesound.org/previews/419/419267_8328107-hq.ogg",
+   "licence": "CC BY-NC 3.0",
+   "credit": "LeQuest (Freesound)",
+   "title": "Giulietti Master - Violin 2 - B2.wav",
+   "truth": {
+    "midi": 59,
+    "register": "MM (violin, musette)"
+   }
+  },
+  {
+   "name": "giulietti.mm.55",
+   "case": "note",
+   "page": "https://freesound.org/people/LeQuest/sounds/419268/",
+   "url": "https://cdn.freesound.org/previews/419/419268_8328107-hq.ogg",
+   "licence": "CC BY-NC 3.0",
+   "credit": "LeQuest (Freesound)",
+   "title": "Giulietti Master - Violin 1 - G2.wav",
+   "truth": {
+    "midi": 55,
+    "register": "MM (violin, musette)"
+   }
+  },
+  {
+   "name": "giulietti.mm.88",
+   "case": "note",
+   "page": "https://freesound.org/people/LeQuest/sounds/419269/",
+   "url": "https://cdn.freesound.org/previews/419/419269_8328107-hq.ogg",
+   "licence": "CC BY-NC 3.0",
+   "credit": "LeQuest (Freesound)",
+   "title": "Giulietti Master - Violin 9a - E5.wav",
+   "truth": {
+    "midi": 88,
+    "register": "MM (violin, musette)"
+   }
+  },
+  {
+   "name": "giulietti.mm.84",
+   "case": "note",
+   "page": "https://freesound.org/people/LeQuest/sounds/419270/",
+   "url": "https://cdn.freesound.org/previews/419/419270_8328107-hq.ogg",
+   "licence": "CC BY-NC 3.0",
+   "credit": "LeQuest (Freesound)",
+   "title": "Giulietti Master - Violin 9 - C5.wav",
+   "truth": {
+    "midi": 84,
+    "register": "MM (violin, musette)"
+   }
+  },
+  {
+   "name": "giulietti.mm.76",
+   "case": "note",
+   "page": "https://freesound.org/people/LeQuest/sounds/419271/",
+   "url": "https://cdn.freesound.org/previews/419/419271_8328107-hq.ogg",
+   "licence": "CC BY-NC 3.0",
+   "credit": "LeQuest (Freesound)",
+   "title": "Giulietti Master - Violin 6 - E4.wav",
+   "truth": {
+    "midi": 76,
+    "register": "MM (violin, musette)"
+   }
+  },
+  {
+   "name": "giulietti.mm.72",
+   "case": "note",
+   "page": "https://freesound.org/people/LeQuest/sounds/419272/",
+   "url": "https://cdn.freesound.org/previews/419/419272_8328107-hq.ogg",
+   "licence": "CC BY-NC 3.0",
+   "credit": "LeQuest (Freesound)",
+   "title": "Giulietti Master - Violin 5 - C4.wav",
+   "truth": {
+    "midi": 72,
+    "register": "MM (violin, musette)"
+   }
+  },
+  {
+   "name": "giulietti.mm.82",
+   "case": "note",
+   "page": "https://freesound.org/people/LeQuest/sounds/419273/",
+   "url": "https://cdn.freesound.org/previews/419/419273_8328107-hq.ogg",
+   "licence": "CC BY-NC 3.0",
+   "credit": "LeQuest (Freesound)",
+   "title": "Giulietti Master - Violin 8 - Bfl4.wav",
+   "truth": {
+    "midi": 82,
+    "register": "MM (violin, musette)"
+   }
+  },
+  {
+   "name": "giulietti.mm.79",
+   "case": "note",
+   "page": "https://freesound.org/people/LeQuest/sounds/419274/",
+   "url": "https://cdn.freesound.org/previews/419/419274_8328107-hq.ogg",
+   "licence": "CC BY-NC 3.0",
+   "credit": "LeQuest (Freesound)",
+   "title": "Giulietti Master - Violin7 - G4.wav",
+   "truth": {
+    "midi": 79,
+    "register": "MM (violin, musette)"
+   }
+  },
+  {
+   "name": "toriana.B5",
+   "case": "bellows",
+   "page": "https://freesound.org/people/tim.kahn/sounds/187033/",
+   "url": "https://cdn.freesound.org/previews/187/187033_7037-hq.ogg",
+   "licence": "CC BY-NC 4.0",
+   "credit": "tim.kahn (Freesound)",
+   "title": "Toriana B5.wav",
+   "truth": {
+    "midi": 83,
+    "named": 83,
+    "what": "one note, pulled then pushed (\"each sample includes first pulling the accordion apart and then pushing it back together\"); midi is what sounds, measured"
+   }
+  },
+  {
+   "name": "toriana.B4",
+   "case": "bellows",
+   "page": "https://freesound.org/people/tim.kahn/sounds/187034/",
+   "url": "https://cdn.freesound.org/previews/187/187034_7037-hq.ogg",
+   "licence": "CC BY-NC 4.0",
+   "credit": "tim.kahn (Freesound)",
+   "title": "Toriana B4.wav",
+   "truth": {
+    "midi": 71,
+    "named": 71,
+    "what": "one note, pulled then pushed (\"each sample includes first pulling the accordion apart and then pushing it back together\"); midi is what sounds, measured"
+   }
+  },
+  {
+   "name": "toriana.A5",
+   "case": "bellows",
+   "page": "https://freesound.org/people/tim.kahn/sounds/187035/",
+   "url": "https://cdn.freesound.org/previews/187/187035_7037-hq.ogg",
+   "licence": "CC BY-NC 4.0",
+   "credit": "tim.kahn (Freesound)",
+   "title": "Toriana A5.wav",
+   "truth": {
+    "midi": 81,
+    "named": 81,
+    "what": "one note, pulled then pushed (\"each sample includes first pulling the accordion apart and then pushing it back together\"); midi is what sounds, measured"
+   }
+  },
+  {
+   "name": "toriana.A4",
+   "case": "bellows",
+   "page": "https://freesound.org/people/tim.kahn/sounds/187036/",
+   "url": "https://cdn.freesound.org/previews/187/187036_7037-hq.ogg",
+   "licence": "CC BY-NC 4.0",
+   "credit": "tim.kahn (Freesound)",
+   "title": "Toriana A4.wav",
+   "truth": {
+    "midi": 69,
+    "named": 69,
+    "what": "one note, pulled then pushed (\"each sample includes first pulling the accordion apart and then pushing it back together\"); midi is what sounds, measured"
+   }
+  },
+  {
+   "name": "toriana.C5",
+   "case": "bellows",
+   "page": "https://freesound.org/people/tim.kahn/sounds/187037/",
+   "url": "https://cdn.freesound.org/previews/187/187037_7037-hq.ogg",
+   "licence": "CC BY-NC 4.0",
+   "credit": "tim.kahn (Freesound)",
+   "title": "Toriana C5.wav",
+   "truth": {
+    "midi": 84,
+    "named": 72,
+    "what": "one note, pulled then pushed (\"each sample includes first pulling the accordion apart and then pushing it back together\"); midi is what sounds, measured"
+   }
+  },
+  {
+   "name": "toriana.C4",
+   "case": "bellows",
+   "page": "https://freesound.org/people/tim.kahn/sounds/187038/",
+   "url": "https://cdn.freesound.org/previews/187/187038_7037-hq.ogg",
+   "licence": "CC BY-NC 4.0",
+   "credit": "tim.kahn (Freesound)",
+   "title": "Toriana C4.wav",
+   "truth": {
+    "midi": 72,
+    "named": 60,
+    "what": "one note, pulled then pushed (\"each sample includes first pulling the accordion apart and then pushing it back together\"); midi is what sounds, measured"
+   }
+  },
+  {
+   "name": "toriana.C3",
+   "case": "bellows",
+   "page": "https://freesound.org/people/tim.kahn/sounds/187039/",
+   "url": "https://cdn.freesound.org/previews/187/187039_7037-hq.ogg",
+   "licence": "CC BY-NC 4.0",
+   "credit": "tim.kahn (Freesound)",
+   "title": "Toriana C3.wav",
+   "truth": {
+    "midi": 60,
+    "named": 48,
+    "what": "one note, pulled then pushed (\"each sample includes first pulling the accordion apart and then pushing it back together\"); midi is what sounds, measured"
+   }
+  },
+  {
+   "name": "toriana.D4",
+   "case": "bellows",
+   "page": "https://freesound.org/people/tim.kahn/sounds/187040/",
+   "url": "https://cdn.freesound.org/previews/187/187040_7037-hq.ogg",
+   "licence": "CC BY-NC 4.0",
+   "credit": "tim.kahn (Freesound)",
+   "title": "Toriana D4.wav",
+   "truth": {
+    "midi": 74,
+    "named": 62,
+    "what": "one note, pulled then pushed (\"each sample includes first pulling the accordion apart and then pushing it back together\"); midi is what sounds, measured"
+   }
+  },
+  {
+   "name": "toriana.D3",
+   "case": "bellows",
+   "page": "https://freesound.org/people/tim.kahn/sounds/187041/",
+   "url": "https://cdn.freesound.org/previews/187/187041_7037-hq.ogg",
+   "licence": "CC BY-NC 4.0",
+   "credit": "tim.kahn (Freesound)",
+   "title": "Toriana D3.wav",
+   "truth": {
+    "midi": 62,
+    "named": 50,
+    "what": "one note, pulled then pushed (\"each sample includes first pulling the accordion apart and then pushing it back together\"); midi is what sounds, measured"
+   }
+  },
+  {
+   "name": "toriana.G3",
+   "case": "bellows",
+   "page": "https://freesound.org/people/tim.kahn/sounds/187042/",
+   "url": "https://cdn.freesound.org/previews/187/187042_7037-hq.ogg",
+   "licence": "CC BY-NC 4.0",
+   "credit": "tim.kahn (Freesound)",
+   "title": "Toriana G3.wav",
+   "truth": {
+    "midi": 67,
+    "named": 55,
+    "what": "one note, pulled then pushed (\"each sample includes first pulling the accordion apart and then pushing it back together\"); midi is what sounds, measured"
+   }
+  },
+  {
+   "name": "toriana.E3",
+   "case": "bellows",
+   "page": "https://freesound.org/people/tim.kahn/sounds/187043/",
+   "url": "https://cdn.freesound.org/previews/187/187043_7037-hq.ogg",
+   "licence": "CC BY-NC 4.0",
+   "credit": "tim.kahn (Freesound)",
+   "title": "Toriana E3.wav",
+   "truth": {
+    "midi": 64,
+    "named": 52,
+    "what": "one note, pulled then pushed (\"each sample includes first pulling the accordion apart and then pushing it back together\"); midi is what sounds, measured"
+   }
+  },
+  {
+   "name": "toriana.G4",
+   "case": "bellows",
+   "page": "https://freesound.org/people/tim.kahn/sounds/187044/",
+   "url": "https://cdn.freesound.org/previews/187/187044_7037-hq.ogg",
+   "licence": "CC BY-NC 4.0",
+   "credit": "tim.kahn (Freesound)",
+   "title": "Toriana G4.wav",
+   "truth": {
+    "midi": 79,
+    "named": 67,
+    "what": "one note, pulled then pushed (\"each sample includes first pulling the accordion apart and then pushing it back together\"); midi is what sounds, measured"
+   }
+  },
+  {
+   "name": "toriana.F3",
+   "case": "bellows",
+   "page": "https://freesound.org/people/tim.kahn/sounds/187045/",
+   "url": "https://cdn.freesound.org/previews/187/187045_7037-hq.ogg",
+   "licence": "CC BY-NC 4.0",
+   "credit": "tim.kahn (Freesound)",
+   "title": "Toriana F3.wav",
+   "truth": {
+    "midi": 65,
+    "named": 53,
+    "what": "one note, pulled then pushed (\"each sample includes first pulling the accordion apart and then pushing it back together\"); midi is what sounds, measured"
+   }
+  },
+  {
+   "name": "toriana.F4",
+   "case": "bellows",
+   "page": "https://freesound.org/people/tim.kahn/sounds/187046/",
+   "url": "https://cdn.freesound.org/previews/187/187046_7037-hq.ogg",
+   "licence": "CC BY-NC 4.0",
+   "credit": "tim.kahn (Freesound)",
+   "title": "Toriana F4.wav",
+   "truth": {
+    "midi": 77,
+    "named": 65,
+    "what": "one note, pulled then pushed (\"each sample includes first pulling the accordion apart and then pushing it back together\"); midi is what sounds, measured"
+   }
+  },
+  {
+   "name": "toriana.E4",
+   "case": "bellows",
+   "page": "https://freesound.org/people/tim.kahn/sounds/187047/",
+   "url": "https://cdn.freesound.org/previews/187/187047_7037-hq.ogg",
+   "licence": "CC BY-NC 4.0",
+   "credit": "tim.kahn (Freesound)",
+   "title": "Toriana E4.wav",
+   "truth": {
+    "midi": 76,
+    "named": 64,
+    "what": "one note, pulled then pushed (\"each sample includes first pulling the accordion apart and then pushing it back together\"); midi is what sounds, measured"
+   }
+  },
+  {
+   "name": "juskiddink.Cdim",
+   "case": "rhchord",
+   "page": "https://freesound.org/people/juskiddink/sounds/120688/",
+   "url": "https://cdn.freesound.org/previews/120/120688_649468-hq.ogg",
+   "licence": "CC BY 4.0",
+   "credit": "juskiddink (Freesound)",
+   "title": "Accordion C diminished chord.wav",
+   "truth": {
+    "chord": "Cdim",
+    "notes": [
+     60,
+     63,
+     66
+    ],
+    "register": "two reeds about 17 cents apart"
+   }
+  },
+  {
+   "name": "juskiddink.C",
+   "case": "rhchord",
+   "page": "https://freesound.org/people/juskiddink/sounds/120689/",
+   "url": "https://cdn.freesound.org/previews/120/120689_649468-hq.ogg",
+   "licence": "CC BY 4.0",
+   "credit": "juskiddink (Freesound)",
+   "title": "Accordion C major chord.wav",
+   "truth": {
+    "chord": "C",
+    "notes": [
+     60,
+     64,
+     67
+    ],
+    "register": "two reeds about 17 cents apart"
+   }
+  },
+  {
+   "name": "juskiddink.Cm",
+   "case": "rhchord",
+   "page": "https://freesound.org/people/juskiddink/sounds/120690/",
+   "url": "https://cdn.freesound.org/previews/120/120690_649468-hq.ogg",
+   "licence": "CC BY 4.0",
+   "credit": "juskiddink (Freesound)",
+   "title": "Accordion C minor chord.wav",
+   "truth": {
+    "chord": "Cm",
+    "notes": [
+     60,
+     63,
+     67
+    ],
+    "register": "two reeds about 17 cents apart"
+   }
+  },
+  {
+   "name": "juskiddink.Cs7",
+   "case": "rhchord",
+   "page": "https://freesound.org/people/juskiddink/sounds/120691/",
+   "url": "https://cdn.freesound.org/previews/120/120691_649468-hq.ogg",
+   "licence": "CC BY 4.0",
+   "credit": "juskiddink (Freesound)",
+   "title": "Accordion C sharp 7th chord.wav",
+   "truth": {
+    "chord": "C#7",
+    "notes": [
+     61,
+     65,
+     68,
+     71
+    ],
+    "register": "two reeds about 17 cents apart"
+   }
+  },
+  {
+   "name": "juskiddink.Csm",
+   "case": "rhchord",
+   "page": "https://freesound.org/people/juskiddink/sounds/120693/",
+   "url": "https://cdn.freesound.org/previews/120/120693_649468-hq.ogg",
+   "licence": "CC BY 4.0",
+   "credit": "juskiddink (Freesound)",
+   "title": "Accordion C sharp minor chord.wav",
+   "truth": {
+    "chord": "C#m",
+    "notes": [
+     61,
+     64,
+     68
+    ],
+    "register": "two reeds about 17 cents apart"
+   }
+  }
+ ]
+}

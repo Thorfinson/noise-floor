@@ -640,3 +640,73 @@ if (!only || only === 'legato') {
     }
   }
 }
+
+// Seventh: real accordions, for tests/real/accordionbench.ts. Which clips, where each was published, its licence,
+// its author and what is played in it are listed in tests/real/accordionclips.json: the bass buttons, chord buttons
+// and keys of one piano accordion (Freesound, CC0), chromatic runs and a tune on a button accordion, a scale in five
+// registers and the effects of the bellows (Wikimedia Commons, CC BY-SA and public domain), notes in a musette
+// register and notes held across a change of bellows (Freesound, CC BY and CC BY-NC: for your own use).
+// Freesound gives its originals only after a login, so its public previews (Ogg) are taken; the browser the browser
+// checks use decodes them. `npm run samples -- accordion` fetches only these (12 MB of downloads, 46 MB of clips).
+if (!only || only === 'accordion') {
+  const dir = resolve(root, 'tests/real/accordion');
+  const kept = resolve(cache, 'accordion');
+  mkdirSync(dir, { recursive: true });
+  mkdirSync(kept, { recursive: true });
+  const { clips } = JSON.parse(readFileSync(resolve(root, 'tests/real/accordionclips.json'), 'utf8'));
+  const todo = clips.filter((c) => !existsSync(resolve(dir, c.name + '.wav')));
+  if (todo.length) {
+    const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+    /** A file from the web, kept in the cache under a plain name; asked for politely and not twice. */
+    const fetchedOnce = async (url) => {
+      const file = resolve(kept, url.split('/').pop().replace(/[^\w.-]/g, '_'));
+      if (existsSync(file)) return readFileSync(file);
+      for (let attempt = 0; ; attempt++) {
+        const r = await fetch(url, { headers: { 'User-Agent': 'sample-fetcher/1.0' } });
+        if (r.ok) {
+          const data = Buffer.from(await r.arrayBuffer());
+          writeWhole(file, data);
+          await sleep(1500);
+          return data;
+        }
+        if (r.status !== 429 || attempt >= 4) throw new Error(`${r.status} for ${url}`);
+        await sleep(30000 * (attempt + 1));
+      }
+    };
+    const { chromium } = await import('playwright-core');
+    const browser = await chromium.launch({ channel: 'msedge', headless: true });
+    const page = await browser.newPage();
+    await page.goto('about:blank');
+    let count = 0;
+    for (const c of todo) {
+      const data = await fetchedOnce(c.url);
+      // decoded to one channel at 48 kHz, handed back as 16-bit samples
+      const pcm = await page.evaluate(async (b64) => {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const buf = await new OfflineAudioContext(1, 48000, 48000).decodeAudioData(bytes.buffer);
+        const off = new OfflineAudioContext(1, Math.ceil(buf.duration * 48000), 48000);
+        const node = off.createBufferSource();
+        node.buffer = buf;
+        node.connect(off.destination);
+        node.start();
+        const mono = (await off.startRendering()).getChannelData(0);
+        const out = new Int16Array(mono.length);
+        for (let i = 0; i < mono.length; i++) out[i] = Math.round(Math.max(-1, Math.min(1, mono[i])) * 32767);
+        const u8 = new Uint8Array(out.buffer);
+        let s = '';
+        for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768));
+        return btoa(s);
+      }, data.toString('base64'));
+      const raw = Buffer.from(pcm, 'base64');
+      const samples = new Float32Array(raw.length / 2);
+      for (let i = 0; i < samples.length; i++) samples[i] = raw.readInt16LE(i * 2) / 32768;
+      writeWav(resolve(dir, c.name + '.wav'), samples);
+      count++;
+      process.stdout.write(`${c.name}  `);
+    }
+    await browser.close();
+    console.log(`\naccordion: ${count} clips written to tests/real/accordion`);
+  }
+}
