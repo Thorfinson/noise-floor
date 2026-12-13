@@ -6,6 +6,7 @@
  *
  * Run with: npx vite-node tests/real/accordionbench.ts [part ...]
  *   parts: keys melody bass buttons composed rhchords oompah registers bellows
+ * ROOM=1 (or ROOM=rt60,wet) puts every signal into a simulated living room with a laptop microphone, as in bench.ts.
  * V=1 shows every clip. Not a test: it prints what was heard and what not, case by case, to plan the accordion by.
  *
  * Every clip is brought to the same loudest moment (LEVEL), as if the microphone were set so that the accordion is
@@ -15,6 +16,7 @@ import { Listener, type ChordEvent, type NoteEvent, type PitchEvent } from '../.
 import { Hold, steadiness, type Frame } from '../../src/core/singing';
 import { noteName, strumIs, transposed } from '../../src/music/theory';
 import { accordion, clipNamed, clipsOf, haveAccordion, heard, onsetOf, peakOf, SR, stretch, together, type Placed } from './accordionclips';
+import { room } from './clips';
 
 const LEVEL = 0.3;
 const parts = process.argv.slice(2);
@@ -55,8 +57,13 @@ interface Got {
   onsets: number[];
   levels: { time: number; db: number }[];
 }
+// ROOM=1 (or ROOM=rt60,wet) puts everything into a living room, heard by a laptop microphone (as in bench.ts)
+const ROOM = process.env.ROOM ? process.env.ROOM.split(',').map(Number) : null;
+if (ROOM) console.log(`in a room: reverberation ${ROOM[0] > 0.05 ? ROOM[0] : 0.5} s, ${ROOM[1] ?? 0.7} times the direct sound, small microphone`);
+
 /** Feeds a signal to a listener in the slices the browser hands over, collecting what it reports. */
-function listen(sig: Float32Array, setup?: (l: Listener) => void, during?: (l: Listener, t: number) => void): Got {
+function listen(dry: Float32Array, setup?: (l: Listener) => void, during?: (l: Listener, t: number) => void): Got {
+  const sig = ROOM ? room(dry, ROOM[0] > 0.05 ? ROOM[0] : 0.5, ROOM[1] ?? 0.7) : dry;
   const l = new Listener(SR);
   const got: Got = { notes: [], chords: [], pitches: [], onsets: [], levels: [] };
   l.onNote = (e) => got.notes.push(e);
