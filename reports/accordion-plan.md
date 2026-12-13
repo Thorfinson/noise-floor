@@ -13,6 +13,11 @@ work that sit beside it:
 
 Source ids in this plan: `M…` are in methods.md, `I…` in instrument.md.
 
+Noted on the way, outside this plan's scope: the bench, its catalogue and the fetch entry of an earlier run had already landed on
+`main` (d113ef3), but that run's plan, research notes and mockup were lost, because these folders are gitignored and were never
+force-added; they were redone here and are force-added. `public/manifest.webmanifest` still says "A guitar, piano and singing
+trainer" (section 10).
+
 ---
 
 ## 1. Which accordion, and why
@@ -53,7 +58,7 @@ This is the user's decision. **Recommendation: a fourth track, `'accordion'`, th
 | Progress | Measured separately: "C chord on the buttons" is not "C chord on the keys" | `p.` skills would be credited by an accordion, and the reverse, though the hands do different things |
 | Bellows | A skill family of its own (turns, evenness, shake) | No place for it in the piano's path |
 | Right hand | Re-uses the piano's keyboard drawing, five-finger material and melodies | The same |
-| Cost | Every place that branches on the instrument must name the accordion (about 44 files, section 10) | Fewer branches, but every piano screen would grow an "is it the accordion?" branch |
+| Cost | Every place that branches on the instrument must name the accordion: 44 files under `src/` name it (a grep for `'piano'`, `'voice'` and `Instrument`), and section 10 adds those that branch on the piano's `p.` prefix or a piano flag | Fewer branches, but every piano screen would grow an "is it the accordion?" branch |
 | Risk | Silent fallbacks to guitar behaviour must be found (section 10 lists them) | Piano screens and tests break when the left hand changes |
 
 The methods agree that the bass side, the bellows and two hands with different jobs are the accordion's own subject
@@ -109,7 +114,7 @@ The scorecard of this run, case by case ("room" = `ROOM=0.5,0.7`, a living room 
 | A. 15 keys of a third instrument (pull) | note path 13/15 free, 14/15 waited for; YIN 14/15, held 15/15 | 1–2 missed | 13/15, 1 other note |
 | A. Extra onsets | — | every dry key gives 2–3 onsets (attack in two stages, key release); 5 of 41 also get a second *note* (F3 heard as F2, then F3) | 38/41 with more than one onset or note |
 | **B. Melodies** (chromatic up and down 31 notes, a tune of 8, a scale of 15, a laptop clip of 3) | free: every note right; waited for in turn: every note taken | 0–3 extra notes per clip, mostly a repeated note reported again | descending run: 1 note missed (F5), after which a strict in-turn wait stalls (7 of 31 taken); everything else holds |
-| **C. Stradella bass buttons, 12** | YIN reads the right pitch class 12/12, at the fundamental (A♯1 to A2) | note path: right pitch class 11/12 but reported in octaves 2, 3 or 4 (the bass reeds sound several octaves at once [I1]); **while chords are waited for, 7 of 12 lone bass buttons are taken for their own major chord** | note path 10/12; the rest the same |
+| **C. Stradella bass buttons, 12** | YIN reads the right pitch class 12/12, at the fundamental (A♯1 to A2) | note path: right pitch class 11/12 but reported in octaves 2, 3 or 4 (the bass reeds sound several octaves at once [I1]); **while chords are waited for, 7 of 12 lone bass buttons are taken for a chord, each for its own major chord** (A, A♭, B, B♭, D, G, F♯: the verbose scorecard) | note path 10/12; the rest the same |
 | **D. Chord buttons as recorded, 12 major + 12 minor (staccato, 0.2–0.5 s)** | piano voicing, the song's chords: 21/24; choosing among the button's own column (M m 7): 22/24 | 2 not heard at all (E♭m, Gm: the shortest clips), D♭ taken for A♭ once; the note path alone hears one note (mostly the root) 24/24 | 21/24 |
 | **E. Seventh and diminished buttons, composed from three real keys, 12 each** (plus 12 major, 12 minor) | major, minor, seventh: 12/12 with the piano voicing; diminished 12/12 when the button's own keys are given as `keys:` candidates | the app's chord library has no Stradella diminished (root, ♭3, 6, no fifth) | diminished 11/12 |
 | F. Right-hand chords in a musette register, 5 | 2–3 of 5 | 2 not heard | 3–4 of 5 |
@@ -126,7 +131,7 @@ build order (section 11).
 |---|---|---|---|
 | L1 | A lone bass button is taken for its major chord (C: 7/12); a note is reported at every chord stroke (G) | **A bass-or-chord decision.** YIN reads every bass button's fundamental (12/12, all below 120 Hz), while chord reeds sit in a fixed band from about F♯3 (185 Hz) up [I1]. First try it at screen level: a stroke with a YIN fundamental under ~130 Hz is a bass, a chord event without one is a chord. Move it into the listener (a `low` field on `ChordEvent`, or an `onBass` event) only if the screen-level rule fails on the bench | a new `src/core/stradella.ts` (judging); `src/audio/listener.ts` chord matching (around `chordCandidates`, line ~1264) only if needed |
 | L2 | A 16′ reed makes both paths report the octave below (A, H) | **Judge right-hand notes by pitch class** in accordion lessons: `expected` gets every octave of the note (the bench's `anyOctaveOf`), as the piano's `anyOctave` already does for chords. No listener change; the screens set it | accordion lesson screens; `src/screens/keys.ts`-like setup |
-| L3 | A bellows reversal fires a new onset 10/15 and re-reports a note 8/15 (I) | **A bellows-turn rule**: a dip of 9 dB or more, 30–900 ms long, with the same YIN pitch class before and after, is a turn, not a note. Reported as its own event so lessons do not count a re-struck note and games can score turns | a new `src/audio/bellows.ts` reading `onLevel` and `onPitch` (the listener itself unchanged) |
+| L3 | A bellows reversal fires a new onset 10/15 and re-reports a note 8/15 (I) | **A bellows-turn rule**: a dip of 9 dB or more, from 30 ms to about 1 s long (the bench measured 30–920 ms), with the same YIN pitch class before and after, is a turn, not a note. Reported as its own event so lessons do not count a re-struck note and games can score turns | a new `src/audio/bellows.ts` reading `onLevel` and `onPitch` (the listener itself unchanged) |
 | L4 | A shake gives 39 onsets and 33 octave-flipping notes on one key (I) | The same module counts a shake (dips at 4–10 a second, steady pitch class) and the lesson ignores notes inside it | `src/audio/bellows.ts` |
 | L5 | No Stradella seventh or diminished shape in the chord library (E) | **Stradella chord ids**: major/minor as now, seventh = root, 3, ♭7 (no fifth), diminished = root, ♭3, 6, each as a three-key voicing in the chord band. Today's `keys:` candidates already hear them (12/12) | `src/music/theory.ts` (chord table), or `keys:` ids built in `src/core/stradella.ts` |
 | L6 | Staccato chord buttons of 0.2–0.3 s are sometimes not heard (D: 2/24) | None now. Lessons hold chords; the games' fastest tempo is set from the user's own instrument (D10) | — |
@@ -246,11 +251,18 @@ it measured the jump between phrases) and a sensitivity table are in the report.
 - **Left out:** 7 classical tunes that leave their key so often that `harmonize()` gives no chords (Für Elise, In the Hall of the
   Mountain King, Bourrée in E minor, Rondo alla turca, The Wild Horseman, Habanera, Boccherini's Minuet). Nothing is left out for
   speed or range. 122 versions are duplicates.
-- **Level 2 is over-full (37) and level 4 short (9 songs, 19 pieces).** The plan: move the extra level-2 songs into level 3 as
-  their waltz-bass or seventh-row arrangement (17 waltz songs and 10 seventh-row songs are listed in the report), and fill level 4
-  with (a) the step-6 arrangements, (b) a composed Stradella left hand for 6 of the 7 left-out classical tunes (their right hands
-  alone score 6–7 points; their scores' left hands are public domain), (c) bellows-shake arrangements of tunes with runs of
-  repeated notes (29 candidates). With (b) level 4 reaches 25 pieces. The song lists per level are the report's Table 6.
+- **Songs alone cannot fill four levels evenly: after step 5 they stand at 28/37/19/9.** Level 2 is over-full and level 4 short.
+  The even fill is reached in *pieces* (a song in the arrangement the book holds), with two measured moves and one addition:
+
+  | | L1 | L2 | L3 | L4 | pieces |
+  |---|---:|---:|---:|---:|---:|
+  | after step 5 (songs, one piece each) | 28 | 37 | 19 | 9 | 93 |
+  | a. 10 level-2 songs are held only in their harder second arrangement, which rates level 3 (the report measured 30 songs that reach level 3 this way; step 6 took 6) | 28 | 27 | 29 | 9 | 93 |
+  | b. + the 10 measured level-4 arrangements of step 6 (7 with alternating root–counterbass, 3 with a passing diminished chord), beside the songs' plain versions | 28 | 27 | 29 | 19 | 103 |
+  | c. + a composed Stradella left hand for 6 of the 7 left-out classical tunes (their right hands alone score 6–7 points, so any left hand worth 4 puts them on level 4; their scores' left hands are public domain) | 28 | 27 | 29 | 25 | 109 |
+
+  That is 25–29 pieces a level, all public domain. In reserve, not rated yet: bellows-shake arrangements of 29 tunes with runs of
+  repeated notes, and waltz-bass arrangements of 17 songs in triple time. The song lists per level are the report's Table 6.
 
 ## 8. Games
 
@@ -343,7 +355,7 @@ accordion: the risky ones.
 
 | File | Functions / lines | Change |
 |---|---|---|
-| `src/audio/listener.ts` | `voicing: 'guitar' \| 'piano'` (:188); `voicing !== 'piano'` means guitar (:1235, :1244, :1303, :1331) | accordion screens use `voicing = 'piano'` with `anyOctave` (the bench's setup); no new voicing needed. L1 only if the screen-level rule fails |
+| `src/audio/listener.ts` | `voicing: 'guitar' \| 'piano'` (:188); where the voicing is read: `voicing === 'piano'` (:1235), a cache key holding it (:1244), :1303, :1331 (anything not `'piano'` is treated as the guitar) | accordion screens use `voicing = 'piano'` with `anyOctave` (the bench's setup); no new voicing needed. L1 only if the screen-level rule fails |
 | `src/audio/bellows.ts` (new) | turn and shake from `onLevel` + `onPitch` | L3, L4 |
 | `src/audio/synth.ts` | `tone` (:38, `piano` flag :46–59), `strum` (:119), `voiceTone` (:208) | `reedTone`, `stradellaBass`, `stradellaChord` (section 9) |
 | `src/audio/engine.ts` | `simNote`, `simChord`, `simVoice` (:640–668) | accordion flags |
@@ -363,7 +375,7 @@ accordion: the risky ones.
 |---|---|---|
 | `src/music/accordionbook.ts` (new) | `AccordionPiece`, `accordionBook()` | built from the songbook and piano book (steps 1–6 of section 7), public only |
 | `src/music/difficulty.ts` | `finished()` (:249, **silent**), `chordKey` / `pairKey` `p.` prefix (:290, :292) | `accordionProfile`; prefix `a.` |
-| `src/music/path.ts` | `learningPath` (:136; voice :139, piano :174, guitar default **silent**), `p.` prefix (:122), `LEVELS` (:223) | the ladder of section 6 |
+| `src/music/path.ts` | `learningPath` (:136; voice :139, piano :174, guitar default **silent**), `p.` prefix (:122), the level of a piece, `LEVELS[prof.level]` (:223) | the ladder of section 6 |
 | `src/music/review.ts` | `songSkills` (:33), `lineCount`, `everything`, `done` (to :91, **silent**), `repertoire` (:166) | accordion branches |
 | `src/music/week.ts` | `hasWeek` (:48, **silent**: no week for a fourth), `materialOf` (:72, null) and the week functions (:79–169) | include the accordion |
 | `src/music/labels.ts` | :16, :37, :50–66, :83 (`p.` prefix, "on the piano") | `a.` labels |
@@ -438,8 +450,10 @@ drive-letter bug); the full suite `npm run check` (about 220 s) only at the end 
 | 3 | L1 bass-or-chord at screen level, in `src/core/stradella.ts` | bench `bass`: lone buttons taken for a chord 0/12; `oompah`: bass taken for a chord 0 in 8, chords still 8/8, in `ROOM` too; `bench.ts`, `handsbench.ts` unchanged |
 | 4 | L5 Stradella chord shapes | bench `buttons composed`: seventh and diminished 12/12 by name; `tests/music.test.ts` |
 | 5 | L3/L4 `src/audio/bellows.ts` | bench `bellows`: turns found 15/15, re-struck notes 0, shake counted; in `ROOM` too |
-| 6 | `'accordion'` in the union; the compile sites; store validation, `lessonHowOff`, `perInstrument`; settings fields; menu entry and icon | `npm run typecheck`; `tests/state.test.ts` (a saved accordion survives a reload) |
-| 7 | Every silent site of section 10 made explicit | a unit test that opens every route with instrument `'accordion'` and finds no guitar ids or texts (as `tests/screens.test.ts`) |
+| 6 | `'accordion'` in the union; the compile sites (`basics.ts` `CHAPTERS`/`ORDER`, `repertoire.ts` :171, `skills.ts` `KINDS` stays for step 9); store validation, `lessonHowOff`, `perInstrument`; settings fields | `npm run typecheck`; `tests/state.test.ts` (a saved accordion survives a reload) |
+| 6b | Menu entry, icon and names in `main.ts`; the basics chapters' accordion text | the menu offers four instruments and keeps the choice after a reload (unit test of the header) |
+| 7a | The silent sites in the core and music modules: `session.ts` `instrumentOf`, `week.ts`, `review.ts`, `difficulty.ts` `finished`, `material.ts`, `labels.ts`, `checkrun.ts` | unit tests: an `a.` key maps to the accordion; no accordion call returns guitar material |
+| 7b | The silent sites in the screens: `main.ts` menu handler, `home.ts`, `today.ts`, `learn.ts`, `songpage.ts`, `library.ts`, `repertoire.ts`, `skills.ts`, `ear.ts`, `tools.ts`, `compose.ts`, `rhythm.ts`, `runkit.ts`, `nightrun.ts` | a unit test that opens every route with instrument `'accordion'` and finds no guitar ids or texts (as `tests/screens.test.ts`) |
 | 8 | `accordionbook.ts` + `accordionProfile` | a unit test reproducing the report's counts (39 as is; 28/37/19/9 after step 5; public only) |
 | 9 | Skills: `a.` prefix, kinds `button` and `bellows`, labels | `tests/review.test.ts`-style tests: levels granted only from heard events |
 | 10 | Path: `learningPath('accordion')` | stage order and unlocks (as `tests/lessons.test.ts`) |
@@ -447,7 +461,8 @@ drive-letter bug); the full suite `npm run check` (about 220 s) only at the end 
 | 12 | Right-hand and both-hands lessons, bellows marks in the line | e2e `2r`; bench `keys melody registers` judged by pitch class: no octave misses |
 | 13 | Reed check in the tuner and in Tools | unit test with synth dry and musette; bench `tuner`: dry settles 41/41, musette falls back to YIN |
 | 14 | Hearing check for the accordion | `checkRecording` on a composite of real clips (keys, bass, chord, a turn): every item heard |
-| 15 | Session, Today, home, week, review | e2e: an accordion day from start to end |
+| 15a | Session and Today: the accordion's day (Long breath → left hand → right hand → both hands → a game) | e2e: an accordion day from start to end with the practice instrument |
+| 15b | Home, the week's song, review and progress pages for the accordion | unit tests (`tests/review.test.ts`, `tests/habit.test.ts` style); e2e: the week's song opens as an accordion piece |
 | 16 | Existing games carry over (lighthouse runs, Stepping stones, Dares, Five notes) | `tests/game.test.ts`, `tests/dares.test.ts`; e2e `2t` |
 | 17 | G1 Paddle steamer | unit test on the synth oom-pah; bench oom-pah through the game's judge; e2e `2t` |
 | 18 | G2 Long breath | unit test on synth swells and turns; real `commons.bellows` clip through the game's judge |
@@ -470,13 +485,3 @@ drive-letter bug); the full suite `npm run check` (about 220 s) only at the end 
 | D9 | Which new game first | **Paddle steamer** (it exercises L1, the riskiest change), then Long breath, then Dark board |
 | D10 | Own recordings once the instrument is there, kept local | **Yes**: the bench on the user's instrument and room sets the games' fastest tempo and confirms L1–L5 |
 | D11 | Skill-id prefix | **`a.`**, as `p.` for the piano |
-
----
-
-### Out of scope, noted
-
-- The goal's worktree and branch were missing when this run started; they were recreated from `main` at the recorded path and
-  branch name. The bench, catalogue and fetch entry of an earlier run had already landed on `main` (d113ef3); that run's plan,
-  research notes and mockup were lost because those folders are gitignored and were never force-added. They were redone here and
-  force-added.
-- `public/manifest.webmanifest` still says "A guitar, piano and singing trainer" (to change when the accordion is built).
