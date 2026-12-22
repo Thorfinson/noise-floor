@@ -10,13 +10,16 @@ import { sungPhraseKey } from '../music/voicebook';
 import { placeFor, voiceEars, voiceRange } from './sing';
 import { CHORD_PAIRS, KEY_PAIRS, PIANO_PIECES, shapeOf, SONGS } from '../music/content';
 import { changeTip, chordName, CHORDS, keyTip, noteName, STRING_FULL, stringName, strumIs } from '../music/theory';
-import { $, cap, esc, go, hear, keys, learnRing, micMeter, pianoEars, type Screen } from '../ui/dom';
+import { $, cap, esc, icon, go, hear, keys, learnRing, micMeter, pianoEars, type Screen } from '../ui/dom';
 import { armed, bossChord, menuOn, pickHint, pickMenu, pickState, slowly, STRUM, tenths } from './runkit';
-import { groovePlan, grooveRun } from './nightrun';
-import { grooveOf } from '../game/groove';
+import { groovePlan, grooveRun, nameOf, ruleText } from './nightrun';
 import { nightDate, nightLog } from '../game/night';
-import { chordBox, keyboard, keyChord, keyRange, NF, NFX, type KeyMark } from '../ui/draw';
+import { fallView, type FallView } from '../ui/fall';
+import { phraseOf } from '../music/falling';
+import { chordBox, keyboard, keyChord, keyRange, NF, NFX, tipLines, type KeyMark } from '../ui/draw';
 import { hourOf, STORM, Watch } from '../ui/watch';
+import { openHand } from '../ui/handsheet';
+import { gymViews } from '../ui/handlist';
 import { practiceBar, setSimTarget } from '../ui/practice';
 import { PATTERNS } from '../game/stride';
 import { pips, skillLabel } from './home';
@@ -129,8 +132,9 @@ export const nfStart: Screen = (root) => {
         const tonight = log.find((e) => e.day === plan.today);
         const before = log.filter((e) => e.day !== plan.today).slice(0, 2);
         const date = nightDate(plan.today, lang());
-        const groove = grooveOf(plan.song) ? L(`on the groove of ${plan.song.title}`, `auf dem Groove von ${plan.song.title}`) : L('on a groove of your changes', 'auf einem Groove deiner Wechsel');
-        return `<a class="card night-card" href="#/night" id="nightcard"><div class="night-card-text"><span class="k">${L('Tonight', 'Heute Nacht')} · ${esc(plan.rule!.name)}</span><h2>${L(`The night of ${date}`, `Die Nacht vom ${date}`)}</h2><p>${esc(plan.rule!.text)} ${esc(L(`Three waves ${groove}, about four minutes.`, `Drei Wellen ${groove}, etwa vier Minuten.`))}</p><span class="meta">${tonight ? L(`Best tonight: ${num(tonight.best)}`, `Bestwert heute: ${num(tonight.best)}`) : L('Not played yet tonight', 'Heute noch nicht gespielt')}${before.map((e) => ` · ${esc(nightDate(e.day, lang()))}: ${num(e.best)}`).join('')}</span></div><div class="night-card-go"><div class="night-card-chords" aria-label="${L('Its chords', 'Ihre Akkorde')}">${plan.chords.map((c) => `<b>${esc(chordName(c))}</b>`).join('')}</div><span class="night-card-key">${L('Play', 'Spielen')} <kbd>${L('Space', 'Leertaste')}</kbd></span></div></a>`;
+        // whose chords they are is said as it is: the song's, or two to go back and forth between
+        const groove = plan.ofSong ? L(`through ${nameOf(plan.song)}, chord by chord`, `durch ${nameOf(plan.song)}, Akkord für Akkord`) : L('of two chords, back and forth', 'mit zwei Akkorden, hin und her');
+        return `<a class="card night-card" href="#/night" id="nightcard"><div class="night-card-text"><span class="k">${L('Tonight', 'Heute Nacht')} · ${esc(plan.rule!.name)}</span><h2>${L(`The night of ${date}`, `Die Nacht vom ${date}`)}</h2><p>${esc(ruleText(plan.rule!))} ${esc(L(`Three waves ${groove}, about four minutes.`, `Drei Wellen ${groove}, etwa vier Minuten.`))}</p><span class="meta">${tonight ? L(`Best tonight: ${num(tonight.best)}`, `Bestwert heute: ${num(tonight.best)}`) : L('Not played yet tonight', 'Heute noch nicht gespielt')}${before.map((e) => ` · ${esc(nightDate(e.day, lang()))}: ${num(e.best)}`).join('')}</span></div><div class="night-card-go"><div class="night-card-chords" aria-label="${L('Its chords', 'Ihre Akkorde')}">${plan.chords.map((c) => `<b>${esc(chordName(c))}</b>`).join('')}</div><span class="night-card-key">${L('Play', 'Spielen')} <kbd>${L('Space', 'Leertaste')}</kbd></span></div></a>`;
       })()
     : '';
   // Freestyle, on the guitar: a solo of the player's own, as wide as the night
@@ -292,16 +296,16 @@ function consoleSvg(f: Foe, nx: Foe | null): string {
     // how to make the change that comes next: which fingers stay, which keep their shape
     const from = f.hit === 0 ? a : tgt === a ? b : a;
     const to = f.hit === 0 ? b : tgt;
-    h += `<text x="230" y="26" class="ct" fill="${NF.now}">${f.hit === 0 ? L(`Then to ${esc(name(to))}: `, `Dann zu ${esc(name(to))}: `) : ''}${esc(p.piano ? keyTip(from, to) : changeTip(shapeOf(from), shapeOf(to)))}</text><text x="838" y="60" class="ins">${L(`${f.hit === 0 ? (p.piano ? 'Play' : 'Strum') : 'Change to'} ${name(tgt)}`, f.hit === 0 ? (p.piano ? `Spiel ${name(tgt)}` : `Schlag ${name(tgt)} an`) : `Wechsel zu ${name(tgt)}`)}</text>`;
+    h += tipLines((f.hit === 0 ? L(`Then to ${name(to)}: `, `Dann zu ${name(to)}: `) : '') + (p.piano ? keyTip(from, to, true) : changeTip(shapeOf(from), shapeOf(to))), 230, 26, 760, NF.now) + `<text x="838" y="60" class="ins">${L(`${f.hit === 0 ? (p.piano ? 'Play' : 'Strum') : 'Change to'} ${name(tgt)}`, f.hit === 0 ? (p.piano ? `Spiel ${name(tgt)}` : `Schlag ${name(tgt)} an`) : `Wechsel zu ${name(tgt)}`)}</text>`;
     if (p.piano) {
       // the two chords as keys, side by side over the same stretch of keyboard
       h += `<text x="364" y="68" class="cn" text-anchor="middle" style="font-size:24px;fill:${col(a)}">${name(a)}</text>` + keyChord(a, NF, { x: 232, y: 78, w: 264, h: 136 }, tgt === a, [a, b]);
       h += `<path d="M${back ? 544 : 508} 146h${back ? -36 : 36}m${back ? 10 : -10} -8l${back ? -10 : 10} 8 ${back ? 10 : -10} 8" fill="none" stroke="${NF.now}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
       h += `<text x="688" y="68" class="cn" text-anchor="middle" style="font-size:24px;fill:${col(b)}">${name(b)}</text>` + keyChord(b, NF, { x: 556, y: 78, w: 264, h: 136 }, tgt === b, [a, b]);
     } else {
-      h += `<text x="322" y="146" class="cn" text-anchor="end" style="${size(a)}fill:${col(a)}">${shapeOf(a).name}</text>` + chordBox(shapeOf(a), 342, 54, 135, NF, tgt === a, undefined, 33);
+      h += `<text x="322" y="146" class="cn" text-anchor="end" style="${size(a)}fill:${col(a)}">${shapeOf(a).name}</text>` + chordBox(shapeOf(a), 342, 59, 135, NF, tgt === a, undefined, 32);
       h += `<path d="M${back ? 540 : 504} 136h${back ? -36 : 36}m${back ? 10 : -10} -8l${back ? -10 : 10} 8 ${back ? 10 : -10} 8" fill="none" stroke="${NF.now}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
-      h += `<text x="640" y="146" class="cn" text-anchor="end" style="${size(b)}fill:${col(b)}">${shapeOf(b).name}</text>` + chordBox(shapeOf(b), 660, 54, 135, NF, tgt === b, undefined, 33);
+      h += `<text x="640" y="146" class="cn" text-anchor="end" style="${size(b)}fill:${col(b)}">${shapeOf(b).name}</text>` + chordBox(shapeOf(b), 660, 59, 135, NF, tgt === b, undefined, 32);
     }
     const lastGap = f.gaps[f.gaps.length - 1];
     h += `<text x="838" y="98" class="ck">${L('LAST CHANGE', 'LETZTER WECHSEL')}</text><text x="838" y="132" class="rd">${lastGap ? tenths(lastGap) + ' s' : '–'}</text><text x="838" y="162" class="ck">${L('30 A MINUTE = 2.0 S', '30 PRO MINUTE = 2,0 S')}</text>`;
@@ -401,6 +405,15 @@ export const nfRun: Screen = (root, [t, short, again], ctx) => {
     bannerTimer = window.setTimeout(() => (el.hidden = true), ms);
   }
 
+  /** The finger gym's patterns, played by the hand on the sheet: only here, before the run; never while it runs. */
+  let closeHand: (() => void) | null = null;
+  const canWatch = type === 'fingers' || type === 'keys';
+  function watchHand(e?: MouseEvent): void {
+    if (gate !== 'brief' || !canWatch || closeHand) return;
+    if (e?.detail) (e.currentTarget as HTMLElement).blur();
+    closeHand = openHand(gymViews(piano), { title: L('Finger gym', 'Fingertraining'), back: L('Back to the start', 'Zurück zum Start'), onClose: () => (closeHand = null) });
+  }
+
   /** Before the run: what it is, what it will ask for, and how to start it. */
   function brief(): void {
     view = 'brief';
@@ -444,11 +457,13 @@ export const nfRun: Screen = (root, [t, short, again], ctx) => {
           <div class="side">
             <p class="lede">${what}</p>
             <div class="row"><button class="btn primary big" id="begin">${L('Start', 'Starten')} <kbd>${L('Space', 'Leertaste')}</kbd></button><span class="note">${start ? L(cap(start) + ' to start. ', cap(start) + ', um zu starten. ') : ''}${L('It counts to four first.', 'Erst wird bis vier gezählt.')}</span></div>
+            ${canWatch ? `<div class="row nfhand"><button type="button" class="hh-view" id="nfhand">${icon('play')}<span>${L('Show me the patterns', 'Zeig mir die Muster')}</span> <kbd>D</kbd></button></div>` : ''}
           </div>
         </div>
       </div>`;
     $('#hints', root).innerHTML = '';
     $('#begin', root).onclick = begin;
+    if (canWatch) $('#nfhand', root).onclick = watchHand;
     // nothing to pause yet
     $('#pause', root).hidden = true;
     hud();
@@ -456,7 +471,8 @@ export const nfRun: Screen = (root, [t, short, again], ctx) => {
 
   /** The player is ready: the first piece of noise appears, four counts, then it falls. */
   function begin(): void {
-    if (gate !== 'brief') return;
+    // a note played along with the picture does not start the run behind it
+    if (gate !== 'brief' || closeHand) return;
     gate = 'count';
     mid.dataset.gate = gate;
     $('#pause', root).hidden = false;
@@ -497,7 +513,7 @@ export const nfRun: Screen = (root, [t, short, again], ctx) => {
     setSimTarget(null);
     if (view === 'playing') {
       mid.innerHTML = `<div class="arena" id="arena"><div class="banner" id="banner" hidden></div></div>
-        <div class="console"><svg id="con" viewBox="0 0 1200 226" role="img" aria-label="${L('The locked phrase at full size, read left to right, with the next phrase on the right', 'Die anvisierte Phrase in voller Größe, von links nach rechts gelesen, rechts daneben die nächste Phrase')}"></svg></div>`;
+        <div class="console"><svg id="con" viewBox="0 0 1200 226" role="img" aria-label="${L('The locked phrase at full size, read left to right, with the next phrase on the right', 'Die anvisierte Phrase in voller Größe, von links nach rechts gelesen, rechts daneben die nächste Phrase')}"></svg><p class="conhead" id="conhead" hidden></p><div class="fall" id="confall" role="img" aria-label="${L('The keys to play, one after the other, over the keyboard', 'Die Tasten, die du spielst, eine nach der anderen, über der Tastatur')}" hidden></div></div>`;
       scene.over = $('#arena', root);
       scene.aim(hourOf(run.wave, run.waves) + hourShift);
       const perks = [...run.perks].map((id) => ({ grid: L('even timing ×2', 'gleichmäßiges Timing ×2'), ring: L('ringing notes ×2', 'klingende Noten ×2'), chain: L('chain to ×12', 'Kette bis ×12'), slow: L('heavy air', 'schwere Luft'), shield: L('spare wick', 'Ersatzdocht'), burst: L('clean sweep', 'reiner Tisch'), change: L('quick change ×2', 'schneller Wechsel ×2') })[id]).filter(Boolean);
@@ -576,7 +592,7 @@ export const nfRun: Screen = (root, [t, short, again], ctx) => {
     }
     // the console is only drawn again when what it shows has changed
     const shown = l ? `${l.id}:${l.hit}:${l.gaps.length}:${run.nextUp()?.id ?? ''}` : `wave${run.wave}`;
-    if (shown !== conShown) {
+    if (!drawFalling(l) && shown !== conShown) {
       conShown = shown;
       $('#con', root).innerHTML = l ? consoleSvg(l, run.nextUp()) : `<text x="600" y="120" class="ins" text-anchor="middle" style="fill:${NF.muted}">${L(`Wave ${run.wave}: incoming`, `Welle ${run.wave}: im Anflug`)}</text>`;
     }
@@ -587,6 +603,36 @@ export const nfRun: Screen = (root, [t, short, again], ctx) => {
     setSimTarget(!l || !p ? null : p.voice ? { kind: 'note', midi: p.midis[l.hit][0], voice: true } : p.kind === 'chg' ? { kind: 'chord', id: Run.target(l), piano: p.piano } : { kind: 'note', midi: p.midis[l.hit][0], piano: p.kind === 'keys', string: p.kind === 'tab' ? p.notes[l.hit].s : undefined });
   }
   let conShown = '';
+
+  /** The piano's phrase as bars over the keyboard, where falling notes are chosen; the next phrase stands above it. */
+  let fall: FallView | null = null;
+  let fallOf = '';
+  function drawFalling(l: Foe | null): boolean {
+    const p = l?.phrase;
+    const on = !!p && p.kind === 'keys' && !p.voice && store.settings.pianoView === 'falling';
+    $('#con', root).toggleAttribute('hidden', on);
+    $('#confall', root).toggleAttribute('hidden', !on);
+    $('#conhead', root).hidden = !on;
+    if (!on) return false;
+    const nx = run.nextUp()?.phrase;
+    const next = nx?.kind === 'keys' ? nx : null;
+    const what = `${l!.id}:${run.nextUp()?.id ?? ''}`;
+    if (what !== fallOf) {
+      fallOf = what;
+      fall?.free();
+      fall = fallView($('#confall', root), { music: { count: 4, beat: 1, lines: [p, ...(next ? [next] : [])].map((x) => phraseOf(x.keys, x.hand ?? 'right')) }, phrases: next ? [0, 1] : [0], fingers: true, names: true });
+      conShown = '';
+    }
+    const shown = `${what}:${l!.hit}`;
+    if (shown !== conShown) {
+      conShown = shown;
+      const cur = p.keys[Math.min(l!.hit, p.keys.length - 1)];
+      $('#conhead', root).textContent = `${p.hand === 'left' ? L('Left hand', 'Linke Hand') : L('Right hand', 'Rechte Hand')} · ${L(`Play ${noteName(cur.midi)}${cur.fg ? ` with finger ${cur.fg}` : ''}`, `Spiel ${noteName(cur.midi)}${cur.fg ? ` mit Finger ${cur.fg}` : ''}`)}`;
+      fall!.paint({ look: (i) => (i < l!.hit ? 'done' : i === l!.hit ? 'cur' : 'up'), marks: true });
+      fall!.glide(fall!.score.steps[l!.hit]?.at ?? 0);
+    }
+    return true;
+  }
 
   function drawBoss(): void {
     const b = run.boss;
@@ -930,6 +976,7 @@ export const nfRun: Screen = (root, [t, short, again], ctx) => {
   const stopKeys = keys({
     ' ': () => (debriefed ? rerun() : summary ? debrief() : gate === 'brief' ? begin() : setPaused(!paused)),
     g: () => run.bossGiveUp(),
+    d: () => watchHand(),
     '1': () => run.state === 'perk' && run.offered[0] && run.choosePerk(run.offered[0].id),
     '2': () => run.state === 'perk' && run.offered[1] && run.choosePerk(run.offered[1].id),
     '3': () => run.state === 'perk' && run.offered[2] && run.choosePerk(run.offered[2].id),
@@ -944,6 +991,7 @@ export const nfRun: Screen = (root, [t, short, again], ctx) => {
     countTimers.forEach((id) => clearTimeout(id));
     countTimers = [];
     engine.clearTicks();
+    closeHand?.();
     stopMenu();
     stopHear();
     stopKeys();

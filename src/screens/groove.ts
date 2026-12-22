@@ -12,7 +12,8 @@ import { engine } from '../audio/engine';
 import { renderBand, type BandHandle, type BandMode } from '../audio/band';
 import { L } from '../core/i18n';
 import { store } from '../core/store';
-import { findSong, shapeOf, type Song } from '../music/content';
+import { baseId, findSong, shapeOf, type Song } from '../music/content';
+import { playedId } from '../music/forms';
 import { songMaterial, type Line, type Material } from '../music/material';
 import { strumPatternOf } from '../music/strums';
 import { CHORDS, chordsAlike } from '../music/theory';
@@ -32,19 +33,22 @@ const bigChord = (id: string | undefined, w: number): string => {
   return c ? `<svg viewBox="0 0 240 210" width="${w}" role="img" aria-label="${esc(c.name)}">${chordBox(c, 40, 30, 150, LEARN, true, undefined, 34)}</svg>` : '';
 };
 
-/** The lines of one part (by its index in partsOfMaterial), at most four of them: a groove is a short loop. */
-function loopLines(m: Material, part: number): Line[] {
+/** The lines of one part (by its index in partsOfMaterial), at most four of them, or as many as hold so many bars: a groove is a short loop. */
+function loopLines(m: Material, part: number, bars = 0): Line[] {
   const parts = partsOfMaterial(m);
   const p = parts[Math.max(0, Math.min(parts.length - 1, part))];
-  return p.lines.slice(0, 4).map((k) => m.lines[k]);
+  const lines = p.lines.slice(0, 4).map((k) => m.lines[k]);
+  let n = 0;
+  return bars ? lines.filter((l) => (n += l.bars.length) - l.bars.length < bars) : lines;
 }
 
 /**
- * #/groove/<id>/<warm|free>/<part>. With a session it is the warm-up: a few rounds, then the next step.
- * Without one it plays until the player leaves.
+ * #/groove/<id>/<warm|free>/<part>/<bars>. With a session it is the warm-up: a few rounds, then the next step.
+ * Without one it plays until the player leaves. With a number of bars the loop is no longer than that: enough of a
+ * song the player has not learned here. A song that has grown (music/forms.ts) is played in its new pattern.
  */
-export const groove: Screen = (root, [id, how = 'free', partParam = '0'], ctx?: SessionCtx) => {
-  const song: Song = findSong(id);
+export const groove: Screen = (root, [id, how = 'free', partParam = '0', barsParam], ctx?: SessionCtx) => {
+  const song: Song = findSong(playedId(id));
   const m = songMaterial(song);
   const warm = how === 'warm';
   const parts = partsOfMaterial(m);
@@ -60,7 +64,8 @@ export const groove: Screen = (root, [id, how = 'free', partParam = '0'], ctx?: 
   let heard = 0;
   let movingOn = 0;
 
-  let lines = loopLines(m, part);
+  const short = Number(barsParam) || 0;
+  let lines = loopLines(m, part, short);
   const units = (): number => lines.reduce((s, l) => s + l.units, 0);
   const unit = (): number => (m.noteDur * 100) / tempo;
   /** rounds of the loop in a warm-up: as many as fit about seventy seconds, one to four */
@@ -84,7 +89,7 @@ export const groove: Screen = (root, [id, how = 'free', partParam = '0'], ctx?: 
     `<div class="head">
        <div class="groove-chord" id="gbig"></div>
        <div class="say">
-         <p class="eyebrow" id="gkick">${warm ? `${ctx ? esc(ctx.label) + ' · ' : ''}${L('Warm-up', 'Einspielen')} · ${bandSaid}` : `${L('Play freely', 'Frei spielen')} · ${bandSaid}`} · <span id="gtempo">${tempo}</span> %</p>
+         <p class="eyebrow" id="gkick">${warm ? `${ctx ? esc(ctx.label) + ' · ' : ''}${L('Warm-up', 'Einspielen')}: ${esc(song.title)} · ${bandSaid}` : `${L('Play freely', 'Frei spielen')} · ${bandSaid}`} · <span id="gtempo">${tempo}</span> %</p>
          <h1 id="gh1">${L('Strum to start.', 'Schlag an, und es geht los.')}</h1>
          <p class="sub" id="gsub">${warm ? L(`${WARM_ROUNDS} rounds, nothing is measured.`, `${WARM_ROUNDS} Runden, nichts wird gemessen.`) : L('As long as you like.', 'So lange du willst.')}</p>
        </div>
@@ -94,7 +99,7 @@ export const groove: Screen = (root, [id, how = 'free', partParam = '0'], ctx?: 
      <div class="grp how">${warm ? '' : `<span class="stepper"><button class="btn quiet" id="gslow" title="${L('Slower (−)', 'Langsamer (−)')}" aria-label="${L('Slower', 'Langsamer')}">−</button><b id="gtempo2">${tempo} %</b><button class="btn quiet" id="gfast" title="${L('Faster (+)', 'Schneller (+)')}" aria-label="${L('Faster', 'Schneller')}">+</button></span>`}</div>
      ${partKeys ? `<div class="ladder" role="group" aria-label="${L('Part', 'Teil')}">${partKeys}</div>` : ''}`,
     ctx,
-    ['#/songs/' + encodeURIComponent(song.id), L('Song', 'Song')],
+    ['#/songs/' + encodeURIComponent(baseId(song.id)), L('Song', 'Song')],
   );
 
   const drawn: (Drawn | null)[] = [null, null];
@@ -273,7 +278,7 @@ export const groove: Screen = (root, [id, how = 'free', partParam = '0'], ctx?: 
   const setPart = (p: number): void => {
     if (p === part || p < 0 || p >= parts.length) return;
     part = p;
-    lines = loopLines(m, part);
+    lines = loopLines(m, part, short);
     root.querySelectorAll('[data-part]').forEach((b) => b.setAttribute('aria-pressed', String(Number((b as HTMLElement).dataset.part) === part)));
     shownLine = -1;
     draw(0);

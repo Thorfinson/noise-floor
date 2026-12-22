@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // the screens hang a listener on the window when they are loaded: a stand-in will do here
 vi.hoisted(() => {
@@ -6,10 +6,10 @@ vi.hoisted(() => {
   g.addEventListener ??= () => undefined;
 });
 
-import { Skills } from '../src/core/skills';
-import { Store } from '../src/core/store';
+import { Store, store } from '../src/core/store';
 import { said, tuneOf } from '../src/music/accompany';
 import { findSong } from '../src/music/content';
+import { clickedLine, markWhole, playedLine } from '../src/music/lines';
 import { songMaterial } from '../src/music/material';
 import { STRUMS } from '../src/music/songwriting';
 import { STRUM_PATTERNS, strumPatternOf } from '../src/music/strums';
@@ -86,29 +86,39 @@ describe('the strums of a lesson, drawn to be played', () => {
 });
 
 describe('the way through a song', () => {
+  afterEach(() => {
+    store.skills.data = {};
+    store.reviews = {};
+    store.lines = {};
+  });
+
   it('says of every line whether it is learned without a clock, done with the click, and the tempo the click starts at', () => {
+    store.lines = {};
     const m = songMaterial(findSong('loch-lomond'));
-    const keys = (li: number): string[] => [...new Set(m.lines[li].bars.map(m.skill))];
-    const skills = new Skills({});
-    let p = pathState(m, skills);
+    const now = Date.now();
+    let p = pathState(m);
     expect(p.lines.length).toBe(m.lines.length);
-    expect(p.lines.every((l) => !l.learned && !l.clicked && l.tempo === 50)).toBe(true);
+    expect(p.lines.every((l) => !l.learned && !l.clicked && !l.own && l.tempo === 50)).toBe(true);
     expect(p).toMatchObject({ whole: false, due: null });
 
-    // the first line clean without a clock at 62%: learned; the click starts at the next tempo up
-    const now = Date.now();
-    for (const k of keys(0)) skills.record(k, 62, now);
-    p = pathState(m, skills);
-    expect(p.lines[0]).toEqual({ learned: true, clicked: false, tempo: 70 });
-    // a line is learned only when every bar of it is
-    for (let i = 1; i < m.lines.length; i++) expect(p.lines[i].learned).toBe(keys(i).every((k) => keys(0).includes(k)));
+    // the first line clean without a clock at 62%: that line is learned; the click starts at the next tempo its chords prove
+    for (const b of m.lines[0].bars) store.skills.record(m.skill(b), 62, now);
+    playedLine(m, 0, true, 62, now);
+    p = pathState(m);
+    expect(p.lines[0]).toEqual({ learned: true, clicked: false, tempo: 70, own: true });
+    // the others are not, whatever chords they share with it
+    expect(p.lines.slice(1).some((l) => l.own || l.clicked)).toBe(false);
 
-    // clean at full speed: done with the click
-    for (const k of keys(0)) skills.record(k, 100, now);
-    expect(pathState(m, skills).lines[0]).toEqual({ learned: true, clicked: true, tempo: 100 });
+    // clean at full speed: done with the click, and again only that line
+    clickedLine(m, 0, true, 100, now);
+    expect(pathState(m).lines[0]).toEqual({ learned: true, clicked: true, tempo: 100, own: true });
+    expect(pathState(m).lines.slice(1).some((l) => l.clicked)).toBe(false);
 
-    // in the repertoire: the whole song is done, and it is kept until it is due again
-    expect(pathState(m, skills, { due: now + 86400000 })).toMatchObject({ whole: true, due: now + 86400000 });
+    // on the shelf from before: kept until it is due again, but the whole song is done only once it was played whole
+    store.reviews['guitar:loch-lomond'] = { since: now, step: 0, due: now + 86400000, at: 0 };
+    expect(pathState(m)).toMatchObject({ whole: false, due: now + 86400000 });
+    markWhole('guitar', 'loch-lomond', m.lines.length, now);
+    expect(pathState(m)).toMatchObject({ whole: true, due: now + 86400000 });
   });
 });
 

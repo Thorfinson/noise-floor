@@ -13,6 +13,7 @@ import { type TabNote } from '../music/content';
 import { noteName, OPEN_STRINGS } from '../music/theory';
 import { $, $$, esc, hear, icon, keys, later, stopTimer, type Screen } from '../ui/dom';
 import { LEARN, playhead, tabLine } from '../ui/draw';
+import { guitarHand, handPlace } from '../ui/handplace';
 import { setSimTarget } from '../ui/practice';
 import { frame, levelNews } from './frame';
 
@@ -100,14 +101,23 @@ export function slurTempo(starts: number[], pat: SlurPattern): number {
   return gaps.length ? Math.round(60 / (gaps.reduce((a, b) => a + b, 0) / gaps.length)) * Math.max(1, pat.frets.length - 1) : 0;
 }
 
-/** What to say when a note did not sound: a hammer-on struck too softly, or a pull-off that did not pluck. */
+/**
+ * What to say when a note did not sound. The app heard that it did not, not why: the cause is the usual one.
+ * A hammer-on needs speed, not force; a pull-off is a second pluck, by the finger that leaves.
+ */
 export function slurMissTip(fret: number, how: 'h' | 'p'): string {
-  if (how === 'h') return L(`Fret ${fret} did not sound: strike the string harder with the fingertip, close behind the fret.`, `Der ${fret}. Bund klang nicht: Schlag die Saite mit der Fingerkuppe kräftiger an, dicht hinter dem Bund.`);
-  const keep = fret > 0 ? L(` Keep the finger on fret ${fret} pressed down.`, ` Der Finger im ${fret}. Bund bleibt fest gedrückt.`) : '';
+  if (how === 'h') return L(`Fret ${fret} did not sound. Usually the finger came down too slowly: faster, not harder, close behind the wire.`, `Der ${fret}. Bund klang nicht. Meist kam der Finger zu langsam: schneller, nicht fester, dicht hinter das Stäbchen.`);
+  const keep = fret > 0 ? L(` The finger on fret ${fret} is down before you pluck, and stays.`, ` Der Finger im ${fret}. Bund liegt schon vor dem Zupfen und bleibt.`) : '';
   return L(
-    `${fret ? `Fret ${fret}` : 'The open string'} did not sound: pull the finger off slightly downwards, so that it plucks the string as it leaves.${keep}`,
-    `${fret ? `Der ${fret}. Bund` : 'Die leere Saite'} klang nicht: Zieh den Finger leicht nach unten von der Saite, sodass er sie dabei anzupft.${keep}`,
+    `${fret ? `Fret ${fret}` : 'The open string'} did not sound. Usually the finger only lifted: pull it towards the thin strings, so that it plucks the string as it leaves.${keep}`,
+    `${fret ? `Der ${fret}. Bund` : 'Die leere Saite'} klang nicht. Meist hat der Finger nur losgelassen: Zieh ihn zu den dünnen Saiten hin ab, sodass er die Saite dabei anzupft.${keep}`,
   );
+}
+
+/** The two notes of a miss, for the picture of what usually goes wrong with them: the one that sounded and the one that did not. */
+export function missedPair(pat: SlurPattern, at: number): { s: number; frets: number[]; hows: ('h' | 'p')[] } {
+  const i = Math.max(1, Math.min(pat.frets.length - 1, at));
+  return { s: pat.s, frets: [pat.frets[i - 1], pat.frets[i]], hows: [pat.how[i - 1]] };
 }
 
 export const slurTrainer: Screen = (root, [which], ctx) => {
@@ -116,13 +126,15 @@ export const slurTrainer: Screen = (root, [which], ctx) => {
   let st = slurStart();
   let timer = 0;
   let done = false;
+  /** the note that did not sound last, until a round goes well again; -1 for none */
+  let missed = -1;
 
   const midiOf = (f: number): number => OPEN_STRINGS[pat.s] + f;
   root.innerHTML = frame(
     `<b>${L('Hammer-on and pull-off', 'Hammer-on und Pull-off')}</b>`,
-    `<div class="head"><div class="say"><p class="eyebrow" id="eb"></p><h1 id="h1" aria-live="polite"></h1><p class="sub" id="sub"></p></div></div>
+    `<div class="head slurhead"><div class="say"><p class="eyebrow" id="eb"></p><h1 id="h1" aria-live="polite"></h1><p class="sub" id="sub"></p></div><div class="handplace" id="hand" hidden></div></div>
      <svg class="fit" id="tab" viewBox="0 0 1180 220" role="img" aria-label="${L('The pattern as tablature, the slurs as arcs over the notes', 'Das Muster als Tabulatur, die Bindungen als Bögen über den Tönen')}"></svg>
-     <div class="foot"><p class="fbk info" id="fbk"></p><p class="legend">${L('h hammer-on · p pull-off', 'h Hammer-on · p Pull-off')}</p></div>`,
+     <div class="foot"><p class="fbk info" id="fbk"></p><div class="footrow"><button class="btn quiet whyhand" id="why" type="button" hidden>${L('What usually goes wrong', 'Was meist schiefgeht')}</button><p class="legend">${L('h hammer-on · p pull-off', 'h Hammer-on · p Pull-off')}</p></div></div>`,
     `<div class="grp do"><button class="btn" id="again">${L('Start over', 'Von vorn')} <kbd>R</kbd></button></div>
      <div class="ladder" role="group" aria-label="${L('Pattern', 'Muster')}">${all.map((p) => `<button class="rung" data-n="${p.n}" aria-pressed="${p.n === pat.n}" title="${esc(p.name)}"><b>${p.n}</b><span>${esc(p.name)}</span></button>`).join('')}</div>
      <p class="auto">${L('The app hears whether the second note sounds, not how it was made: a hammer-on keeps one sound going, a new pluck starts another. Listen for it.', 'Die App hört, ob der zweite Ton klingt, nicht wie er entstand: Ein Hammer-on lässt einen Klang weiterlaufen, ein neues Zupfen beginnt einen anderen. Hör darauf.')}</p>`,
@@ -135,7 +147,31 @@ export const slurTrainer: Screen = (root, [which], ctx) => {
     el.className = `fbk ${cls}`;
     el.innerHTML = html;
   };
+  // the moving picture: before the first round it stands beside the tab, on exactly these frets, and waits to be asked;
+  // with the first note that counts it is gone. Notes are timed against each other, so the time it ran is taken out
+  const hand = handPlace($('#hand', root), {
+    onHeld: (s) => (st = { ...st, firstAt: st.firstAt + s, starts: st.starts.map((t) => t + s) }),
+    ask: () => $('#h1', root).textContent ?? '',
+  });
+  const waitHand = (): void => {
+    const p = pat;
+    const start = p.how.every((h) => h === 'h') ? L('Show me the hammer-on', 'Zeig mir den Hammer-on') : p.how.every((h) => h === 'p') ? L('Show me the pull-off', 'Zeig mir den Pull-off') : L('Show me how it goes', 'Zeig mir, wie es geht');
+    void hand.wait(async () => {
+      const clip = (await guitarHand()).slurClip({ s: p.s, frets: p.frets, hows: p.how });
+      return [{ name: clip.title, clip }];
+    }, start);
+  };
+  const showWhy = (e?: MouseEvent): void => {
+    if (missed < 0) return;
+    const pair = missedPair(pat, missed);
+    void hand.open(async () => {
+      const clip = (await guitarHand()).slurFaultClip(pair);
+      return [{ name: clip.title, clip }];
+    }, e);
+  };
+
   function draw(): void {
+    $('#why', root).hidden = missed < 0;
     const notes: TabNote[] = pat.frets.map((f) => ({ s: pat.s, f }));
     const d = tabLine({ bars: [{ notes }], look: (i) => (done ? 'done' : i < st.at ? 'done' : i === st.at ? 'cur' : 'up'), slurs: [undefined, ...pat.how] }, LEARN, true);
     const svg = $('#tab', root);
@@ -159,22 +195,26 @@ export const slurTrainer: Screen = (root, [which], ctx) => {
 
   function restart(): void {
     stopTimer(timer);
+    hand.close();
     st = slurStart();
     done = false;
+    missed = -1;
+    waitHand();
     say('info', L('Pluck the first note, then let the finger make the next one sound.', 'Zupf den ersten Ton, dann lass den Finger den nächsten zum Klingen bringen.'));
     draw();
   }
 
   function finish(): void {
     done = true;
-    const { missed } = st;
+    missed = -1;
+    const lost = st.missed;
     const bpm = slurTempo(st.starts, pat);
     let news = '';
-    if (!missed && bpm > 0) news = levelNews([store.skills.record(slurKey(pat.n), bpm, Date.now())]);
-    say(missed ? 'info' : 'good', `${missed ? '' : icon('check')}${L(`${SLUR_ROUNDS} rounds${missed ? `, ${missed} ${missed === 1 ? 'note' : 'notes'} that did not sound in time` : ', every note sounding'}.`, `${SLUR_ROUNDS} Runden${missed ? `, ${missed} ${missed === 1 ? 'Ton, der' : 'Töne, die'} nicht rechtzeitig klangen` : ', jeder Ton klang'}.`)}${news}`);
+    if (!lost && bpm > 0) news = levelNews([store.skills.record(slurKey(pat.n), bpm, Date.now())]);
+    say(lost ? 'info' : 'good', `${lost ? '' : icon('check')}${L(`${SLUR_ROUNDS} rounds${lost ? `, ${lost} ${lost === 1 ? 'note' : 'notes'} that did not sound in time` : ', every note sounding'}.`, `${SLUR_ROUNDS} Runden${lost ? `, ${lost} ${lost === 1 ? 'Ton, der' : 'Töne, die'} nicht rechtzeitig klangen` : ', jeder Ton klang'}.`)}${news}`);
     draw();
     const next = all.find((p) => p.n === pat.n + 1);
-    if (!missed && next) timer = later(3000, () => ((pat = next), restart()), L(`the next pattern: ${next.name}`, `das nächste Muster: ${next.name}`));
+    if (!lost && next) timer = later(3000, () => ((pat = next), restart()), L(`the next pattern: ${next.name}`, `das nächste Muster: ${next.name}`));
     else timer = later(3000, restart, L('the pattern again', 'das Muster noch einmal'));
   }
 
@@ -183,12 +223,22 @@ export const slurTrainer: Screen = (root, [which], ctx) => {
     {
       onPitch: (e) => {
         if (done) return;
-        const r = judgeSlur(st, pat, Math.round(e.midi + e.cents / 100), e.time);
+        const at = st.at;
+        let r = judgeSlur(st, pat, Math.round(e.midi + e.cents / 100), e.time);
+        if (r.news.kind === 'none') return void (st = r.s);
+        // a note that counts takes the picture away; judged once more, with the time it stood there taken out
+        if (hand.isOpen) {
+          hand.close();
+          r = judgeSlur(st, pat, Math.round(e.midi + e.cents / 100), e.time);
+        } else hand.close();
         st = r.s;
         const news = r.news;
-        if (news.kind === 'none') return;
         if (news.kind === 'done') return finish();
-        if (news.kind === 'miss') say('bad', slurMissTip(news.fret, news.how));
+        if (news.kind === 'miss') {
+          missed = at;
+          say('bad', slurMissTip(news.fret, news.how));
+        }
+        if (news.kind === 'round') missed = -1;
         if (news.kind === 'round') say('good', L(`Round ${st.round}: every note sounded. Again.`, `Runde ${st.round}: jeder Ton klang. Noch einmal.`));
         draw();
       },
@@ -202,13 +252,19 @@ export const slurTrainer: Screen = (root, [which], ctx) => {
     pat = all.find((p) => p.n === n) ?? pat;
     restart();
   };
-  const stopKeys = keys({ r: restart });
+  const stopKeys = keys({
+    r: restart,
+    // the waiting picture, or the one of what went wrong; the open one is closed
+    d: () => (hand.isOpen ? hand.close() : hand.begin() || showWhy()),
+  });
+  $('#why', root).onclick = showWhy;
   $$('[data-n]', root).forEach((b) => (b.onclick = () => pick(Number(b.dataset.n))));
   $('#again', root).onclick = restart;
   restart();
   void engine;
   return () => {
     stopTimer(timer);
+    hand.destroy();
     stopHear();
     stopKeys();
     setSimTarget(null);

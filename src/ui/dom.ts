@@ -56,7 +56,7 @@ export const go = (path: string): void => {
 };
 
 /** The button that opens the toolbox (Q) over a screen that is played at. */
-export const toolsButton = (): string => `<button class="tbx" type="button" data-toolbox title="${L('Tools: tuner, metronome, drone, chords, hearing check', 'Werkzeuge: Stimmgerät, Metronom, Bordunton, Akkorde, Hörcheck')}">${icon('fork')}<span class="lbl">${L('Tools', 'Werkzeuge')}</span> <kbd>Q</kbd></button>`;
+export const toolsButton = (): string => `<button class="tbx" type="button" data-toolbox title="${L('Tools: tuner, metronome, drone, chords, technique to watch, hearing check', 'Werkzeuge: Stimmgerät, Metronom, Bordunton, Akkorde, Technik zum Anschauen, Hörcheck')}">${icon('fork')}<span class="lbl">${L('Tools', 'Werkzeuge')}</span> <kbd>Q</kbd></button>`;
 
 export const micMeter = (label = ''): string => `<div class="mic"><span class="m" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="mic-l">${label}</span></div>`;
 

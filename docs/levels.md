@@ -30,15 +30,33 @@ Every song and piece has one of four levels (easy, moderate, demanding, hard) wi
 - **Piano:** a tune by what the hand has to do (stay in one five-finger position, move between phrases, move inside them), its black keys, its pace and how many different phrases it has. Chords like the guitar's: the hardest shape (three white keys 0; a black key in the middle or a fourth key 1; a shape that starts on a black key or has two 2; four keys of that kind 3), how many chords, how far the hand jumps, the pattern and the pace.
 - **Voice:** how wide the song is (a fifth, an octave, more), its widest leap, notes outside its key, its pace, and how many different phrases it has.
 
-Under each song the list says what it asks of you: which of its chords already ring. Until you open a song yourself, the session works on the easiest one that is not finished; when all of it has been played clean at full speed, the session moves on to the next.
+Under each song the list says what it asks of you: which of its chords already ring. Until you open a song yourself, the session works on the easiest one that is not finished; when it has been played from start to end at full speed, the session moves on to the next.
+
+What is offered next follows your shelf (`src/music/choices.ts`): four songs of a level on it, or two of the next one, open the next level; hard songs count as comfortable only after you have played two. The first of the three is the comfortable one; once a level is open and none of its songs fits yet, every second time the song one step further stands first. All eight open chords ringing and four of their changes at 30 a minute open the second level without a song. Of songs that ask for the same, the ones you brought yourself come first, then those known from a singer, a band or a composer; children's songs come last, unless you star them. Songs that would do equally well take turns with every song you begin or take up again.
 
 ## Songs that come back
 
 What is learned is kept by playing it again, spaced out: within half a year half of the accuracy of a skill that is not played is gone (Tatel et al. 2025), and spacing practice over days is what keeps it. So:
 
-- A song, piece or song to sing played clean at full speed all through joins your **repertoire**. It comes back after 3 days, then 10, 30, 90 and 180, each time **from cold**: two lines at full speed, with no run-up, early in the session. A visit that goes well pushes the next one further out; one that falls apart brings the song back the next day, with the click at 85 %. The visits go round the song two lines at a time.
+- A song, piece or song to sing joins your **repertoire** once a run from its first line to its last held at full speed: nine of ten steps right, at most two sounds too many. Every line clean on its own is not enough. It comes back after 3 days, then 10, 30, 90 and 180, each time **from cold**: two lines at full speed, with no run-up, early in the session. A visit that goes well pushes the next one further out; one that falls apart brings the song back the next day, with the click at 85 %. The visits go round the song two lines at a time. A song that is in the repertoire from before this rule stays there; when it is due it is played whole, first at 85 % and, if that holds, at full speed. If it does not hold, nothing is lost: it comes back whole three days later, until it has been played through once.
 - **Songs → Your repertoire** lists what you can play: since when, its best value, its last cold try, whether it is kept, due or slipped, and when it comes back. From there it can be played from cold or all through at any time, and its recordings heard.
 - **Chords** are confirmed again the same way: after one day measured clean a chord is due after two days, then after five, twelve, thirty and sixty. The chord check takes the due ones before the others, the longest waiting first.
+
+## A song grows
+
+On the guitar a song on the shelf can have up to three more forms after the one it was learned in (`src/music/forms.ts`):
+
+| form | which songs | done when |
+|---|---|---|
+| **in the next strumming pattern**: from downstrokes to upstrokes, from those to down down-up up-down-up, from three-four to three-four with upstrokes | strummed songs whose pattern has a next one; not power chords | the whole song holds in it at full speed |
+| **from memory**: the chart goes dark, first the pictures, then the names, then everything | every song except the exercises | the whole song holds in the dark at 90 % |
+| **sung** | strummed songs with words | at 80 % eight of ten bars had their chord, and you say that you sang |
+
+- **They open one at a time.** A visit from cold that held opens the next form and says so; not the visit after a slip, and not before the song has been played whole.
+- **An open form is the focus of an evening now and then**, one kind of focus among the others, never on the evening its song is visited. If the pattern is new to your hand, the strumming trainer comes first, by itself. Then the whole song with the band, round after round: a round that holds makes the next one 10 % faster, or a layer darker; one that breaks is played again, then a step back. After three broken rounds in a row, six rounds, or about four and a half minutes the evening is over, and the next one goes on where this one held. Two songs grow at a time, in turn. A form that did not get there on eight evenings rests until a visit holds again. In the five-minute session a form takes the warm-up's place every second evening, unless a visit is due.
+- **Once a pattern holds, the song comes back in it**: visits and warm-ups play it that way and name it ("Tom Dooley, with upstrokes, from cold").
+- **Nothing is lost and nothing has to be.** Any form can be left out and taken up again, on the step itself or on the song's page, and also taken up before its time. A form once reached stays reached. What is played in the next pattern is never recorded and never written to the record of the song's own lines. The dark reached in [Dares](games.md#dares) counts too.
+- The app cannot tell a voice from a guitar well enough to decide whether you sang, so it asks.
 
 ## Over the weeks
 

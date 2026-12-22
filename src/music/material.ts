@@ -3,9 +3,6 @@
  * with their clicks, and the rung to practise a line on from what has been measured. The lesson screen
  * plays it; the start page, the session plan and the song list describe it.
  */
-import { L } from '../core/i18n';
-import { TEMPOS } from '../core/playalong';
-import { store } from '../core/store';
 import { barKey, joinWords, noteTimes, phraseKey, shapeOf, songLines, stepMidis, type PianoNote, type PianoPiece, type Song, type TabNote } from './content';
 import { keysId } from './theory';
 
@@ -147,20 +144,3 @@ export const lineWords = (m: Material, line: number): string => (m.wordsOf ? joi
 
 /** The unit of a lesson in German, one or more: Zeile, Zeilen; Phrase, Phrasen. */
 export const unitDe = (m: Material, plural = false): string => (m.piano ? 'Phrase' : 'Zeile') + (plural ? 'n' : '');
-
-/** The rung to practise a line on, from what has been measured: wait, then the click, then the whole piece. */
-export function suggest(m: Material, line: number): { stage: number; tempo: number } {
-  const level = (ks: string[]): number => Math.min(...ks.map((k) => store.skills.level(k)));
-  const here = [...new Set(m.lines[line].bars.map(m.skill))];
-  if (level(here) < 1) return { stage: 0, tempo: 50 };
-  if (level([...new Set(m.lines.flatMap((l) => l.bars.map(m.skill)))]) >= 3) return { stage: 2, tempo: 100 };
-  const best = Math.min(...here.map((k) => store.skills.get(k)?.best ?? 0));
-  return { stage: 1, tempo: TEMPOS.find((t) => t >= 50 && t > best) ?? 100 };
-}
-
-/** What the session plan says about the next visit to a song or piece. */
-export function describe(m: Material): string {
-  const line = Math.min(m.lines.length - 1, store.progress[m.id] ?? 0);
-  const s = suggest(m, line);
-  return s.stage === 0 ? L(`Two ${m.unit}s, starting at ${m.unit} ${line + 1}`, `Zwei ${unitDe(m, true)}, ab ${unitDe(m)} ${line + 1}`) : s.stage === 1 ? L(`With the click at ${s.tempo}%, from ${m.unit} ${line + 1}`, `Mit Klick bei ${s.tempo}%, ab ${unitDe(m)} ${line + 1}`) : L('The whole thing at full speed', 'Das Ganze in vollem Tempo');
-}

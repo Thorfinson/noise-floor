@@ -98,11 +98,13 @@ describe('hammer-on and pull-off, judged', () => {
     expect(miss).toEqual({ kind: 'miss', fret: 5, how: 'p' });
     expect(s.at).toBe(0);
     expect(s.missed).toBe(1);
-    expect(slurMissTip(5, 'p')).toMatch(/^Fret 5 did not sound: pull the finger off/);
-    expect(slurMissTip(5, 'p')).toContain('Keep the finger on fret 5');
-    expect(slurMissTip(7, 'h')).toMatch(/^Fret 7 did not sound: strike the string harder/);
+    expect(slurMissTip(5, 'p')).toMatch(/^Fret 5 did not sound\. Usually the finger only lifted: pull it towards the thin strings/);
+    expect(slurMissTip(5, 'p')).toContain('The finger on fret 5 is down before you pluck');
+    expect(slurMissTip(0, 'p')).toMatch(/^The open string did not sound/);
+    expect(slurMissTip(0, 'p')).not.toContain('fret 0');
+    expect(slurMissTip(7, 'h')).toMatch(/^Fret 7 did not sound\. .*faster, not harder/);
     setLang('de');
-    expect(slurMissTip(5, 'p')).toMatch(/^Der 5\. Bund klang nicht: Zieh den Finger/);
+    expect(slurMissTip(5, 'p')).toMatch(/^Der 5\. Bund klang nicht\. Meist hat der Finger nur losgelassen/);
   });
 
   it('counts a hammer-on that does not come as missed, naming its fret', () => {

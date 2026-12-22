@@ -11,6 +11,10 @@
  * parts play only short notes in the gaps between the player's strums (a plucked bass, an organ on the upbeat,
  * a plucked fiddle), so that a strum never has the band's notes in it. Every pitched note it plays is listed in
  * `events`, and the engine tells the listener what the band plays (src/audio/listener.ts, BandEcho).
+ *
+ * A band can also follow the player (the night and the changes run, screens/nightrun.ts): then its drums go round
+ * by themselves, and what is on top of them is one bar on one chord (renderBar), swapped on the beat the player
+ * leads it to (BandHandle.turn).
  */
 import { pianoChord } from '../music/theory';
 import { STRUMS } from '../music/songwriting';
@@ -45,6 +49,14 @@ export interface BandInput {
    * rings on past its end is folded back onto its beginning, so that the seam cannot be heard.
    */
   loop?: boolean;
+  /** make these layers only: the others are left empty and cost nothing */
+  only?: Layer[];
+  /**
+   * For a loop that is one bar on one chord (renderBar): the note unit at which the player leads the band to that
+   * chord. Every pitched layer begins afresh there, and the render begins there: its first sample is this moment,
+   * and it goes round to the beat before it.
+   */
+  enter?: number;
   /**
    * Seconds from the start at note unit u, for a band that follows a player whose tempo wanders (a recording
    * in the tests). Left out: u * unit.
@@ -64,7 +76,7 @@ export interface BandEvent {
 }
 
 export interface BandParts {
-  /** one sound per layer, all of the same length, beginning at note unit 0; a layer may be silent */
+  /** one sound per layer, all of the same length, beginning at note unit 0; a layer may be silent, one not asked for is empty */
   layers: Record<Layer, Float32Array>;
   /** every pitched note in the render (drums through speakers are above the listener's range and left out) */
   events: BandEvent[];
@@ -79,10 +91,26 @@ export interface BandParts {
 /** How loud each layer plays: 0 leaves it out. */
 export type LayerGains = Partial<Record<Layer, number>>;
 
-/** A band that is playing: layers can be faded in and out while it plays. */
+export interface TurnOptions {
+  /** what was played so far makes way at once, not only at `at`: the player's new chord is ringing already */
+  hush?: boolean;
+  /** how loud the pitched layers play at least while the turn is new, whatever their gains: the band lands on the chord */
+  stab?: LayerGains;
+  /** for how long, seconds */
+  stabFor?: number;
+}
+
+/** A band that is playing: layers can be faded in and out while it plays, and its chord turned. */
 export interface BandHandle {
   /** fades one layer to a gain over `ramp` seconds (never cuts: a miss lets a layer ring out) */
   setGain(layer: Layer, gain: number, ramp?: number): void;
+  /**
+   * From the moment `at` (the listener's clock) on, the pitched layers play this instead of what they played: a bar
+   * made by renderBar, round and round, begun at `at`. The drums go on. Exact to the sample, also for a moment that
+   * is past (a band that comes back after a pause). A turn asked for later but falling on the same beat or before
+   * takes the place of the earlier one.
+   */
+  turn(at: number, bar: BandParts, opts?: TurnOptions): void;
   /** stops it, fading over `fade` seconds */
   stop(fade?: number): void;
 }
@@ -175,6 +203,24 @@ function nearestTone(pcs: number[], near: number, lo: number, hi: number, avoid 
   return cands[0] === avoid && cands[1] !== undefined && Math.abs(cands[1] - near) <= 4 ? cands[1] : cands[0];
 }
 
+/** How long the layers are, in samples: all that were made are alike. */
+export const lengthOf = (layers: BandParts['layers']): number => Math.max(...LAYERS.map((l) => layers[l].length));
+
+/** The layers with notes in them: all but the drums. */
+export const PITCHED: Layer[] = ['bass', 'keys', 'lead'];
+
+/**
+ * One bar of the pitched layers on one chord, to go round over the drums, for a band that follows the player
+ * (BandHandle.turn). It begins on beat `from` of the bar (0 is the one), where the player leads the band to the
+ * chord: everything starts afresh there and keeps its places in the bar from then on. The player may strum on any
+ * beat, so through speakers every beat counts as a strum: the notes lie on the upbeats between.
+ */
+export function renderBar(o: { chord: string; from: number; beats: number; beat: number; six?: boolean; sr: number; a4: number; mode: BandMode; feel?: string }): BandParts {
+  const step = o.six ? 3 : 2;
+  const clicks = Array.from({ length: o.beats }, (_, k) => ({ u: k * step, accent: k === 0 }));
+  return renderBand({ chords: [{ u: 0, id: o.chord }], clicks, units: o.beats * step, unit: o.beat / step, sr: o.sr, a4: o.a4, mode: o.mode, strums: clicks.map((c) => c.u), feel: o.feel, loop: true, only: PITCHED, enter: o.from * step });
+}
+
 /** The band for a stretch of music. */
 export function renderBand(o: BandInput): BandParts {
   const sr = o.sr;
@@ -182,11 +228,14 @@ export function renderBand(o: BandInput): BandParts {
   const total = time(o.units);
   const loopN = o.loop ? Math.max(1, Math.round(total * sr)) : 0;
   const n = o.loop ? loopN + Math.ceil(TAIL * sr) : Math.ceil((total + TAIL) * sr);
-  const layers: Record<Layer, Float32Array> = { drums: new Float32Array(n), bass: new Float32Array(n), keys: new Float32Array(n), lead: new Float32Array(n) };
+  const wanted = (l: Layer): boolean => !o.only || o.only.includes(l);
+  const layers = Object.fromEntries(LAYERS.map((l) => [l, new Float32Array(wanted(l) ? n : 0)])) as Record<Layer, Float32Array>;
   const events: BandEvent[] = [];
   const rnd = mulberry32((o.seed ?? 1) * 2654435761);
   const step = stepOf(o);
   const bars = barsOf(o, step);
+  const enterAt = o.enter ?? -1;
+  const enters = (u: number): boolean => Math.abs(u - enterAt) < 1e-6;
   const chords = [...o.chords].sort((a, b) => a.u - b.u);
   const chordAt = (u: number): string | undefined => {
     let id: string | undefined;
@@ -197,14 +246,14 @@ export function renderBand(o: BandInput): BandParts {
   /** a pitched note (or a chord: several at once), into its layer and into the list for the listener */
   const play = (layer: Layer, u: number, midis: number[], dur: number, amp: number, t: Timbre): void => {
     const at = time(u);
-    if (at < 0 || at >= total || !midis.length || dur <= 0) return;
+    if (!wanted(layer) || at < 0 || at >= total || !midis.length || dur <= 0) return;
     midis.forEach((m, i) => note(layers[layer], sr, at * sr, m, dur, amp, t, o.a4, (i * 0.37 + rnd()) % 1));
     events.push({ t: at, dur: dur + t.release, midis: [...midis], layer, strength: amp * Math.sqrt(midis.length) });
   };
   /** a drum sound, a hair early or late under headphones: a drummer is not a machine */
   const strike = (sound: Float32Array, u: number, amp: number, loose = true): void => {
     const at = time(u);
-    if (at < 0 || at >= total) return;
+    if (!wanted('drums') || at < 0 || at >= total) return;
     hit(layers.drums, sound, (at + (loose ? (rnd() - 0.5) * 0.004 : 0)) * sr, amp);
   };
 
@@ -217,23 +266,41 @@ export function renderBand(o: BandInput): BandParts {
     const folded = {} as Record<Layer, Float32Array>;
     for (const l of Object.keys(layers) as Layer[]) {
       const f = layers[l].slice(0, loopN);
-      for (let i = loopN; i < n; i++) f[i % loopN] += layers[l][i];
+      if (f.length) for (let i = loopN; i < n; i++) f[i % loopN] += layers[l][i];
       folded[l] = f;
     }
     out = folded;
   }
   // everything at gain 1 and at the engine's volume must stay below the top: if this stretch is so dense that
   // it would not, all of it is made a little quieter together
-  const len = out.drums.length;
+  const made = LAYERS.filter((l) => out[l].length);
+  const len = lengthOf(out);
+  // layer by layer: a loop over the layers inside the one over the samples took more than twice the time
+  const mix = new Float64Array(len);
+  for (const l of made) {
+    const x = out[l];
+    for (let i = 0; i < len; i++) mix[i] += x[i];
+  }
   let peak = 0;
   for (let i = 0; i < len; i++) {
-    const v = Math.abs(out.drums[i] + out.bass[i] + out.keys[i] + out.lead[i]);
+    const v = Math.abs(mix[i]);
     if (v > peak) peak = v;
   }
   const limit = 0.97 / LOUDEST;
-  if (peak > limit) for (const l of LAYERS) for (let i = 0; i < len; i++) out[l][i] *= limit / peak;
+  if (peak > limit) for (const l of made) for (let i = 0; i < len; i++) out[l][i] *= limit / peak;
   const loudest = Math.max(1e-9, ...events.map((e) => e.strength));
   for (const e of events) e.strength = Math.min(1, e.strength / loudest);
+  // begun where the player leads it to its chord: the bar is turned round to there
+  if (enterAt > 0) {
+    const by = Math.round(time(enterAt) * sr);
+    for (const l of made) {
+      const x = new Float32Array(len);
+      x.set(out[l].subarray(by));
+      x.set(out[l].subarray(0, by), len - by);
+      out[l] = x;
+    }
+    for (const e of events) e.t = (e.t - time(enterAt) + total + 1e-9) % total;
+  }
   events.sort((a, b) => a.t - b.t);
   return { layers: out, events, length: len / sr, mode: o.mode, loop: !!o.loop };
 
@@ -312,13 +379,14 @@ export function renderBand(o: BandInput): BandParts {
       if (feel === 'pop' && nb >= 4) points.push({ u: beats[1] + step / 2, fifth: false });
       if (feel === 'chug') for (let u = beats[0] + step / 2; u < u1 - 1e-6; u += step / 2) if (!points.some((p) => Math.abs(p.u - u) < 1e-6)) points.push({ u, fifth: false });
       for (const c of chords) if (c.u > u0 + 1e-6 && c.u < u1 - 1e-6 && !points.some((p) => Math.abs(p.u - c.u) < 1e-6)) points.push({ u: c.u, fifth: false });
+      if (enterAt > u0 && enterAt < u1 - 1e-6 && !points.some((p) => enters(p.u))) points.push({ u: enterAt, fifth: false });
       points.sort((a, b) => a.u - b.u);
       const leadIn = next && next !== chordAt(u1 - 1e-3) ? u1 - (six ? 1 : step / 2) : -1;
       points.forEach((p, i) => {
         const id = chordAt(p.u);
         if (!id) return;
         // a chord that changed just here is played on its root, whatever the pattern says
-        const changed = chords.some((c) => Math.abs(c.u - p.u) < 1e-6);
+        const changed = enters(p.u) || chords.some((c) => Math.abs(c.u - p.u) < 1e-6);
         let m = bassOf(id) + (p.fifth && !changed ? 7 : 0);
         if (m > 47) m -= 12;
         // a waltz goes root, then fifth, when a chord lasts two bars
@@ -341,6 +409,7 @@ export function renderBand(o: BandInput): BandParts {
       else if (feel === 'pop' && nb >= 4) strikes.push({ u: beats[0], amp: 1, to: beats[1] + step / 2 }, { u: beats[1] + step / 2, amp: 0.8, to: beats[3] }, { u: beats[3], amp: 0.85 });
       else strikes.push({ u: beats[0], amp: 1 }, ...(feel === 'folk' && nb >= 4 ? [{ u: beats[2], amp: 0.65 }] : []));
       for (const c of chords) if (c.u > u0 + 1e-6 && c.u < u1 - 1e-6 && !strikes.some((s) => Math.abs(s.u - c.u) < 1e-6)) strikes.push({ u: c.u, amp: 0.9 });
+      if (enterAt > u0 - 1e-6 && enterAt < u1 - 1e-6 && !strikes.some((s) => enters(s.u))) strikes.push({ u: enterAt, amp: 1 });
       strikes.sort((a, b) => a.u - b.u);
       strikes.forEach((s, i) => {
         const id = chordAt(s.u);
@@ -357,6 +426,8 @@ export function renderBand(o: BandInput): BandParts {
       const pcs = chordPcs(id);
       if (!lead) lead = nearestTone([pcs[1] ?? pcs[0]], 76, 72, 86);
       const halves = nb >= 4 && !six ? [beats[0], beats[2]] : [beats[0]];
+      if (enterAt > u0 && enterAt < u1 - 1e-6 && !halves.some(enters)) halves.push(enterAt);
+      halves.sort((a, b) => a - b);
       const run = bi % 2 === 1 && rnd() < 0.45 && nb >= 3;
       halves.forEach((u, hi) => {
         const endU = halves[hi + 1] ?? u1;
@@ -438,10 +509,15 @@ export function renderBand(o: BandInput): BandParts {
       const changes = !!next && next !== chordAt(u1 - 1e-3);
       // the bass answers the strum on the one, and walks into a new chord in the last gap before it (when there
       // are gaps enough to leave the organ one)
-      const first = free[0];
+      // led to its chord by the player: bass and organ answer together in the first gap after that, then the organ once
+      // more, then the fiddle. A player who strikes every other beat hears only that first gap before the next chord
+      // makes the band give way, and a small speaker hardly plays a bass: the chord has to be in it
+      const led = o.enter !== undefined;
+      const first = free.find((s) => s.u > enterAt) ?? free[0];
       const id0 = chordAt(first.u);
       if (id0) {
         play('bass', first.u, [bassOf(id0)], Math.min(first.d, 0.2), 0.22, BASS_SHORT);
+        if (led) play('keys', first.u, (keysWas = voice(chordPcs(id0), 62, keysWas)), Math.min(first.d, 0.16), 0.045, ORGAN);
         take(first);
       }
       const last = free[free.length - 1];
@@ -452,10 +528,10 @@ export function renderBand(o: BandInput): BandParts {
       }
       // the organ on the upbeats in between: two to a long bar, one to a short one (a band that fills every gap of
       // a short bar is busy, and its ringing in the room never dies down between the strums)
-      const most = time(u1) - time(u0) >= 2 ? 2 : 1;
+      const most = !led && time(u1) - time(u0) >= 2 ? 2 : 1;
       let chops = 0;
       let lastChop = -Infinity;
-      for (const s of free) {
+      for (const s of led ? [...free.filter((x) => x.u > first.u), ...free] : free) {
         if (chops >= most || isUsed(s)) continue;
         const onBeat = beats.some((b) => Math.abs(b - s.u) < 1e-6);
         if (onBeat || s.u - lastChop < 2 - 1e-6) continue;
@@ -468,8 +544,8 @@ export function renderBand(o: BandInput): BandParts {
         chops++;
         lastChop = s.u;
       }
-      // every other bar a plucked fiddle note, high, in a gap of its own
-      if (bi % 2 === 1) {
+      // every other bar a plucked fiddle note, high, in a gap of its own (every bar, where there is only one)
+      if (bi % 2 === 1 || led) {
         const s = [...free].reverse().find((x) => !isUsed(x));
         const id = s && chordAt(s.u);
         if (s && id) {

@@ -132,7 +132,7 @@ describe('how the tunes are written and laid over the chords', () => {
     for (const [id, piece] of [
       ['saints-chords', 'when-the-saints~keys'],
       ['korobeiniki-chords', 'korobeiniki~keys'],
-      ['silent-night-chords', 'silent-night~keys'],
+      ['joy-to-the-world-chords', 'joy-to-the-world'],
     ]) {
       const song = SONGS.find((s) => s.id === id)!;
       const keys = pianoBook().find((p) => p.id === piece)!.phrases.flat();

@@ -2,11 +2,12 @@
  * A song of chords with its words: the words under each bar, and the melody laid over the bars of the chords,
  * moved into their key. The screen that shows it is src/screens/singalong.ts.
  */
-import { allSongs, noteTimes, shapeOf, wholeSong, type Song } from './content';
+import { allSongs, baseId, noteTimes, shapeOf, wholeSong, type Song } from './content';
 import { LYRICS, SING_ALONG, syllables } from './lyrics';
 import { pianoChord } from './theory';
 import { tuneNotes } from './tunes';
 import { voiceBook } from './voicebook';
+import { inVersesOnly } from './wordlang';
 
 /** The chords of a bar, in the order they are struck. */
 export const chordsOf = (song: Song, k: number): string[] => [...new Set(song.bars[k].notes.map((n) => n.strum).filter((c): c is string => !!c))];
@@ -28,13 +29,14 @@ export interface SungNote {
  * A melody laid over the bars of a song of chords: a bar of the melody (`bar` of its own note units) over each
  * bar of the chords from bar `at` on, its upbeat (`lead` of its units) before that bar; with `repeat`, the bars
  * it covers once more right after them. Then moved into the key of the chords: its last note onto the root of
- * the chord it ends on, near middle C. `barOf` gives, note for note in the order of the phrases, the bar of the
+ * the chord it ends on, near middle C; a tune that ends on another tone of that chord says how many semitones over
+ * the root that is (`ends`: 4 for the third of a major chord). `barOf` gives, note for note in the order of the phrases, the bar of the
  * chords it was laid in (an upbeat counts to the first); `bars`, how many bars of the chords the melody covers.
  */
 export function layOver(
   song: Song,
   phrases: { midi: number; len?: number }[][],
-  o: { bar: number; lead: number; at: number; repeat?: boolean },
+  o: { bar: number; lead: number; at: number; repeat?: boolean; ends?: number },
 ): { melody: SungNote[]; barOf: number[]; bars: number } {
   const units = barUnits(song);
   const { bar: mBar, lead, at } = o;
@@ -66,7 +68,7 @@ export function layOver(
   const last = melody.filter((n) => n.u < (o.repeat ? starts[at + bars] ?? Infinity : Infinity)).pop();
   const lastChord = chordsOf(song, Math.min(song.bars.length - 1, at + bars - 1)).pop();
   if (last && lastChord) {
-    const root = pianoChord(shapeOf(lastChord).id).midis[0] % 12;
+    const root = (pianoChord(shapeOf(lastChord).id).midis[0] + (o.ends ?? 0)) % 12;
     let shift = (((root - (last.midi % 12)) % 12) + 12) % 12;
     if (shift > 6) shift -= 12;
     const mean = melody.reduce((s, n) => s + n.midi, 0) / melody.length + shift;
@@ -78,13 +80,15 @@ export function layOver(
 
 /** The words under each bar of the chords, and the melody laid over the chords' bars; null without words. */
 export function sheet(song: Song): { words: string[][]; melody: SungNote[] } | null {
-  const map = SING_ALONG[song.id];
+  const id = baseId(song.id);
+  // own keys only: a song called constructor is not one with words
+  const map = Object.hasOwn(SING_ALONG, id) ? SING_ALONG[id] : undefined;
   const v = map && voiceBook().find((x) => x.id === map.voice);
   if (!map || !v || !LYRICS[v.id]) return null;
   const chordBeats = barUnits(song)[0] / song.beat;
   const at = map.at ?? 0;
   // a bar of the melody, in its own note units; it lies over one bar of the chords
-  const { melody, barOf, bars } = layOver(song, v.phrases, { bar: v.bar ?? chordBeats * v.beat, lead: map.lead ?? v.leads?.[0] ?? 0, at, repeat: map.repeat });
+  const { melody, barOf, bars } = layOver(song, v.phrases, { bar: v.bar ?? chordBeats * v.beat, lead: map.lead ?? v.leads?.[0] ?? 0, at, repeat: map.repeat, ends: map.ends });
   const words: string[][] = song.bars.map(() => []);
   let j = 0;
   v.phrases.forEach((ph, k) => {
@@ -102,6 +106,11 @@ export function sheet(song: Song): { words: string[][]; melody: SungNote[] } | n
     }
   return { words, melody };
 }
+
+/** Can the song be sung while it is strummed: chords all through, and words for its bars. */
+export const canSing = (song: Song): boolean => song.bars.every((b) => b.notes.length > 0 && b.notes.every((n) => !!n.strum)) && (song.bars.some((b) => b.words) || !!sheet(song));
+/** The words over each bar: syllable by syllable where its tune is sung in the app too, otherwise the bar's own line of words. */
+export const barSaid = (song: Song): string[][] => (inVersesOnly(song.id) ? null : sheet(song)?.words) ?? song.bars.map((b) => (b.words ? [b.words] : []));
 
 /**
  * What a song of chords sounds like over its chords: its tune (from the words' sheet, or written for it in

@@ -5,18 +5,19 @@
 import { L } from '../core/i18n';
 import { store } from '../core/store';
 import { finished, LEVELS } from '../music/difficulty';
+import { byLine } from '../music/labels';
 import { songsToSing, sungPhraseKey, voiceProfile, type SongToSing, type VoiceProfile } from '../music/voicebook';
 import { noteName } from '../music/theory';
 import { $, $$, cap, esc, icon, type Screen } from '../ui/dom';
+import { isWinter } from '../music/season';
 import { pips } from './home';
 import { currentId } from './session';
 import { placeFor, rangeMeasured } from './sing';
+import { otherName } from '../music/titles';
+import { bindWinterShelf, winterSaid, winterShelf } from './winter';
 
 /** What the list shows, kept while the app is open. */
 const view: { level: number | null; q: string; pick: string } = { level: null, q: '', pick: '' };
-
-/** By line as shown: "Traditional" in the language shown. */
-const byLine = (by: string): string => (by === 'Traditional' ? L('Traditional', 'Traditionell') : by);
 
 export const voiceLibrary: Screen = (root) => {
   const items = songsToSing().map((s) => ({ s, p: voiceProfile(s) }));
@@ -38,15 +39,17 @@ export const voiceLibrary: Screen = (root) => {
   type Item = { s: SongToSing; p: VoiceProfile };
   const recent = store.recent.voice ?? [];
   /** begun and not finished: the songs to come back to */
-  const needsWork = ({ s }: Item): boolean => !finished('voice', s.id) && level(s) < 4 && s.phrases.some((_, k) => store.skills.get(sungPhraseKey(s, k)));
+  const needsWork = ({ s }: Item): boolean => !finished('voice', s.id) && s.phrases.some((_, k) => store.skills.get(sungPhraseKey(s, k)));
   const PICKS: [string, string, (it: Item) => boolean][] = [
     ['', L('Everything', 'Alles'), () => true],
     ['favs', L('Favourites', 'Favoriten'), ({ s }) => store.isFav('voice', s.id)],
     ['recent', L('Sung lately', 'Zuletzt gesungen'), ({ s }) => recent.includes(s.id)],
     ['work', L('Needs work', 'Braucht Arbeit'), needsWork],
+    ['winter', winterSaid(), ({ s }) => isWinter(s.id)],
   ];
 
   root.innerHTML = `<div class="page">
+    ${winterShelf('voice', items.filter(({ s }) => isWinter(s.id)).length)}
     <div><p class="kick">${L(`Voice · ${items.length} songs`, `Stimme · ${items.length} ${items.length === 1 ? 'Song' : 'Songs'}`)}</p><h1>${L('What do you want to sing?', 'Was willst du singen?')}</h1>
       <p class="lede">${L(
         `Easiest first. The level says what a song asks of a voice: how wide it is, how big its leaps are, how quick it goes. Every song is moved into your range${rangeMeasured() ? '' : ' (until it is measured, into a middle voice)'}, and you sing it with its words, or, where it has none, in solfège (do re mi). The one you open goes into today's session.`,
@@ -67,7 +70,7 @@ export const voiceLibrary: Screen = (root) => {
     const fin = finished('voice', s.id);
     const lv = level(s);
     return `<li${here ? ' class="cur"' : ''}>
-        <div><b>${esc(s.title)}</b>${s.by ? `<span class="by">${esc(byLine(s.by))}</span>` : ''}${grade(p)}
+        <div><b>${esc(s.title)}</b>${s.by ? `<span class="by">${esc([byLine(s.by), otherName(s.id)].filter(Boolean).join(' · '))}</span>` : ''}${grade(p)}
           <small>${esc(cap(p.reasons.join(' · ')))}</small>
           <small class="you">${esc(lies(s))} ${fin ? L('You sing it at full speed.', 'Im vollen Tempo gesungen.') : L(`${s.phrases.length} phrases.`, `${s.phrases.length} Phrasen.`)}</small></div>
         ${here ? `<span class="tag up">${L("in today's session", 'in der heutigen Session')}</span>` : '<span></span>'}<span class="lvl">${pips(lv)}<small>${fin ? L('done', 'erledigt') : L(`your level: ${lv} of 5`, `deine Stufe: ${lv} von 5`)}</small></span>
@@ -83,7 +86,7 @@ export const voiceLibrary: Screen = (root) => {
       if (!picked(it)) return false;
       // a pick of its own looks through every level, as a search does
       if (!words.length) return !!view.pick || !view.level || p.level === view.level;
-      const hay = `${s.title} ${s.by ?? ''} ${s.by === 'Traditional' ? byLine(s.by) : ''}`.toLowerCase();
+      const hay = `${s.title} ${s.by ?? ''} ${byLine(s.by ?? '')} ${otherName(s.id)}`.toLowerCase();
       return words.every((w) => hay.includes(w));
     };
     const shown = items.filter(match);
@@ -130,6 +133,12 @@ export const voiceLibrary: Screen = (root) => {
       }),
   );
   const q = $<HTMLInputElement>('#q', root);
+  bindWinterShelf(root, () => {
+    Object.assign(view, { pick: 'winter', q: '' });
+    q.value = '';
+    $$('[data-pick]', root).forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.pick === 'winter')));
+    list();
+  });
   q.oninput = () => {
     view.q = q.value;
     list();

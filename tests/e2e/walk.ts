@@ -53,6 +53,7 @@ try {
             sessions: [now - 2 * DAY, now - DAY],
             weeks: { guitar: { id: 'amazing-grace-chords', start: day(now) - 2 } },
             reviews: { 'guitar:tom-dooley': { since: now - 20 * DAY, step: 1, due: now + 5 * DAY, at: 0, last: now - 4 * DAY } },
+            lines: { 'guitar:tom-dooley': { n: 8, l: Array.from({ length: 8 }, () => ({ learned: now - 20 * DAY, best: 100 })), whole: now - 20 * DAY } },
           },
     ] as const,
   );

@@ -8,7 +8,7 @@ import { Store } from '../src/core/store';
 
 beforeEach(() => setLang('en'));
 
-const result = (hits: number, total: number, strays = 0): TakeResult => ({ hits, total, strays, offset: 0, cleanBars: [], bars: [] });
+const result = (hits: number, total: number, strays = 0): TakeResult => ({ hits, total, strays, extra: strays, offset: 0, cleanBars: [], bars: [] });
 /** Plays rounds: true holds, false breaks. */
 const play = (run: DaresRun, rounds: boolean[]): DaresRun => rounds.reduce((r, h) => (r.over ? r : afterRound(r, h)), run);
 

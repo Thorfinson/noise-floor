@@ -10,18 +10,26 @@ import { store } from '../core/store';
 import { barreStrings, chordMidis, CHORDS, noteName, STRING_FULL, STRING_NAMES, stringName, type Chord } from '../music/theory';
 import { $, cap, esc, hear, icon, keys, later, learnRing, stopTimer, type Screen, hintFresh, hintSeen } from '../ui/dom';
 import { chordBox, LEARN, type Mark } from '../ui/draw';
+import { guitarHand, handPlace, notLoaded, type HandView } from '../ui/handplace';
 import { setSimTarget } from '../ui/practice';
 import { frame, levelNews, nextStep } from './frame';
 
-/** What to change when a string of a chord does not ring. */
+/**
+ * What to change when a string of a chord does not ring. The app hears the string, not the hand: a cause is
+ * "usually", and what comes first is what costs nothing (place before pressure, a steeper finger before a harder one).
+ */
 export function stringTip(chordId: string, s: number, result: StringResult, heard: number | null): string {
   const c = CHORDS[chordId];
   const barre = barreStrings(c).includes(s);
   if (result === 'wrong') return L(`That was ${heard === null ? 'another string' : noteName(heard)}. Pluck the ${STRING_FULL[s]} string.`, `Das war ${heard === null ? 'eine andere Saite' : noteName(heard)}. Zupf die ${STRING_FULL[s]}-Saite.`);
-  if (result === 'buzz') return L('Move the finger right up behind the fret and press a little harder.', 'Setz den Finger direkt hinter den Bund und drück etwas fester.');
-  if (barre) return L(`Roll your index finger slightly onto its bony edge, right behind fret ${c.frets[s]}.`, `Kipp den Zeigefinger leicht auf seine harte Außenkante, direkt hinter dem ${c.frets[s]}. Bund.`);
-  if (c.frets[s] === 0) return L('Something is touching this open string. Arch the fingers next to it.', 'Etwas berührt diese leere Saite. Stell die Finger daneben steiler auf.');
-  return L('Press with the fingertip, right behind the fret, and keep the finger arched so it stays off the next string.', 'Drück mit der Fingerspitze, direkt hinter dem Bund, und halte den Finger gewölbt, damit er die Nachbarsaite nicht berührt.');
+  // no finger presses an open string: whatever is wrong with it, moving a finger along the fret cannot help
+  if (c.frets[s] === 0) return result === 'buzz' ? L('Usually a finger is brushing this open string. Stand the ones next to it up steeper.', 'Meist streift ein Finger diese leere Saite. Stell die Finger daneben steiler auf.') : L('Usually a finger is lying against this open string. Stand the ones next to it up steeper.', 'Meist liegt ein Finger an dieser leeren Saite an. Stell die Finger daneben steiler auf.');
+  if (barre)
+    return result === 'buzz'
+      ? L(`Index finger closer to the wire of fret ${c.frets[s]} first, rolled a little onto its bony edge. Only then a little more pressure.`, `Erst den Zeigefinger näher an das Stäbchen des ${c.frets[s]}. Bunds, leicht auf die harte Außenkante gerollt. Dann erst etwas mehr Druck.`)
+      : L('Usually this string lies in a joint crease of the index finger. Push the finger a little further over the neck, or back, close to the wire.', 'Meist liegt diese Saite in einer Gelenkfalte des Zeigefingers. Schieb ihn ein wenig weiter über den Hals oder zurück, dicht am Stäbchen.');
+  if (result === 'buzz') return L(`First closer to the wire of fret ${c.frets[s]}. If it still buzzes, press a little more.`, `Erst näher an das Stäbchen des ${c.frets[s]}. Bunds. Schnarrt es dann noch, drück etwas fester.`);
+  return L('Usually another finger leans on this string: stand it up steeper. If not, go closer to the wire, then press a little more.', 'Meist lehnt ein anderer Finger an dieser Saite: Stell ihn steiler auf. Wenn nicht: erst näher ans Stäbchen, dann etwas fester drücken.');
 }
 
 const FINGER_NAMES = (): string[] => ['', L('index finger', 'Zeigefinger'), L('middle finger', 'Mittelfinger'), L('ring finger', 'Ringfinger'), L('little finger', 'kleiner Finger')];
@@ -43,7 +51,7 @@ export function holdLines(c: Chord): string[] {
   const unused = c.frets.map((f, i) => (f < 0 ? i : -1)).filter((i) => i >= 0);
   if (unused.length) out.push(L(`The ${list(unused)} ${unused.length > 1 ? 'are' : 'is'} not played`, `Die ${list(unused)} ${unused.length > 1 ? 'werden' : 'wird'} nicht gespielt`));
   // what makes a barre ring is not strength
-  if (barre) out.push(L('Thumb behind the neck, opposite the index finger. Index finger close to the fret, rolled a little onto its bony edge', 'Daumen hinter dem Hals, gegenüber dem Zeigefinger. Zeigefinger nah am Bund, leicht auf seine harte Außenkante gekippt'));
+  if (barre) out.push(L('Thumb low behind the neck, opposite the index finger. Index finger close to the wire, rolled a little onto its bony edge', 'Daumen tief hinter dem Hals, gegenüber dem Zeigefinger. Zeigefinger dicht am Stäbchen, leicht auf seine harte Außenkante gerollt'));
   return out;
 }
 
@@ -105,13 +113,13 @@ export const chordCheck: Screen = (root, ids, ctx) => {
   root.innerHTML = frame(
     `<b>${L('Chord check', 'Akkord-Check')}</b> · <span id="cname"></span>`,
     `<div class="two">
-       <div><svg class="fit" id="box" viewBox="0 0 400 440" role="img"></svg><p class="legend" style="text-align:center">${L('1 index · 2 middle · 3 ring · 4 little finger', '1 Zeigefinger · 2 Mittelfinger · 3 Ringfinger · 4 kleiner Finger')}</p></div>
+       <div><svg class="fit" id="box" viewBox="0 0 400 440" role="img"></svg><p class="legend" style="text-align:center">${L('1 index · 2 middle · 3 ring · 4 little finger', '1 Zeigefinger · 2 Mittelfinger · 3 Ringfinger · 4 kleiner Finger')}</p><p class="showhand"><button class="btn" id="showhand" type="button"></button></p></div>
        <div>
          <p class="eyebrow" id="eb"></p><h1 id="h1" aria-live="polite"></h1>
-         <p class="tip" id="tip"></p>
+         <p class="tip" id="tip"></p><button class="btn quiet whyhand" id="why" type="button" hidden></button>
          <div class="tiles" id="tiles" role="list" aria-label="${L('Result for each string', 'Ergebnis für jede Saite')}"></div>
        </div>
-     </div>`,
+     </div><div class="handplace" id="hand" hidden></div>`,
     `<div class="grp"><button class="btn" id="again">${L('Start over', 'Von vorn')} <kbd>R</kbd></button><button class="btn" id="back">${icon('left')}${L('Back a string', 'Eine Saite zurück')} <kbd>←</kbd></button><button class="btn" id="fwd"><span id="fwdl"></span> <kbd>→</kbd></button>${nextStep(ctx)}</div>${
       ctx
         ? `<p class="auto"${!ids.includes('stay') && !showRule ? ' hidden' : ''}>${ids.includes('stay') ? L('Optional. A barre takes weeks, not minutes: a few tries a day do more than one long fight.', 'Freiwillig. Ein Barré braucht Wochen, nicht Minuten: Ein paar Versuche am Tag bringen mehr als ein langer Kampf.') : L('No clock. A string that will not ring after three tries is left out; then the chord comes again, up to three rounds.', 'Keine Uhr. Eine Saite, die nach drei Versuchen nicht klingt, wird ausgelassen; dann kommt der Akkord noch einmal, bis zu drei Runden.')}</p>`
@@ -125,6 +133,38 @@ export const chordCheck: Screen = (root, ids, ctx) => {
 
   const cleanCount = (): number => strings.filter((i) => results[i] === 'clean').length;
   const nextName = (): string => (q + 1 < queue.length ? queue[q + 1].name : '');
+
+  // the moving picture: how the hand gets there, and why a string usually stays silent. It takes the place of the
+  // still picture while it is open, and the first pluck takes it away again
+  const hand = handPlace($('#hand', root), {
+    // finding the shape is timed; watching it is not
+    onHeld: (s) => startT >= 0 && (startT += s),
+    onShow: () => draw(),
+    ask: () => $('#h1', root).textContent ?? '',
+  });
+  /** building the chord; for a barre the index finger comes first, it is what makes or breaks it */
+  const building = async (): Promise<HandView[]> => {
+    const c = chord;
+    const { barreClip, chordClip } = await guitarHand();
+    const whole = { name: L('The whole chord', 'Der ganze Griff'), clip: chordClip(c.id) };
+    return barreStrings(c).length ? [{ name: L('The index finger', 'Der Zeigefinger'), clip: barreClip(c.id) }, whole] : [whole];
+  };
+  /** the string that did not ring, for as long as it is the one asked for */
+  const failing = (): number => (at < strings.length && (results[strings[at]] === 'muted' || results[strings[at]] === 'buzz') ? strings[at] : -1);
+  const why = async (): Promise<HandView[]> => {
+    const [c, s, buzz] = [chord, failing(), results[failing()] === 'buzz'];
+    const { deadStringClip, wireClip } = await guitarHand();
+    const clip = buzz ? wireClip(c.id, s) : deadStringClip(c.id, s);
+    return [{ name: clip.title, clip }];
+  };
+  /** the button of the picture: a chord asked for from memory shows its still shape first */
+  const showHand = (e?: MouseEvent): void => {
+    if (hand.isOpen) return hand.close();
+    stopTimer(timer);
+    if (shown) return void hand.open(building, e);
+    shown = true;
+    draw();
+  };
 
   function draw(): void {
     const done = at >= strings.length;
@@ -175,6 +215,9 @@ export const chordCheck: Screen = (root, ids, ctx) => {
     }).join('');
     $('#fwdl', root).textContent = !done ? L('Skip this string', 'Saite überspringen') : again ? L(`${chord.name} once more`, `Noch einmal ${chord.name}`) : nextName() ? L(`Next chord: ${nextName()}`, `Nächster Akkord: ${nextName()}`) : stay ? L('Done for today', 'Fertig für heute') : ctx ? L('Next step', 'Nächster Schritt') : L('Once more', 'Noch einmal');
     $<HTMLButtonElement>('#back', root).disabled = at === 0;
+    $('#showhand', root).innerHTML = hand.failed ? notLoaded() : shown ? `${L(`Show me ${chord.name}`, `Zeig mir ${chord.name}`)} <kbd>D</kbd>` : `${L('Show the shape', 'Griff zeigen')} <kbd>S</kbd>`;
+    $('#why', root).textContent = L('Why does that happen?', 'Woran liegt das?');
+    $('#why', root).hidden = failing() < 0;
     setSimTarget(done ? null : { kind: 'note', midi: midis[s]!, string: s });
     if (done) engine.listener?.cancelStringCheck();
     else engine.listener?.startStringCheck(midis[s]!);
@@ -183,6 +226,7 @@ export const chordCheck: Screen = (root, ids, ctx) => {
   /** Starts the check of a chord of the queue. */
   function start(n = q): void {
     stopTimer(timer);
+    hand.close();
     q = n;
     again = false;
     chord = queue[q];
@@ -264,6 +308,7 @@ export const chordCheck: Screen = (root, ids, ctx) => {
     {
       onString: (e) => {
         if (at >= strings.length) return;
+        hand.close();
         const s = strings[at];
         if (startT < 0) startT = e.time;
         results[s] = e.result;
@@ -297,12 +342,14 @@ export const chordCheck: Screen = (root, ids, ctx) => {
   );
   const forward = (): void => {
     if (at >= strings.length) return onward();
+    hand.close();
     skip(engine.listener?.time ?? 0);
     draw();
   };
   const back = (): void => {
     if (at === 0) return;
     stopTimer(timer);
+    hand.close();
     at = Math.min(at, strings.length) - 1;
     const s = strings[at];
     results[s] = null;
@@ -319,7 +366,10 @@ export const chordCheck: Screen = (root, ids, ctx) => {
       shown = true;
       draw();
     },
+    d: () => showHand(),
   });
+  $('#showhand', root).onclick = showHand;
+  $('#why', root).onclick = (e) => void hand.open(why, e);
   $('#again', root).onclick = () => start(q);
   $('#back', root).onclick = back;
   $('#fwd', root).onclick = forward;
@@ -327,6 +377,7 @@ export const chordCheck: Screen = (root, ids, ctx) => {
   start(0);
   return () => {
     stopTimer(timer);
+    hand.destroy();
     stopHear();
     stopKeys();
     setSimTarget(null);

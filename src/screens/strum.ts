@@ -1,7 +1,7 @@
 /**
  * The strumming hand on its own: a pattern of strokes down and up, read left to right, played to the click.
  * Three steps, as guitar teachers take it: first on muted strings, counting out loud, so that only the hand
- * and the count matter; then on one chord the left hand already knows; then with a change of chord at the
+ * and the count matter; then on one chord the fretting hand already knows; then with a change of chord at the
  * bar line. A new chord never comes together with a new pattern. The app hears when each stroke falls, not
  * which way the hand moved: the arrows are there to be followed, the timing is what is judged.
  */
@@ -15,6 +15,7 @@ import { STRUM_PATTERNS, strumKey, type StrumPattern } from '../music/strums';
 import { changeTip, CHORDS } from '../music/theory';
 import { $, esc, hear, icon, keys, later, stopTimer, type Screen, type SessionCtx } from '../ui/dom';
 import { chordBox, FAR, LEARN, typeScale } from '../ui/draw';
+import { bodyHand, handPlace, notLoaded, pluckHand } from '../ui/handplace';
 import { setSimTarget } from '../ui/practice';
 import { frame, levelNews, nextStep } from './frame';
 
@@ -69,10 +70,11 @@ export const strumTrainer: Screen = (root, [pid, stageParam, a, b], ctx?: Sessio
     `<div class="head">
        <svg id="cbox" class="chordfig" viewBox="0 0 230 210" role="img" aria-label="${L('The chord to hold', 'Der Akkord zum Halten')}"></svg>
        <div class="say"><p class="eyebrow" id="eb"></p><h1 id="h1" aria-live="polite"></h1><p class="sub" id="sub"></p><p class="rungnote" id="rungnote"></p></div>
+       <button class="btn strumhand" id="showhand" type="button"></button>
      </div>
      <svg class="fit" id="pat" viewBox="0 0 1180 230" role="img" aria-label="${L('The pattern, two bars, read left to right: arrows down and up, the count under them', 'Das Muster, zwei Takte, von links nach rechts: Pfeile ab und auf, darunter die Zählzeiten')}"></svg>
-     <div class="pats seg" role="group" aria-label="${L('Pattern', 'Muster')}">${STRUM_PATTERNS().map((p) => `<a href="#/strum/${p.id}" aria-current="${p.id === pattern.id}">${esc(p.name)}</a>`).join('')}</div>
-     <div class="foot"><p class="fbk info" id="fbk"></p><p class="legend">${L('↓ down across all strings · ↑ up across the thin ones · • the hand passes in the air', '↓ ab über alle Saiten · ↑ auf über die dünnen · • die Hand geht in der Luft vorbei')}</p></div>`,
+     <div class="pats seg" role="group" aria-label="${L('Pattern', 'Muster')}">${STRUM_PATTERNS().map((p) => `<a href="#/strum/${p.id}" aria-current="${p.id === pattern.id}">${esc(p.short ?? p.name)}</a>`).join('')}</div>
+     <div class="foot"><p class="fbk info" id="fbk"></p><p class="legend">${L('↓ down across all strings · ↑ up across the thin ones · • the hand passes in the air', '↓ ab über alle Saiten · ↑ auf über die dünnen · • die Hand geht in der Luft vorbei')}</p></div><div class="handplace" id="hand" hidden></div>`,
     `<div class="grp do"><button class="btn primary" id="go"><span>${L('Start', 'Starten')}</span> <kbd>${L('Space', 'Leertaste')}</kbd></button>${nextStep(ctx)}</div>
      <div class="grp how"><span class="stepper"><button class="btn quiet" id="slower" title="${L('Slower by 5 (−)', 'Um 5 langsamer (−)')}" aria-label="${L('Slower', 'Langsamer')}">−</button><b id="bpm"></b><button class="btn quiet" id="faster" title="${L('Faster by 5 (+)', 'Um 5 schneller (+)')}" aria-label="${L('Faster', 'Schneller')}">+</button></span></div>
      <div class="ladder" role="group" aria-label="${L('Steps', 'Schritte')}">${[L('Muted strings', 'Abgedämpft'), L('One chord', 'Ein Akkord'), L('With a change', 'Mit Wechsel')].map((r, i) => `<button class="rung" id="st${i}" aria-pressed="false" title="${r}"><b>${i + 1}</b><span>${r}</span></button>`).join('')}</div>
@@ -86,18 +88,36 @@ export const strumTrainer: Screen = (root, [pid, stageParam, a, b], ctx?: Sessio
     el.className = 'fbk ' + cls;
     el.innerHTML = html;
   };
+  // the strumming hand itself, one bar of this very pattern: only between the takes, never while the click runs
+  const startSaid = L('Space to start: one bar is counted in.', 'Leertaste zum Starten: Ein Takt wird eingezählt.');
+  const hand = handPlace($('#hand', root), { onShow: () => draw(), ask: () => startSaid });
+  const showHand = (e?: MouseEvent): void => {
+    if (hand.isOpen) return hand.close();
+    if (running) return;
+    stopTimer(timer);
+    void hand.open(async () => {
+      const clip = (await bodyHand()).strumClip([...pattern.slots]);
+      // the muted stage: how the strings are stopped, too
+      return [{ name: clip.title, clip }, ...(stage === 0 ? [{ name: L('Muted strings', 'Gedämpfte Saiten'), clip: (await pluckHand()).chuckClip() }] : [])];
+    }, e);
+  };
   const chordOf = (bar: number): string => (stage === 2 && bar % 2 === 1 ? c2 : c1);
 
   function draw(now = -1): void {
     $('#eb', root).textContent = `${ctx ? ctx.label + ' · ' : ''}${esc(pattern.name)} · ${[L('muted strings', 'abgedämpft'), L(`on ${shapeOf(c1).name}`, `auf ${shapeOf(c1).name}`), L(`${shapeOf(c1).name} and ${shapeOf(c2).name}, a change at each bar line`, `${shapeOf(c1).name} und ${shapeOf(c2).name}, Wechsel an jedem Taktstrich`)][stage]} · ${bpm} bpm`;
     $('#bpm', root).textContent = `${bpm} bpm`;
+    const show = $('#showhand', root);
+    const label = hand.failed ? notLoaded() : `${L('Show me the hand', 'Zeig mir die Hand')} <kbd>D</kbd>`;
+    // drawn on every frame of a take: the button is only touched when something about it changes
+    if (show.dataset.says !== label) show.innerHTML = show.dataset.says = label;
+    show.classList.toggle('away', running);
     ['0', '1', '2'].forEach((k, i) => $('#st' + k, root).setAttribute('aria-pressed', String(i === stage)));
     $('#rungnote', root).textContent = [
-      L('The left hand lies across the strings and stops them: only the rhythm sounds. Count out loud.', 'Die linke Hand liegt quer über den Saiten und dämpft sie: Nur der Rhythmus klingt. Zähl laut mit.'),
+      L('The fretting hand lies across the strings and stops them: only the rhythm sounds. Count out loud.', 'Die Greifhand liegt quer über den Saiten und dämpft sie: Nur der Rhythmus klingt. Zähl laut mit.'),
       L('The same pattern with a chord you know: the hand keeps the motion, the chord rings.', 'Dasselbe Muster mit einem Akkord, den du kennst: Die Hand behält die Bewegung, der Akkord klingt.'),
       L('A change at each bar line. The last up-stroke before it may be played on open strings: that buys the time.', 'Ein Wechsel an jedem Taktstrich. Der letzte Aufschlag davor darf auf leeren Saiten fallen: Das verschafft die Zeit.'),
     ][stage];
-    // the chord picture: what the left hand holds now
+    // the chord picture: what the fretting hand holds now
     const k = now < 0 ? 0 : Math.max(0, Math.min(BARS - 1, Math.floor((now - t0) / (slotSec * slotsPerBar))));
     const cid = chordOf(k);
     const box = $('#cbox', root);
@@ -138,6 +158,7 @@ export const strumTrainer: Screen = (root, [pid, stageParam, a, b], ctx?: Sessio
   }
 
   function begin(): void {
+    hand.close();
     stop();
     slotSec = 60 / bpm / pattern.beat;
     const beat = slotSec * pattern.beat;
@@ -235,6 +256,7 @@ export const strumTrainer: Screen = (root, [pid, stageParam, a, b], ctx?: Sessio
     onOnset: (e) => onStroke(e.time),
   });
   const setStage = (s: StrumStage): void => {
+    hand.close();
     stage = s;
     cleanRuns = 0;
     stop();
@@ -249,6 +271,7 @@ export const strumTrainer: Screen = (root, [pid, stageParam, a, b], ctx?: Sessio
   };
   const stopKeys = keys({
     ' ': () => (running ? stop() : begin()),
+    d: () => showHand(),
     '1': () => setStage(0),
     '2': () => setStage(1),
     '3': () => setStage(2),
@@ -256,6 +279,7 @@ export const strumTrainer: Screen = (root, [pid, stageParam, a, b], ctx?: Sessio
     '+': () => tempo(5),
     '=': () => tempo(5),
   });
+  $('#showhand', root).onclick = showHand;
   [0, 1, 2].forEach((i) => ($('#st' + i, root).onclick = () => setStage(i as StrumStage)));
   $('#go', root).onclick = () => (running ? stop() : begin());
   $('#slower', root).onclick = () => tempo(-5);
@@ -263,10 +287,11 @@ export const strumTrainer: Screen = (root, [pid, stageParam, a, b], ctx?: Sessio
   if (ctx) $('#nextstep', root).onclick = ctx.next;
   $('#h1', root).innerHTML = L(`<em>${esc(pattern.name)}</em>`, `<em>${esc(pattern.name)}</em>`);
   $('#sub', root).textContent = pattern.about;
-  say('info', stage === 2 ? changeTip(shapeOf(c1), shapeOf(c2)) || L('Space to start.', 'Leertaste zum Starten.') : L('Space to start: one bar is counted in.', 'Leertaste zum Starten: Ein Takt wird eingezählt.'));
+  say('info', stage === 2 ? changeTip(shapeOf(c1), shapeOf(c2)) || L('Space to start.', 'Leertaste zum Starten.') : startSaid);
   draw();
   return () => {
     stop();
+    hand.destroy();
     stopHear();
     stopKeys();
     setSimTarget(null);

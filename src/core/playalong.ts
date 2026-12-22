@@ -21,6 +21,8 @@ export interface TakeResult {
   total: number;
   /** notes that belonged nowhere */
   strays: number;
+  /** those of them that were more than a wrong step: a wrong chord struck where one was due is that step gone wrong, not a sound too many */
+  extra: number;
   /** middle of how far off the hits were, seconds; positive = late */
   offset: number;
   /** bars in which every step was hit and nothing else was played */
@@ -45,6 +47,13 @@ export function nextTempo(tempo: number, r: TakeResult): number {
   return tempo;
 }
 
+/**
+ * Did a run through a whole song hold? Nine of ten steps right and no more than two sounds too many, as a round
+ * of Dares does (game/dares.ts, roundHolds), except that a wrong chord on a step counts once, as that step: over
+ * a whole song a microphone that names 95 of 100 strums right would otherwise end most good runs by itself.
+ */
+export const runHolds = (r: Pick<TakeResult, 'hits' | 'total' | 'extra'>): boolean => r.total > 0 && r.hits >= Math.ceil(0.9 * r.total) && r.extra <= 2;
+
 export class Take {
   readonly steps: TakeStep[];
   /** how far from its moment a step still counts, seconds */
@@ -56,6 +65,8 @@ export class Take {
   /** goes up whenever a state changes, so a view knows when to redraw */
   version = 0;
   private readonly spoiled = new Set<number>();
+  /** for each stray the step it lay nearest to */
+  private readonly beside: number[] = [];
 
   constructor(steps: TakeStep[]) {
     this.steps = steps;
@@ -99,6 +110,7 @@ export class Take {
     this.strays++;
     const near = this.steps.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a));
     this.spoiled.add(near.bar);
+    this.beside.push(this.steps.indexOf(near));
     this.version++;
   }
 
@@ -170,6 +182,7 @@ export class Take {
       hits: this.state.filter((s) => s === 'hit').length,
       total: this.steps.length,
       strays: this.strays,
+      extra: this.strays - new Set(this.beside.filter((i) => this.state[i] !== 'hit')).size,
       offset: median(this.offsets.filter((o): o is number => o !== null)),
       cleanBars,
       bars,

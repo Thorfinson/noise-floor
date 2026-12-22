@@ -1,26 +1,31 @@
 /**
  * The lighthouse on a groove: the chord-change run of the guitar, and "tonight's night", the run of the day.
  * The painting fills the window; the pieces of noise wear their chords in it; a band plays under the run and
- * grows with a chain of clean hits. A slim strip at the bottom shows the band, the groove's chords as a line
- * of tab read left to right, and the shape of the next chord while it is still new. The rules are in
- * game/groove.ts, the picture in ui/watch.ts.
+ * grows with a chain of clean hits. The player leads it: struck, a chord is what the band plays from the beat of the
+ * strike on. A slim strip at the bottom shows the band, the chords it has been led through as a line of tab read
+ * left to right, and the shape of the next chord while it is still new. The rules are in game/groove.ts, the
+ * picture in ui/watch.ts.
+ *
+ * The band is made of two things: its drums, some bars of them round and round, and a bar of the other layers for
+ * every chord and every beat of the bar it can come in on (audio/band.ts, renderBar). Those bars are made ahead,
+ * one at a time while nothing else happens, and kept.
  */
 import { engine } from '../audio/engine';
-import { renderBand, type BandHandle, type BandParts, type Layer, type LayerGains } from '../audio/band';
+import { renderBand, renderBar, type BandHandle, type BandMode, type BandParts, type LayerGains } from '../audio/band';
 import { chime as chimeSound, type Chime } from '../audio/synth';
 import { dayOf } from '../core/days';
 import { L, lang, num } from '../core/i18n';
 import { store } from '../core/store';
 import { MuteGesture } from '../game/gesture';
-import { fadeFor, Groove, grooveOf, LAYER_AT, LAYER_NAMES, layerGains, vamp, type GrooveEvent, type GrooveMusic, type LayerName } from '../game/groove';
-import { NIGHT_BARS, NIGHT_WAVES, nightDate, nightLog, nightRule, nightSeed, noteNight, seeded, type NightRule } from '../game/night';
+import { alike, changesOf, fadeFor, Groove, grooveOf, LAYER_AT, LAYER_NAMES, layerGains, ledLine, nextNew, pairFor, playedIn, vamp, wayOf, type GrooveEvent, type GrooveMusic, type LayerName, type Led } from '../game/groove';
+import { NIGHT_BARS, NIGHT_RULES, NIGHT_WAVES, nightDate, nightLog, nightPick, nightRule, nightSeed, noteNight, seeded, type NightRule } from '../game/night';
 import { chordBoss } from '../game/run';
-import { CHORD_PAIRS, noteTimes, shapeOf, type Song } from '../music/content';
-import { currentSong } from '../music/difficulty';
-import { chordName, CHORDS, chordsAlike, noteName, STRING_FULL, stringName, strumIs } from '../music/theory';
+import { CHORD_PAIRS, shapeOf, type Song } from '../music/content';
+import { chordWeight, currentSong } from '../music/difficulty';
+import { chordName, CHORDS, noteName, STRING_FULL, stringName, strumIs } from '../music/theory';
 import { guitarA4 } from '../music/tuning';
 import { $, esc, go, hear, keys, learnRing, micMeter, type Screen, type SessionCtx } from '../ui/dom';
-import { chordBox, NF, playhead, tabLine } from '../ui/draw';
+import { chordBox, ledTab, NF, playhead } from '../ui/draw';
 import { practiceBar, setSimTarget } from '../ui/practice';
 import { calm } from '../ui/scene';
 import { hourOf, STORM, Watch, type GroovePiece } from '../ui/watch';
@@ -29,35 +34,17 @@ import { pips, skillLabel } from './home';
 import { knownChords, nfRun, weakestChange } from './nf';
 import { armed, bossChord, menuOn, pickHint, pickState, slowly, STRUM, tenths } from './runkit';
 
-/** Two chords the ear cannot tell apart (D and Dsus4) never share the water. */
-const alike = (a: string, b: string): boolean => chordsAlike(CHORDS[a], CHORDS[b]) >= 0.8;
-
 /**
- * The chords the pieces wear: the groove's chords that the hand already knows (a new chord is met in the chord
- * check first), filled up to three with the weakest change and the usual partners; and for the night that
- * mixes them in, a few known chords from outside the song.
+ * How loud the bass and the organ land on a struck chord, whatever the chain has brought in so far, and for how many
+ * beats: what the player leads is heard from the first strike on.
  */
-function waterChords(music: GrooveMusic): { chords: string[]; extra: string[] } {
-  const known = knownChords();
-  const ok = (c: string): boolean => !!CHORDS[c] && !c.endsWith('-easy') && known.has(shapeOf(c).id);
-  const out: string[] = [];
-  const add = (c: string): void => {
-    if (out.length < 5 && ok(c) && !out.includes(c) && out.every((d) => !alike(c, d))) out.push(c);
-  };
-  music.chords.forEach(add);
-  if (out.length < 3) weakestChange()?.forEach(add);
-  for (const [a, b] of CHORD_PAIRS) {
-    if (out.length >= 3) break;
-    if (out.includes(a) || out.includes(b)) {
-      add(a);
-      add(b);
-    }
-  }
-  for (const c of ['Em', 'Am', 'C', 'G', 'D']) if (out.length < 2) add(c);
-  const extra: string[] = [];
-  for (const c of new Set(CHORD_PAIRS.flat())) if (extra.length < 3 && ok(c) && !out.includes(c) && [...out, ...extra].every((d) => !alike(c, d))) extra.push(c);
-  return { chords: out, extra };
-}
+const STAB: LayerGains = { bass: 0.9, keys: 0.8 };
+const STAB_BEATS = 2;
+/** the drums go round in so many bars, with their fills */
+const DRUM_BARS = 8;
+/** so many bars of chords are kept, the oldest go first; one is made at most so often, in milliseconds */
+const BARS_KEPT = 24;
+const MAKE_EVERY = 120;
 
 /** The layers of the band by the names the strip shows. */
 const LAYER_LABEL: Record<LayerName, () => string> = {
@@ -67,24 +54,68 @@ const LAYER_LABEL: Record<LayerName, () => string> = {
   lead: () => L('Fiddle', 'Geige'),
 };
 
-/** A loop of exactly this many samples: what rings on past its end is laid over its start, as it would when it repeats. */
-function folded(x: Float32Array, n: number): Float32Array {
-  if (n <= 0 || x.length === n) return x;
-  const out = new Float32Array(n);
-  out.set(x.subarray(0, Math.min(n, x.length)));
-  for (let i = n; i < x.length; i++) out[(i - n) % n] += x[i];
-  return out;
+export interface GroovePlan {
+  today: number;
+  song: Song;
+  music: GrooveMusic;
+  /** the order the pieces come in, round and round, and its chords, each once */
+  order: string[];
+  chords: string[];
+  /** chords from outside the song, for the night that mixes them in */
+  extra: string[];
+  rule: NightRule | null;
+  /** the order is the song's own; not where it has not two chords for this hand, or none at all */
+  ofSong: boolean;
+  /** chords of the run the hand has met nowhere yet: named as new, with their shape, before the first bar */
+  fresh: string[];
 }
 
-/** What a run on the groove is made of today: the song's groove, the chords on the water, and the night's rule. */
-export function groovePlan(night: boolean, now = Date.now()): { today: number; song: Song; music: GrooveMusic; chords: string[]; extra: string[]; rule: NightRule | null } {
+/** A song's title inside a sentence, without what the songbook adds to it in brackets, as in Amazing Grace (chords). */
+export const nameOf = (song: Song): string => song.title.replace(/ \([^()]*\)$/, '');
+
+/** What a night's rule does, in a sentence. With the click alone no band comes in: there its layers are only what a hit counts. */
+export const ruleText = (rule: NightRule): string =>
+  rule.id === 'full' && store.settings.band === 'click' ? L('Every hit counts ×4 from the start; a miss takes two off.', 'Jeder Treffer zählt von Anfang an ×4; ein Fehler nimmt zwei davon weg.') : rule.text;
+
+/** Whether a chord has come up clean anywhere: in the chord check, in a change or in a bar of any song. */
+function met(chord: string): boolean {
+  if (store.skills.level('chord:' + shapeOf(chord).id) >= 1) return true;
+  return Object.keys(store.skills.data).some((k) => (k.startsWith('bar:') ? k.endsWith(':' + chord) : k.startsWith('pair:') && !k.startsWith('pair:p.') && k.slice(5).split('>').includes(chord)) && store.skills.level(k) >= 1);
+}
+
+/**
+ * What a run on the groove is made of today: the song's groove for the drums, its changes for the pieces, and the
+ * night's rule. The pieces wear the song's chords that the hand already knows: those that ring in the chord check, and
+ * those it has played in this very song. Where it knows only one of them the song's next one joins it, shown as new;
+ * where that is too hard for a first meeting, or it knows none, two chords to go back and forth between. A night begins
+ * at another place of the song every day, and once it was played its rule stays for the day.
+ */
+export function groovePlan(night: boolean, now = Date.now()): GroovePlan {
   const today = dayOf(now);
   const song = currentSong();
-  const weak = weakestChange();
-  const music = grooveOf(song) ?? vamp(weak?.[0] ?? 'Em', weak?.[1] ?? 'Am');
-  const { chords, extra } = waterChords(music);
-  const rule = night ? nightRule(today, (id) => id !== 'mixed' || extra.length > 0) : null;
-  return { today, song, music, chords, extra, rule };
+  const known = knownChords();
+  const played = playedIn(song, (k) => store.skills.level(k));
+  const knows = (c: string): boolean => !!CHORDS[c] && !c.endsWith('-easy') && (known.has(shapeOf(c).id) || played.has(c));
+  const pairs = CHORD_PAIRS.filter((p) => p.every(knows));
+  // the night's own pair is the day's, not the weakest: that one changes with every run
+  const spare = (night ? (pairs.length ? nightPick(today, pairs) : null) : weakestChange()) ?? ['Em', 'Am'];
+  const groove = grooveOf(song);
+  const { changes, starts } = groove ? changesOf(song) : { changes: [], starts: [0] };
+  // an open shape may be met here for the first time, a barre may not
+  const next = nextNew(changes, knows, (c) => chordWeight(shapeOf(c).id) <= 1);
+  const way = groove ? wayOf(changes, night ? nightPick(today, starts) : 0, (c) => knows(c) || c === next) : [];
+  const ofSong = new Set(way).size >= 2;
+  const order = ofSong ? way : pairFor(changes, knows, CHORD_PAIRS, spare);
+  const chords = [...new Set(order)];
+  // the mixed night brings in chords the hand has really met: it announces no new ones. A song may have more chords than
+  // one run takes: those are not from outside it either
+  const extra: string[] = [];
+  for (const c of new Set(CHORD_PAIRS.flat())) if (extra.length < 3 && knows(c) && met(c) && [...changes, ...chords, ...extra].every((d) => !alike(c, d))) extra.push(c);
+  // chords from outside the song can only be mixed in where there is a song
+  const playable = (id: NightRule['id']): boolean => id !== 'mixed' || (ofSong && extra.length > 0);
+  const tonight = night ? nightLog(store.progress, today, 1).find((e) => e.day === today)?.rule : undefined;
+  const rule = !night ? null : ((tonight && playable(tonight) && NIGHT_RULES.find((r) => r.id === tonight)) || nightRule(today, playable));
+  return { today, song, music: groove ?? vamp(order[0], order[1]), order, chords, extra, rule, ofSong, fresh: chords.filter((c) => !met(c)) };
 }
 
 interface GrooveRunOptions {
@@ -99,7 +130,7 @@ interface GrooveRunOptions {
 export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: GrooveRunOptions): () => void {
   const began = Date.now();
   const night = o.night;
-  const { today, music, chords, extra, rule } = groovePlan(night, began);
+  const { today, song, music, order, chords, extra, rule, ofSong, fresh } = groovePlan(night, began);
   const stored = Number(store.speeds.groove);
   const lat = engine.micOn ? (store.settings.latency >= 0 ? store.settings.latency : engine.latencyEstimate()) : 0;
   const waves = night ? NIGHT_WAVES : ctx ? 2 : Math.max(1, Math.min(6, o.waves || 4));
@@ -121,11 +152,12 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
   };
   const g = new Groove({
     chords,
+    order,
     extra,
     pairKey: pairOf,
     pairLabel,
-    // the night is the same all day, whatever was learned since the morning: every change counts the same;
-    // a changes run sends the slow ones more often
+    // the night is the song as it is, whatever was learned since the morning: every change counts the same;
+    // a changes run plays the slowest one there and back once more
     weight: night ? () => 1 : (k) => store.skills.weight(k, began),
     rng: night ? seeded(nightSeed(today)) : Math.random,
     bpm: Number.isFinite(stored) && stored > 0 ? stored : 66,
@@ -157,6 +189,8 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
   let summary: { score: number; best: boolean } | null = null;
   let restarted: void | (() => void);
   let cueHits = 0;
+  /** strums the listener reported while pieces were on the water */
+  let heard = 0;
   let stopMenu: () => void = () => undefined;
   let menuStrum: ((id: string, score: number, margin: number) => void) | null = null;
   let tempoNote = '';
@@ -206,34 +240,71 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
 
   let band: BandHandle | null = null;
   let parts: BandParts | null = null;
-  /** when unit 0 of the loop sounds (scheduled); the tempo it was made for */
+  /** when beat 0 of the drums sounds (scheduled); the tempo and the sample rate it was made for */
   let bandAt = 0;
   let bandBpm = 0;
+  let bandRate = 0;
+  /** counted in threes: two slow beats to the bar */
+  const six = music.unitsPerBeat === 3;
+  /** the bars of the other layers made so far, by chord and the beat they come in on */
+  const bars = new Map<string, BandParts>();
+  let madeAt = 0;
   /** the drums keep the beat; without them (the click alone, or a band without drums) the click does */
   let clickAlong = bandMode === 'click';
   /** the clicks to give: from t0, every beat, until `until` */
   let ticks: { t0: number; beat: number; bar: number; until: number } | null = null;
   let ticked = -Infinity;
   const chimes = new Map<Chime, Float32Array>();
-  const unitSecs = (bpm: number): number => 60 / bpm / music.unitsPerBeat;
 
+  /** The drums at this tempo; the bars of the other layers are made as they are wanted (barOf). */
   function makeBand(bpm: number): void {
     parts = null;
+    bars.clear();
     bandBpm = bpm;
     if (bandMode === 'click' || !engine.ctx) return;
-    const clicks: { u: number; accent: boolean }[] = [];
-    for (let u = 0; u < music.units - 1e-6; u += music.unitsPerBeat) clicks.push({ u, accent: Math.round(u / music.unitsPerBeat) % music.beatsPerBar === 0 });
-    const sr = engine.ctx.sampleRate;
+    bandRate = engine.ctx.sampleRate;
+    const step = six ? 3 : 2;
+    const clicks = Array.from({ length: DRUM_BARS * music.beatsPerBar }, (_, k) => ({ u: k * step, accent: k % music.beatsPerBar === 0 }));
     try {
-      const made = renderBand({ chords: music.band, clicks, units: music.units, unit: unitSecs(bpm), sr, a4: guitarA4(), mode: bandMode, strums: clicks.map((c) => c.u), feel: music.feel, seed: night ? nightSeed(today) : (Math.random() * 1e6) | 0 });
-      const n = Math.round(music.units * unitSecs(bpm) * sr);
-      const layers = Object.fromEntries(Object.entries(made.layers).map(([k, v]) => [k, folded(v, n)])) as Record<Layer, Float32Array>;
-      parts = { layers, events: made.events, length: n / sr };
-      clickAlong = !layers.drums.some((v) => v !== 0);
+      parts = renderBand({ chords: [], clicks, units: clicks.length * step, unit: 60 / bpm / step, sr: bandRate, a4: guitarA4(), mode: bandMode, feel: music.feel, seed: night ? nightSeed(today) : (Math.random() * 1e6) | 0, loop: true, only: ['drums'] });
+      clickAlong = !parts.layers.drums.some((v) => v !== 0);
     } catch {
       parts = null;
       clickAlong = true;
     }
+  }
+
+  /** The bar of bass, organ and fiddle on a chord that comes in on this beat of the bar. */
+  function barOf(chord: string, from: number): BandParts {
+    const key = `${chord}:${from}`;
+    let bar = bars.get(key);
+    if (!bar) {
+      bar = renderBar({ chord, from, beats: music.beatsPerBar, beat: 60 / bandBpm, six, sr: bandRate, a4: guitarA4(), mode: bandMode as BandMode, feel: music.feel });
+      if (bars.size >= BARS_KEPT) bars.delete(bars.keys().next().value!);
+      bars.set(key, bar);
+    }
+    return bar;
+  }
+
+  /** One of the bars that may be wanted next is made ahead, now and then, so that no strike has to wait for it. */
+  function makeAhead(ts: number): void {
+    if (!parts || bars.size >= BARS_KEPT || ts - madeAt < MAKE_EVERY) return;
+    const near = gate === 'ready' ? runChords : [...new Set(g.drifting().map((p) => p.chord))];
+    for (const c of near) {
+      for (let k = 0; k < music.beatsPerBar; k++) {
+        if (bars.has(`${c}:${k}`)) continue;
+        barOf(c, k);
+        madeAt = ts;
+        return;
+      }
+    }
+  }
+
+  /** The band goes to a chord, or comes back to it: land = with the strike of the player. */
+  function leadBand(to: Led, land = false, hush = false): void {
+    if (!band || !parts) return;
+    const bar = barOf(to.chord, to.beat % music.beatsPerBar);
+    band.turn(to.at, bar, { hush, ...(land ? { stab: STAB, stabFor: STAB_BEATS * g.beat } : {}) });
   }
 
   const gainsOf = (level: number): LayerGains => layerGains(level);
@@ -293,8 +364,9 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
     sheet.className = 'night-sheet night-ready';
     sheet.innerHTML = `<p class="kick">${esc(title)}${rule ? ` · ${esc(rule.name)}` : ` · ${L(`${waves} ${waves === 1 ? 'wave' : 'waves'}`, `${waves} ${waves === 1 ? 'Welle' : 'Wellen'}`)}`}</p>
       <h1>${L('Play the chord on a piece to strike it.', 'Spiel den Akkord eines Teils, um es zu treffen.')}</h1>
-      ${rule ? `<p class="lede">${esc(rule.text)}</p>` : ''}
-      <div class="night-chords" role="list" aria-label="${L('The chords of tonight', 'Die Akkorde dieser Runde')}">${runChords.map((c) => `<figure role="listitem"><svg viewBox="0 0 120 132" role="img" aria-label="${L(`Chord diagram of ${chordName(c)}`, `Griffbild von ${chordName(c)}`)}">${chordBox(shapeOf(c), 18, 26, 86, NF, false, undefined, 19)}</svg><figcaption>${chordName(c)}</figcaption></figure>`).join('')}</div>
+      ${rule ? `<p class="lede">${esc(ruleText(rule))}</p>` : ''}
+      <p class="night-lead">${esc(leadText())}</p>
+      <div class="night-chords" role="list" aria-label="${L('The chords of tonight', 'Die Akkorde dieser Runde')}">${runChords.map((c) => `<figure role="listitem"><svg viewBox="0 0 120 132" role="img" aria-label="${L(`Chord diagram of ${chordName(c)}`, `Griffbild von ${chordName(c)}`)}">${chordBox(shapeOf(c), 18, 26, 86, NF, false, undefined, 19)}</svg><figcaption>${chordName(c)}${fresh.includes(c) ? ` <small>${L('new', 'neu')}</small>` : ''}</figcaption></figure>`).join('')}</div>
       <div class="row"><button class="btn primary big" id="begin">${L('Start', 'Starten')} <kbd>${L('Space', 'Leertaste')}</kbd></button><span class="note">${menuOn() ? L('or strum one of the chords. ', 'oder schlag einen der Akkorde an. ') : ''}${played ? L(`Best tonight: ${num(played.best)} (${played.tries} ${played.tries === 1 ? 'try' : 'tries'}).`, `Bestwert heute: ${num(played.best)} (${played.tries} ${played.tries === 1 ? 'Versuch' : 'Versuche'}).`) : ''}</span></div>`;
     $('#begin', root).onclick = begin;
     drawStrip(true);
@@ -302,14 +374,25 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
     setSimTarget({ kind: 'chord', id: runChords[0] });
   }
 
-  /** The player is ready: the band is made, a bar is counted in, and the first wave begins on its first beat. */
+  /** What striking a piece does to the band, and which chords these are: the song's, in its order, or two of no song. */
+  function leadText(): string {
+    const follows = bandMode === 'click' ? '' : L('The band plays the chord you strike.', 'Die Band spielt den Akkord, den du anschlägst.');
+    const which = !ofSong
+      ? L('Two chords, back and forth.', 'Zwei Akkorde, hin und her.')
+      : rule?.id === 'mixed'
+        ? L(`The other pieces are the chords of ${nameOf(song)}, in order.`, `Die anderen Teile sind die Akkorde von ${nameOf(song)}, der Reihe nach.`)
+        : L(`The ring marks the next chord of ${nameOf(song)}.`, `Der Ring zeigt den nächsten Akkord von ${nameOf(song)}.`);
+    return [follows, which].filter(Boolean).join(' ');
+  }
+
+  /** The player is ready: a bar is counted in, and the first wave begins on its first beat. */
   function begin(): void {
     if (gate !== 'ready') return;
     gate = 'go';
     mid.dataset.gate = 'count';
     hideSheet();
     $('#pause', root).hidden = false;
-    makeBand(g.bpm);
+    if (!parts || bandBpm !== g.bpm || bandRate !== engine.ctx?.sampleRate) makeBand(g.bpm);
     const beat = 60 / g.bpm;
     const count = music.beatsPerBar >= 3 ? music.beatsPerBar : 2 * music.beatsPerBar;
     const T0 = engine.now() + 0.4 + count * beat;
@@ -382,11 +465,11 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
     }
   }
 
-  /** The first wave is the explanation: one line, until the player has struck twice. */
+  /** The first wave is the explanation: one line until the first strike, and what it did until the third. */
   function showCue(): void {
     const cue = $('#cue', root);
-    cue.textContent = L('Play the chord on a piece to strike it.', 'Spiel den Akkord eines Teils, um es zu treffen.');
-    cue.hidden = cueHits >= 2;
+    cue.textContent = cueHits && band ? L('The band follows you.', 'Die Band folgt dir.') : L('Play the chord on a piece to strike it.', 'Spiel den Akkord eines Teils, um es zu treffen.');
+    cue.hidden = cueHits >= 3;
   }
 
   function choose(id: string): void {
@@ -400,7 +483,8 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
     const beat = 60 / g.bpm;
     const bar = music.beatsPerBar * beat;
     let T1: number;
-    if (g.bpm !== bandBpm) {
+    const fresh = g.bpm !== bandBpm;
+    if (fresh) {
       makeBand(g.bpm);
       T1 = now + 0.4 + bar;
       ticks = { t0: T1 - bar, beat, bar: music.beatsPerBar, until: clickAlong ? Infinity : T1 - 1e-3 };
@@ -414,6 +498,8 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
       ticked = -Infinity;
     }
     g.startWave(T1);
+    // at a new tempo the band is another one: it comes in on the chord the player left it on
+    if (parts && fresh) for (const l of g.led) leadBand(l);
     if (tempoNote) {
       banner(tempoNote, 2600);
       tempoNote = '';
@@ -440,7 +526,7 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
   // ───────────────────────── the strip under the picture
 
   let stripShown = '';
-  let tabCur = -2;
+  let tabShown = '';
   let tabX: ((u: number) => number) | null = null;
   function drawStrip(full = false): void {
     if (view === 'boss') return;
@@ -449,46 +535,42 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
     const nextChord = nx?.chord ?? (g.state === 'ready' ? runChords[0] : '');
     // a chord's shape is shown while it is still new to the hand: below level 2 of the chord check
     const showShape = !!nextChord && store.skills.level('chord:' + shapeOf(nextChord).id) < 2;
-    const key = `${g.level}:${g.chain}:${showShape ? nextChord : ''}`;
+    const key = `${g.level}:${g.chain}:${g.led.length > 0}:${showShape ? nextChord : ''}`;
     if (!full && key === stripShown) return;
     if (full || !strip.classList.contains('night-strip') || strip.classList.contains('night-boss')) {
       strip.className = 'night-strip';
-      strip.innerHTML = `<div class="night-layers" id="layers"></div><div class="night-tab"><svg id="tab" role="img" aria-label="${L('The chords of the groove as tab, read left to right; the line shows where the band is', 'Die Akkorde des Grooves als Tabulatur, von links nach rechts gelesen; der Strich zeigt, wo die Band ist')}"></svg></div><div class="night-next" id="next"></div>`;
-      tabCur = -2;
-      drawTab(0);
+      strip.innerHTML = `<div class="night-layers" id="layers"></div><div class="night-tab"><svg id="tab" role="img" aria-label="${L('The chords you have led the band through as tab, read left to right; the line shows where the band is', 'Die Akkorde, durch die du die Band geführt hast, als Tabulatur, von links nach rechts gelesen; der Strich zeigt, wo die Band ist')}"></svg></div><div class="night-next" id="next"></div>`;
+      drawTab(-1, true);
     }
     stripShown = key;
     const lv = g.level;
     const goal = LAYER_AT[Math.min(LAYER_AT.length - 1, lv + 1)];
-    $('#layers', root).innerHTML = `${LAYER_NAMES.map((n, i) => `<div class="night-row${i <= lv ? ' on' : ''}"><i></i>${LAYER_LABEL[n]()}</div>`).join('')}<div class="night-chain">${L(`Chain ${g.chain}`, `Kette ${g.chain}`)}</div><div class="night-meter" aria-hidden="true">${Array.from({ length: LAYER_AT[LAYER_AT.length - 1] }, (_, i) => `<i class="${i < g.chain ? 'on' : i < goal ? 'to' : ''}"></i>`).join('')}</div>`;
+    // with the click alone no layer comes in: the rows say what a hit counts, which is all a chain brings there
+    const click = bandMode === 'click';
+    $('#layers', root).innerHTML = `${LAYER_NAMES.map((n, i) => `<div class="night-row${i <= lv && (click || i === 0 || g.led.length) ? ' on' : ''}"><i></i>${click ? `×${i + 1}` : LAYER_LABEL[n]()}</div>`).join('')}<div class="night-chain">${L(`Chain ${g.chain}`, `Kette ${g.chain}`)}</div><div class="night-meter" aria-hidden="true">${Array.from({ length: LAYER_AT[LAYER_AT.length - 1] }, (_, i) => `<i class="${i < g.chain ? 'on' : i < goal ? 'to' : ''}"></i>`).join('')}</div>`;
     $('#next', root).innerHTML = showShape ? `<svg viewBox="0 0 120 132" role="img" aria-label="${L(`Chord diagram of ${chordName(nextChord)}`, `Griffbild von ${chordName(nextChord)}`)}">${chordBox(shapeOf(nextChord), 18, 26, 86, NF, true, undefined, 19)}</svg><b>${chordName(nextChord)}</b>` : '';
   }
 
-  /** The groove as tab, with the strum the band is on marked; drawn again only when that strum changes. */
-  function drawTab(u: number): void {
+  /** Where the band has been led in this wave, and where it is at this beat; drawn again only when the beat or the way changes. */
+  function drawTab(beat: number, full = false): void {
     const svg = root.querySelector<SVGSVGElement>('#tab');
     if (!svg) return;
-    let n = 0;
-    let cur = -1;
-    let at = 0;
-    for (const b of music.bars) {
-      const t = noteTimes(b.notes);
-      t.at.forEach((x) => {
-        if (u >= at + x - 1e-6) cur = n;
-        n++;
-      });
-      at += Math.max(music.beatsPerBar * music.unitsPerBeat, t.total);
-    }
-    if (cur === tabCur) {
-      if (tabX) playhead(svg, u < 0 ? null : tabX(u));
+    // about sixteen beats across a wide window; two bars where the strip is short of room (a phone, a small tablet)
+    const narrow = innerWidth <= 1000;
+    const n = narrow ? 2 : music.beatsPerBar >= 3 ? 4 : 6;
+    const last = g.led[g.led.length - 1];
+    const key = `${n}:${Math.floor(beat)}:${g.led.length}:${last?.chord ?? ''}`;
+    if (!full && key === tabShown) {
+      if (tabX) playhead(svg, beat < 0 ? null : tabX(beat));
       return;
     }
-    tabCur = cur;
-    const d = tabLine({ bars: music.bars, look: (i) => (i === cur ? 'cur' : 'up'), name: (id) => chordName(id) }, NF);
-    svg.setAttribute('viewBox', `0 0 1180 ${d.height}`);
+    tabShown = key;
+    const line = ledLine(g.led, beat, music.beatsPerBar, n);
+    const d = ledTab(line, music.beatsPerBar, beat, NF, narrow ? 560 : 1180, chordName);
+    svg.setAttribute('viewBox', `0 0 ${narrow ? 560 : 1180} ${d.height}`);
     svg.innerHTML = d.svg;
     tabX = d.x;
-    playhead(svg, u < 0 ? null : d.x(u));
+    playhead(svg, beat < 0 ? null : d.x(beat));
   }
 
   function hud(): void {
@@ -543,6 +625,11 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
   // ───────────────────────── the end
 
   function settle(): void {
+    // a run in which nothing was struck was not played: no try, no score, and the tempo stays
+    if (!g.hits) {
+      summary = { score: 0, best: false };
+      return;
+    }
     const now = Date.now();
     for (const m of [...g.leftovers(), ...g.measurements().filter((x) => x.key.startsWith('chord:'))]) {
       const ch = store.skills.record(m.key, m.value, now, m.strings);
@@ -553,9 +640,28 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
     store.speeds.groove = g.bpm;
     // where the strums fell tells how late this microphone and these speakers are: kept for the next run
     if (engine.micOn && g.offsets.length >= 8) store.settings.latency = Math.max(0, Math.min(0.35, g.lat));
-    const best = night ? noteNight(store.progress, today, { score: g.score, level: g.bestLevel, held: g.state === 'won' }).best : false;
+    const best = night ? noteNight(store.progress, today, { score: g.score, level: g.bestLevel, held: g.state === 'won', rule: rule?.id }).best : false;
     summary = { score: g.score, best };
     store.save();
+  }
+
+  /** What the band did with the player: only what was played is said. */
+  function ledText(): string[] {
+    if (!g.hits) {
+      return [
+        heard
+          ? parts
+            ? L('No piece was struck. The ringed one goes first: play its chord, and the band comes in on it.', 'Kein Teil wurde getroffen. Das mit dem Ring ist zuerst dran: Spiel seinen Akkord, dann setzt die Band darauf ein.')
+            : L('No piece was struck. The ringed one goes first: play its chord.', 'Kein Teil wurde getroffen. Das mit dem Ring ist zuerst dran: Spiel seinen Akkord.')
+          : L('No strum was heard. The meter at the top moves when you play.', 'Kein Anschlag war zu hören. Die Anzeige oben schlägt aus, wenn du spielst.'),
+      ];
+    }
+    const n = g.way.length;
+    if (!parts) return [L(`${n} of ${n + g.landed} pieces struck.`, `${n} von ${n + g.landed} Teilen getroffen.`)];
+    const led = n === 1 ? L('one chord', 'einen Akkord') : L(`${n} chords`, `${n} Akkorde`);
+    if (g.bestLevel >= 3) return [L(`You led the whole band through ${led}.`, `Du hast die ganze Band durch ${led} geführt.`)];
+    const next = [L('four clean hits in a row bring in the bass', 'vier saubere Treffer in Folge holen den Bass dazu'), L('the organ comes at a chain of 8', 'die Orgel kommt bei einer Kette von 8'), L('the fiddle comes at a chain of 16', 'die Geige kommt bei einer Kette von 16')][g.bestLevel];
+    return [L(`You led the band through ${led}; ${next}.`, `Du hast die Band durch ${led} geführt; ${next}.`)];
   }
 
   /** One sentence, three gains as sentences, and the way on; the table behind "Details". */
@@ -571,22 +677,14 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
     const gains: string[] = [];
     if (ups.length) gains.push(ups[0]);
     if (summary.best && (nightLog(store.progress, today, 1)[0]?.tries ?? 0) > 1) gains.push(L('Your best night today.', 'Deine beste Nacht heute.'));
-    gains.push(
-      g.bestLevel >= 3
-        ? L('The whole band played with you.', 'Die ganze Band hat mit dir gespielt.')
-        : g.bestLevel === 2
-          ? L('Bass and organ came in; the fiddle comes at a chain of 16.', 'Bass und Orgel kamen dazu; die Geige kommt bei einer Kette von 16.')
-          : g.bestLevel === 1
-            ? L('The bass came in; the organ comes at a chain of 8.', 'Der Bass kam dazu; die Orgel kommt bei einer Kette von 8.')
-            : L('Four clean hits in a row bring in the bass.', 'Vier saubere Treffer in Folge holen den Bass dazu.'),
-    );
+    gains.push(...ledText());
     let fastest: { label: string; v: number } | null = null;
     for (const [, s] of g.pairs) for (const v of s.values) if (!fastest || v > fastest.v) fastest = { label: s.label, v };
     if (fastest) gains.push(L(`Your quickest change: ${fastest.label}, ${Math.round(fastest.v)} a minute.`, `Dein schnellster Wechsel: ${fastest.label}, ${Math.round(fastest.v)} pro Minute.`));
     if (g.hits) gains.push(L(`${g.inTime} of ${g.hits} hits on the beat.`, `${g.inTime} von ${g.hits} Treffern im Takt.`));
     const b = g.boss;
     if (b && b.startT >= 0) gains.push(L(`The Mute: ${b.results.filter((r) => r === 'clean').length} of ${b.steps.length} strings clean.`, `Die Stille: ${b.results.filter((r) => r === 'clean').length} von ${b.steps.length} Saiten sauber.`));
-    gains.push(g.settled ? L(`Settled at ${g.bpm} beats a minute.`, `Angekommen bei ${g.bpm} Schlägen pro Minute.`) : L(`Next time at ${g.bpm} beats a minute.`, `Nächstes Mal bei ${g.bpm} Schlägen pro Minute.`));
+    if (g.hits) gains.push(g.settled ? L(`Settled at ${g.bpm} beats a minute.`, `Angekommen bei ${g.bpm} Schlägen pro Minute.`) : L(`Next time at ${g.bpm} beats a minute.`, `Nächstes Mal bei ${g.bpm} Schlägen pro Minute.`));
     const rows = g.rows();
     const log = night ? nightLog(store.progress, today, 7) : [];
     const level = (n: number): string => [L('drums', 'Schlagzeug'), L('bass', 'Bass'), L('organ', 'Orgel'), L('fiddle', 'Geige')][Math.max(0, Math.min(3, n))];
@@ -604,7 +702,7 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
         ${rows.map((r) => `<tr><td>${esc(r.label)}</td><td>${pips(store.skills.level(r.key))}</td><td class="n">${r.sent}</td><td class="n">${r.cleared}</td><td class="n">${r.avg ? tenths(r.avg) + ' s' : '–'}</td></tr>`).join('')}
         ${b ? `<tr><td>${L('The Mute', 'Die Stille')} · ${esc(b.name)}</td><td>${pips(store.skills.level(b.key))}</td><td class="n">1</td><td class="n">${L(`${b.results.filter((r) => r === 'clean').length} of ${b.steps.length} strings`, `${b.results.filter((r) => r === 'clean').length} von ${b.steps.length} Saiten`)}</td><td class="n">${b.endT >= 0 ? tenths(b.endT - b.startT) + ' s' : '–'}</td></tr>` : ''}
         </tbody></table>
-        ${log.length ? `<table class="night-log"><thead><tr><th>${L('Night', 'Nacht')}</th><th>${L('Rule', 'Regel')}</th><th class="n">${L('Best', 'Bestwert')}</th><th class="n">${L('Tries', 'Versuche')}</th><th>${L('Band', 'Band')}</th></tr></thead><tbody>${log.map((e) => `<tr><td>${esc(nightDate(e.day, lang()))}</td><td>${esc(nightRule(e.day).name)}</td><td class="n">${num(e.best)}</td><td class="n">${e.tries}</td><td>${esc(level(e.level))}${e.held ? ' · ✓' : ''}</td></tr>`).join('')}</tbody></table>` : ''}
+        ${log.length ? `<table class="night-log"><thead><tr><th>${L('Night', 'Nacht')}</th><th>${L('Rule', 'Regel')}</th><th class="n">${L('Best', 'Bestwert')}</th><th class="n">${L('Tries', 'Versuche')}</th><th>${L('Band', 'Band')}</th></tr></thead><tbody>${log.map((e) => `<tr><td>${esc(nightDate(e.day, lang()))}</td><td>${esc((NIGHT_RULES.find((r) => r.id === e.rule) ?? nightRule(e.day)).name)}</td><td class="n">${num(e.best)}</td><td class="n">${e.tries}</td><td>${esc(level(e.level))}${e.held ? ' · ✓' : ''}</td></tr>`).join('')}</tbody></table>` : ''}
       </details>`;
     $('#pause', root).hidden = true;
     // the strip has done its work: the picture and the sheet are what is left
@@ -631,8 +729,9 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
       scene.fire(e.id, now - heardLag(), e.at, e.inTime);
       chimeAt(e.inTime ? 'clear' : 'hit', e.at);
       cueHits++;
-      if (cueHits >= 2) $('#cue', root).hidden = true;
-    } else if (e.type === 'miss') scene.missed();
+      if (g.wave === 1) showCue();
+    } else if (e.type === 'lead') leadBand(e.to, true, e.change);
+    else if (e.type === 'miss') scene.missed();
     else if (e.type === 'land') {
       scene.reached(e.id);
       engine.chime('blow', store.settings.chimes);
@@ -676,6 +775,11 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
     scene.measure();
     if (backdrop) {
       scene.draw(null, ts / 1000, false);
+      // while the page is read, the band gets ready
+      if (gate === 'ready' && engine.ctx) {
+        if (!parts && bandBpm !== g.bpm) makeBand(g.bpm);
+        else makeAhead(ts);
+      }
       return;
     }
     const now = engine.now();
@@ -706,16 +810,17 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
     canvas.dataset.level = String(g.level);
     canvas.dataset.pieces = String(g.drifting().length);
     canvas.dataset.near = nx ? g.progress(nx, now).toFixed(3) : '';
+    // for the browser checks: the chord the band is on, and what it was led through
+    canvas.dataset.band = g.playing(now) ?? '';
+    canvas.dataset.way = g.way.join(' ');
     scene.drawGroove({ clock, phase: beatNow < 0 ? -1 : beatNow - Math.floor(beatNow), pieces: view === 'boss' ? [] : pieces(clock, now), level: g.level, integrity: Math.max(0, g.integrity), maxIntegrity: g.maxIntegrity, boss: view === 'boss' || (g.boss && summary) ? g.boss : null }, ts / 1000);
     if (view === 'playing') {
       drawStrip();
-      // where the band is in its loop, read on the tab line
       // before the band begins (the count) nothing is marked yet
-      const from = parts ? bandAt : g.t0;
-      const per = unitSecs(parts ? bandBpm : g.bpm);
-      if (!paused) drawTab(clock < from ? -1 : (((clock - from) / per) % music.units + music.units) % music.units);
+      if (!paused) drawTab(Math.max(-1, beatNow));
     }
     hud();
+    if (!paused && view === 'playing' && !g.pieces.some((p) => p.state === 'struck')) makeAhead(ts);
   }
   const backdropDue = slowly();
 
@@ -737,6 +842,9 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
       if (ticks) ticks = { ...ticks, t0: ticks.t0 + shift, until: ticks.until + shift };
       playFrom = now;
       if (parts) band = engine.playBand(bandAt, parts, gainsOf(g.level), { loop: true, volume: store.settings.bandVolume });
+      // the chord it was on, and one struck just before the pause that has still to come in: with its landing, or
+      // a chain that has brought in nothing but the drums yet would leave that strike unheard
+      for (const l of g.led.slice(-2)) leadBand(l, l.at > now && !l.held);
       pausedAt = -1;
     }
     const b = $('#pause', root);
@@ -763,11 +871,11 @@ export function grooveRun(root: HTMLElement, ctx: SessionCtx | undefined, o: Gro
           return;
         }
         if (paused || view !== 'playing' || e.time < playFrom) return;
+        heard++;
         const now = engine.now();
         // the chord a piece wears is given when the strum fits it, the likeliest first; otherwise what was heard for sure
-        const fits = g
-          .drifting()
-          .map((p) => p.chord)
+        // (the chord being strummed on counts too, or a strum of G could take a piece that wears Em)
+        const fits = [...new Set([...g.drifting().map((p) => p.chord), ...(g.holding ? [g.holding] : [])])]
           .filter((c) => strumIs(e, c))
           .sort((a, b) => (e.sims[b] ?? 0) - (e.sims[a] ?? 0));
         if (fits.length) g.chord(fits[0], e.time, now);

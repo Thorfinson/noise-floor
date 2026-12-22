@@ -8,16 +8,26 @@
  *
  * Songs of your own that may not be published (a song still under copyright, say) go into a file in
  * src/music/private/ that exports `SONGS` (and, if the piano book is to leave some of them out,
- * `NOT_FOR_KEYS`). That folder is not part of the repository; the app takes in whatever is there.
+ * `NOT_FOR_KEYS`, and the ids of those that belong to the winter, `WINTER`). That folder is not part of the
+ * repository; the app takes in whatever is there.
  */
 import type { Song } from './content';
 import { SONG_WORDS } from './songwords';
-import { picked, strummed, TRAD, tune, withWords } from './songwriting';
+import { picked, strummed, TRAD, tune, withBothWords, withWords } from './songwriting';
+import { WINTER_CHILDREN, WINTER_SONGS, WINTER_WORDS } from './winter';
+import { wordsLang } from './wordlang';
 
 /** Songs kept on this computer only: every file in ./private that exports SONGS. */
-const own = import.meta.glob<{ SONGS?: Song[]; NOT_FOR_KEYS?: string[] }>('./private/*.ts', { eager: true });
+const own = import.meta.glob<{ SONGS?: Song[]; NOT_FOR_KEYS?: string[]; WINTER?: string[] }>('./private/*.ts', { eager: true });
 export const PRIVATE_SONGS: Song[] = Object.values(own).flatMap((m) => m.SONGS ?? []);
 export const PRIVATE_NOT_FOR_KEYS: string[] = Object.values(own).flatMap((m) => m.NOT_FOR_KEYS ?? []);
+export const PRIVATE_WINTER: string[] = Object.values(own).flatMap((m) => m.WINTER ?? []);
+
+/** A song of the book with its words, where they are written out: in one language, or in both (then they are read in the one it is shown in). */
+function worded(s: Song): Song {
+  const { en, de } = WINTER_WORDS[s.id] ?? {};
+  return en && de ? withBothWords(s, { en, de }, () => wordsLang(s.id)) : withWords(s, en ?? de ?? SONG_WORDS[s.id]);
+}
 
 /** Easiest first within each group; the order of difficulty the app shows is worked out from the songs themselves. */
 export const PUBLIC_SONGBOOK: Song[] = [
@@ -100,8 +110,68 @@ export const PUBLIC_SONGBOOK: Song[] = [
   picked('water-is-wide', 'The Water Is Wide', TRAD, 84, 'roll', '[All] D G D D Bm Bm A A D G D Bm A A D D'),
   picked('danny-boy', 'Danny Boy (Londonderry Air)', TRAD, 72, 'travis', '[Verse] C C7 F C Am D7 G7 G7 C C7 F Fm C G7 C C [Chorus] C F,G7 C G7 C F,A7 D7 G7 C F C,Am F,G7 C G7 C C'),
   picked('shenandoah', 'Shenandoah', TRAD, 76, 'travis', '[All] F F F F Bb Bb F F Bb Bb Bb Bb F Dm Am F Bb C7 F F'),
-  // the songs whose every verse is written out (songwords.ts) get their words and the form of the whole song
-].map((s) => withWords(s, SONG_WORDS[s.id]));
+
+  // ───────── winter and Christmas, German and English (winter/)
+  ...WINTER_SONGS,
+
+  // the songs whose every verse is written out (songwords.ts, winter/) get their words and the form of the whole song
+].map(worded);
 
 /** Every song of the songbook: the public ones, and those kept privately on this computer. */
 export const SONGBOOK: Song[] = [...PUBLIC_SONGBOOK, ...PRIVATE_SONGS];
+
+/**
+ * Who a song of the book is known from today: one singer or band (or, for one tune, a game) whose version many
+ * have heard. Shown where the song is offered and on its page, and it puts the song before the others there. Only
+ * versions that exist as published recordings; ids of this file, so that a version for the piano finds them too.
+ */
+export const KNOWN_FROM: Record<string, string> = {
+  'tom-dooley': 'The Kingston Trio',
+  'sloop-john-b': 'The Beach Boys',
+  'whiskey-in-the-jar': 'Thin Lizzy',
+  'scarborough-fair': 'Simon & Garfunkel',
+  'wild-rover': 'The Dubliners',
+  'when-the-saints': 'Louis Armstrong',
+  'saints-chords': 'Louis Armstrong',
+  'nobody-knows': 'Louis Armstrong',
+  'go-down-moses': 'Louis Armstrong',
+  'swing-low': 'Eric Clapton',
+  'joshua': 'Elvis Presley',
+  'frankie-and-johnny': 'Elvis Presley',
+  'down-by-the-riverside': 'Sister Rosetta Tharpe',
+  'go-tell-it': 'Mahalia Jackson',
+  'my-bonnie': 'Tony Sheridan & The Beatles',
+  'wayfaring-stranger': 'Johnny Cash',
+  'danny-boy': 'Johnny Cash',
+  'shenandoah': 'Bruce Springsteen',
+  'banks-of-the-ohio': 'Joan Baez',
+  'loch-lomond': 'Runrig',
+  'drunken-sailor': 'The Irish Rovers',
+  'drunken-sailor-chords': 'The Irish Rovers',
+  'amazing-grace': 'Aretha Franklin',
+  'amazing-grace-chords': 'Aretha Franklin',
+  'amazing-grace-piano': 'Aretha Franklin',
+  'careless-love': 'Bessie Smith',
+  'wade-in-the-water': 'Ramsey Lewis',
+  'korobeiniki': 'Tetris',
+  'korobeiniki-chords': 'Tetris',
+};
+
+/** Children's songs, and the bare chord progression: offered last, unless the player stars them. */
+const LAST = new Set([...WINTER_CHILDREN, 'twinkle', 'hot-cross-buns', 'mary-lamb', 'au-clair', 'haenschen-klein', 'go-tell-aunt-rhody', 'alle-meine-entchen', 'kuckuck', 'frere-jacques', 'london-bridge', 'fuchs', 'skip-to-my-lou', 'sur-le-pont', 'old-macdonald', 'yankee-doodle', 'row-your-boat', 'lieber-augustin', 'alouette', 'four-chords']);
+const HERE = new Set(PRIVATE_SONGS.map((s) => s.id));
+
+/** Has a song no author to name: "Traditional", "Welsh carol"? */
+export const isFolk = (by: string): boolean => /^(Traditional|Spiritual|Anonymous)$|folk song|carol$|melody$/.test(by);
+
+/**
+ * In which order songs that would do equally well are offered: 0 somebody put it on this computer, 1 known from a
+ * singer (`KNOWN_FROM`) or, a tune, by a composer with a name, 2 the rest, 3 children's songs. `tune`: a single line
+ * of notes. A version (`~basic`, `~keys`, `~voice`) counts as its song.
+ */
+export function taste(s: { id: string; by?: string; custom?: boolean }, tune: boolean): 0 | 1 | 2 | 3 {
+  const id = s.id.replace(/~.*$/, '');
+  if (s.custom || HERE.has(id)) return 0;
+  if (LAST.has(id)) return 3;
+  return KNOWN_FROM[id] || (tune && !!s.by && !isFolk(s.by)) ? 1 : 2;
+}

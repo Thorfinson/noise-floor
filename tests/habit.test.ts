@@ -63,7 +63,9 @@ describe('a habit without pressure', () => {
       store.settings.instrument = inst;
       const s = shortPlan();
       expect(s).toHaveLength(2);
-      expect(s[0].title).toBe(plan()[0].title);
+      // on the guitar a chord the song needs and the hand has never tried comes first instead (tests/turns.test.ts)
+      if (inst === 'guitar') expect(plan()[1].title).toContain(s[0].params[0]);
+      else expect(s[0].title).toBe(plan()[0].title);
       expect(s[1].params[0]).toBe(currentId(inst));
       expect(s.reduce((n, x) => n + x.minutes, 0)).toBeLessThanOrEqual(6);
     }

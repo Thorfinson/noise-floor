@@ -2,9 +2,13 @@
 import type { Bar, PianoNote, PianoPiece, Song, TabNote } from '../music/content';
 import type { DareId, DaresRecord } from '../game/dares';
 import { dayOf, weekOf } from './days';
+import type { Lang } from './i18n';
 import { cleanSkills, Skills, type SkillRecord } from './skills';
 
 export type Instrument = 'guitar' | 'piano' | 'voice';
+
+/** The three ways the piano's music can be shown. */
+export type PianoView = 'falling' | 'strip' | 'staff';
 
 export interface Settings {
   /** tuning reference in Hz for the guitar */
@@ -66,30 +70,55 @@ export interface Settings {
   uiScale: number;
   /** chord pictures and the fretboard mirrored, for a guitar held the other way round */
   leftHanded: boolean;
+  /** the moving pictures of the hand (src/ui/handstage.ts): with the painted hand, or the numbered dots alone */
+  hands: 'hand' | 'dots';
   /** the fret the capo sits at, 0 without one */
   capo: number;
   /** standard, or the whole guitar a half or a whole step down (src/music/tuning.ts) */
   tuning: string;
   /** in a loop the tempo rises by itself after three clean runs in a row */
   autoTempo: boolean;
-  /** the piano's music: the strip of note blocks, or the staff */
-  notation: 'strip' | 'staff';
+  /** the piano's music: bars that fall onto their keys, note blocks read left to right, or the staff */
+  pianoView: PianoView;
+  /** finger numbers on the falling bars */
+  fallFingers: boolean;
+  /** what is said about the falling notes once and not again: hold a key as long as its bar, turn a narrow phone. Replaced as a whole, as lessonHowOff is */
+  fallSaid: { hold?: boolean; turn?: boolean };
   /** on the staff, the names of the notes under them: until a phrase sits (auto), always, or never */
   noteNames: 'auto' | 'on' | 'off';
   /** how much a song to sing is helped: 0 the model and the line, 1 the line only, 2 neither (only the first note) */
   voiceHelp: number;
-  /** takes at full speed are recorded and kept in this browser, to listen back to */
+  /** takes of a whole song are recorded, at any tempo, and kept in this browser, to listen back to */
   recordTakes: boolean;
   /**
    * The instruments whose song lessons no longer open with the sheet on how a song is learned ("Don't show this
    * again" was left ticked). Replaced as a whole when it changes, never changed in place: the defaults share it.
    */
   lessonHowOff: Partial<Record<Instrument, boolean>>;
+  /** the songs whose words the player asked for in German or in English, where they have both (music/wordlang.ts); replaced as a whole, too */
+  wordsIn: Record<string, Lang>;
+}
+
+/** The forms a song on the shelf can grow into after the one it was learned in (music/forms.ts). */
+export type FormId = 'strum' | 'memory' | 'sung';
+/** Where one of them stands. */
+export interface FormState {
+  /** when it was opened: by a visit that held, or by the player */
+  opened: number;
+  /** when it first held as it asks; never taken away */
+  reached?: number;
+  /** the player left it out; it can be taken up again on the song's page */
+  skipped?: boolean;
+  /** how far it got: the best tempo that held (strum, in %), or the layers dark in the best round that held (memory, 1 to 3) */
+  at?: number;
+  /** when it was last practised, and on how many days since the last visit that held */
+  last?: number;
+  days?: number;
 }
 
 /** An old song coming back: when it is due again, and how far apart its visits have got. */
 export interface Review {
-  /** when it was first played clean at full speed all through */
+  /** when the whole of it first held at full speed (in an older version: when all of it was clean) */
   since: number;
   /** how many visits it has passed in a row; the gap to the next one grows with it */
   step: number;
@@ -102,6 +131,42 @@ export interface Review {
   ok?: boolean;
   /** the last visit fell apart: the next one goes back to playing with the click */
   relearn?: boolean;
+  /** the forms of the song that are open, reached or left out; guitar only */
+  forms?: Partial<Record<FormId, FormState>>;
+}
+
+/** Where one line of a song stands, by its place in the song (music/lines.ts). */
+export interface LineRecord {
+  /** when it was first played clean, with or without the clock */
+  learned?: number;
+  /** the fastest it was played clean with the click, in % of full speed: from 100 on it is in time */
+  best?: number;
+  /** the tempo a session goes on at with it, while it is not in time */
+  go?: number;
+}
+
+/** Where a song or piece stands, line by line, and as a whole. */
+export interface SongLines {
+  /** how many lines it had when this was written: with another number the lines start anew */
+  n: number;
+  l: LineRecord[];
+  /** days on which it was practised, and the last of them */
+  days?: number;
+  day?: number;
+  /** the whole song: the tempo of its next go, and the fastest that held */
+  go?: number;
+  held?: number;
+  /** goes at the whole song in a row that did not hold, and the days there was one */
+  missed?: number;
+  runs?: number;
+  ran?: number;
+  /** when the whole song first held at full speed: what put it on the shelf */
+  whole?: number;
+  /** the last go at the whole song: its tempo, and when it did not hold, how many bars of each line went wrong */
+  last?: number;
+  broke?: number[];
+  /** the first day its lines were practised since then: the whole song never comes twice running without that */
+  mended?: number;
 }
 
 /** When the player means to play: "after dinner, five minutes", made once and shown as a reminder of their own. */
@@ -206,6 +271,8 @@ interface Saved {
   pieces: PianoPiece[];
   current: Partial<Record<Instrument, string>>;
   reviews: Record<string, Review>;
+  /** every song's lines and its whole run, by instrument and song; null in a save from before (music/lines.ts reads it once from what there is) */
+  lines: Record<string, SongLines> | null;
   favs: string[];
   recent: Partial<Record<Instrument, string[]>>;
   practice: Record<string, number>;
@@ -230,7 +297,7 @@ interface Saved {
 const KEY = 'noise-floor/v1';
 /** Where saved data that could not be read is kept aside, so that the next save does not wipe it out. */
 export const ASIDE_KEY = 'noise-floor/v1-unreadable';
-const DEFAULTS: Settings = { a4: 440, pianoA4: 440, buzz: 0.5, mic: true, deviceId: '', practiceInstrument: false, strumSelect: true, instrument: 'guitar', click: 0.5, clickSound: 'tick', chimes: 0.5, ring: 0.05, ringTypical: 0, smallShapes: true, mutePause: true, latency: -1, lang: '', voiceLow: 0, voiceHigh: 0, voiceTol: 50, weekGoal: 4, backing: false, band: 'speakers', bandVolume: 0.7, bandCoupling: [], uiScale: 1, leftHanded: false, capo: 0, tuning: 'standard', autoTempo: true, notation: 'strip', noteNames: 'auto', voiceHelp: 0, recordTakes: true, lessonHowOff: {} };
+const DEFAULTS: Settings = { a4: 440, pianoA4: 440, buzz: 0.5, mic: true, deviceId: '', practiceInstrument: false, strumSelect: true, instrument: 'guitar', click: 0.5, clickSound: 'tick', chimes: 0.5, ring: 0.05, ringTypical: 0, smallShapes: true, mutePause: true, latency: -1, lang: '', voiceLow: 0, voiceHigh: 0, voiceTol: 50, weekGoal: 4, backing: false, band: 'speakers', bandVolume: 0.7, bandCoupling: [], uiScale: 1, leftHanded: false, hands: 'hand', capo: 0, tuning: 'standard', autoTempo: true, pianoView: 'falling', fallFingers: true, fallSaid: {}, noteNames: 'auto', voiceHelp: 0, recordTakes: true, lessonHowOff: {}, wordsIn: {} };
 
 /*
  * What is read back (from this browser, a backup or a progress file) is checked field by field before the app
@@ -349,17 +416,33 @@ const SETTINGS: { [K in keyof Settings]-?: Check<Settings[K]> } = {
   bandCoupling: (v) => (Array.isArray(v) && v.length <= 32 && v.every((x) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 1e4) ? (v as number[]) : undefined),
   uiScale: within(1, 1.3),
   leftHanded: bool,
+  hands: oneOf('hand', 'dots'),
   capo: within(0, 12),
   tuning: id,
   autoTempo: bool,
-  notation: oneOf('strip', 'staff'),
+  pianoView: oneOf('falling', 'strip', 'staff'),
+  fallFingers: bool,
+  fallSaid: shape<Settings['fallSaid']>({ hold: bool, turn: bool }),
   noteNames: oneOf('auto', 'on', 'off'),
   voiceHelp: within(0, 2),
   recordTakes: bool,
   lessonHowOff: shape<Partial<Record<Instrument, boolean>>>({ guitar: bool, piano: bool, voice: bool }),
+  wordsIn: dict(oneOf('en', 'de')),
 };
 /** a number, or 0: the index of a recording is kept even when a field of it is broken, for the sound is still there */
 const num0 = (v: unknown): number => num(v) ?? 0;
+const songLinesShape = shape<SongLines>(
+  { n: count, l: list(shape<LineRecord>({ learned: num, best: within(0, 200), go: within(40, 100) }), true), days: count, day: num, go: within(40, 100), held: within(0, 200), missed: count, runs: count, ran: num, whole: num, last: within(0, 200), broke: list(count, true), mended: num },
+  ['n', 'l'],
+);
+/** A song's lines are kept whole or not at all: one record for every line it had, for a gap would shift all the others. */
+const songLines: Check<SongLines> = (v) => {
+  const r = songLinesShape(v);
+  if (!r || !r.n || r.l.length !== r.n) return undefined;
+  if (r.broke && r.broke.length !== r.n) delete r.broke;
+  return r;
+};
+const formState = shape<FormState>({ opened: num, reached: num, skipped: bool, at: within(0, 200), last: num, days: count }, ['opened']);
 const takeMeta: Check<TakeMeta> = (v) =>
   isObj(v)
     ? {
@@ -378,7 +461,9 @@ const notes: Check<number[][]> = (v) => (Array.isArray(v) && v.length <= 12 && v
 const FIELDS: { [K in keyof Saved]-?: Check<Saved[K]> } = {
   settings: (v) => {
     const s = shape<Settings>(SETTINGS)(v);
-    return s && { ...DEFAULTS, ...s };
+    // a save from before the falling notes: the staff was a choice and stays, the blocks were what everybody had
+    const old = isObj(v) && v.notation === 'staff' ? { pianoView: 'staff' as const } : {};
+    return s && { ...DEFAULTS, ...old, ...s };
   },
   skills: (v) => (isObj(v) ? cleanSkills(v) : undefined),
   speeds: dict(num),
@@ -389,7 +474,8 @@ const FIELDS: { [K in keyof Saved]-?: Check<Saved[K]> } = {
   songs: list(song),
   pieces: list(piece),
   current: perInstrument(id),
-  reviews: dict(shape<Review>({ since: num, step: count, due: num, at: count, last: num, ok: bool, relearn: bool }, ['since', 'step', 'due', 'at'])),
+  reviews: dict(shape<Review>({ since: num, step: count, due: num, at: count, last: num, ok: bool, relearn: bool, forms: shape<Partial<Record<FormId, FormState>>>({ strum: formState, memory: formState, sung: formState }) }, ['since', 'step', 'due', 'at'])),
+  lines: (v) => (v === null ? null : dict(songLines)(v)),
   favs: list(str),
   recent: perInstrument(list(id)),
   practice: dict(num),
@@ -405,7 +491,7 @@ const FIELDS: { [K in keyof Saved]-?: Check<Saved[K]> } = {
   savedAt: num,
 };
 /** What is kept when nothing was saved yet. */
-const EMPTY = (): Saved => ({ settings: { ...DEFAULTS }, skills: {}, speeds: {}, best: {}, runs: [], sessions: [], progress: {}, songs: [], pieces: [], current: {}, reviews: {}, favs: [], recent: {}, practice: {}, plan: null, ratings: [], takes: {}, planOff: {}, weeks: {}, barre: null, licks: [], dares: {}, fivenotes: {}, savedAt: 0 });
+const EMPTY = (): Saved => ({ settings: { ...DEFAULTS }, skills: {}, speeds: {}, best: {}, runs: [], sessions: [], progress: {}, songs: [], pieces: [], current: {}, reviews: {}, lines: null, favs: [], recent: {}, practice: {}, plan: null, ratings: [], takes: {}, planOff: {}, weeks: {}, barre: null, licks: [], dares: {}, fivenotes: {}, savedAt: 0 });
 
 /** Saved data checked field by field: every field that passes, defaults for the others, and the names of those that failed. */
 function checkSaved(raw: unknown): { saved: Saved; failed: string[] } {
@@ -438,8 +524,9 @@ export class Store {
   pieces!: PianoPiece[];
   /** the song and the piece being learned */
   current!: Partial<Record<Instrument, string>>;
-  /** songs played clean all through, and when each comes back; keyed "guitar:id", "piano:id", "voice:id" */
+  /** songs played whole at full speed, and when each comes back; keyed "guitar:id", "piano:id", "voice:id" */
   reviews!: Record<string, Review>;
+  lines!: Record<string, SongLines> | null;
   /** songs marked as favourites, keyed like the reviews */
   favs!: string[];
   /** the songs opened last, newest first, per instrument */
@@ -499,6 +586,7 @@ export class Store {
     this.pieces = saved.pieces;
     this.current = saved.current;
     this.reviews = saved.reviews;
+    this.lines = saved.lines;
     this.favs = saved.favs;
     this.recent = saved.recent;
     this.practice = saved.practice;
@@ -537,7 +625,12 @@ export class Store {
     } catch {
       return;
     }
-    if (isObj(raw)) this.load(raw);
+    if (!isObj(raw)) return;
+    const lines = this.lines;
+    this.load(raw);
+    // a tab still running an older version saves without the lines: what this one knows of them stays. One that
+    // has them and says null has just read a save of an older version: they are worked out anew (music/lines.ts)
+    if (!('lines' in raw)) this.lines = lines;
   }
 
   /** Days in a row with a finished session, counting today or, if today is still open, up to yesterday. */
@@ -620,7 +713,7 @@ export class Store {
   }
 
   private snapshot(): Saved {
-    return { settings: this.settings, skills: this.skills.data, speeds: this.speeds, best: this.best, runs: this.runs.slice(-40), sessions: this.sessions.slice(-400), progress: this.progress, songs: this.songs, pieces: this.pieces, current: this.current, reviews: this.reviews, favs: this.favs, recent: this.recent, practice: this.practice, plan: this.plan, ratings: this.ratings.slice(-30), takes: this.takes, planOff: this.planOff, weeks: this.weeks, barre: this.barre, licks: this.licks.slice(0, 30), dares: this.dares, fivenotes: Object.fromEntries(Object.entries(this.fivenotes).sort((a, b) => Number(b[0]) - Number(a[0])).slice(0, 400)), savedAt: this.savedAt };
+    return { settings: this.settings, skills: this.skills.data, speeds: this.speeds, best: this.best, runs: this.runs.slice(-40), sessions: this.sessions.slice(-400), progress: this.progress, songs: this.songs, pieces: this.pieces, current: this.current, reviews: this.reviews, lines: this.lines, favs: this.favs, recent: this.recent, practice: this.practice, plan: this.plan, ratings: this.ratings.slice(-30), takes: this.takes, planOff: this.planOff, weeks: this.weeks, barre: this.barre, licks: this.licks.slice(0, 30), dares: this.dares, fivenotes: Object.fromEntries(Object.entries(this.fivenotes).sort((a, b) => Number(b[0]) - Number(a[0])).slice(0, 400)), savedAt: this.savedAt };
   }
 
   save(): void {

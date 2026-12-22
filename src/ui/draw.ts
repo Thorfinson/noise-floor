@@ -75,6 +75,22 @@ const lefty = (): boolean => store.settings.leftHanded;
  */
 export const esc = (t: string): string => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
+/**
+ * How a chord change is made, written into a drawing (class ct, 15 units high): on one line where it fits the
+ * width, otherwise on two of about the same length, the first `up` units above y. Svg text does not wrap by itself.
+ */
+export function tipLines(text: string, x: number, y: number, width: number, color: string, up = 9): string {
+  const line = (t: string, at: number): string => `<text x="${x}" y="${at}" class="ct" fill="${color}">${esc(t)}</text>`;
+  if (text.length * 7.7 <= width) return line(text, y);
+  // broken after a sentence or a clause where that leaves both halves short enough, otherwise near the middle
+  const room = Math.floor(width / 7.7);
+  const gaps = [...text.matchAll(/ /g)].map((m) => m.index);
+  const fits = gaps.filter((g) => g <= room && text.length - g - 1 <= room);
+  const cost = (g: number): number => Math.abs(g - text.length / 2) - (/[.;:]/.test(text[g - 1]) ? room / 3 : 0);
+  const at = (fits.length ? fits : gaps).reduce((a, b) => (cost(b) < cost(a) ? b : a), gaps[0]);
+  return line(text.slice(0, at), y - up) + line(text.slice(at + 1), y - up + 18);
+}
+
 /** The size of the type chosen in the settings: 1, 1.15 or 1.3. */
 export const typeScale = (): number => ([1, 1.15, 1.3].includes(store.settings.uiScale) ? store.settings.uiScale : 1);
 
@@ -364,6 +380,48 @@ export function noteStrip(notes: PianoNote[], look: (i: number) => StepLook, p: 
   });
   h += `<line class="ph" x1="0" x2="0" y1="2" y2="152" stroke="${p.now}" stroke-width="3" stroke-linecap="round" opacity="0"/>`;
   return { svg: h, height: words ? Math.ceil((bassRow ? 236 : 212) + 12 * k) : bassRow ? 208 : 180, x: (u) => Math.max(8, Math.min(right, left + u * scale)) };
+}
+
+/**
+ * A line of chords as tab while it comes about: one slash a beat over the strings, bold and named where the player
+ * struck, light where the band holds the chord, nothing yet for the beats to come. Read left to right, 1180 (or, on a
+ * phone, 560) by 112 units; x tells where a beat of the wave lies. The beats come from game/groove.ts (ledLine).
+ */
+export function ledTab(line: { from: number; beats: { chord: string | null; struck: boolean }[] }, perBar: number, beat: number, p: Palette, width: number, name: (id: string) => string): Drawn {
+  const left = 62;
+  const right = width - 10;
+  const top = 50;
+  const bottom = 98;
+  const bars = line.beats.length / perBar;
+  const barW = (right - left) / bars;
+  const first = line.from * perBar;
+  const x = (b: number): number => {
+    const k = Math.max(0, Math.min(line.beats.length - 1e-6, b - first));
+    const bar = Math.floor(k / perBar);
+    return left + bar * barW + 24 + ((k - bar * perBar) * (barW - 24)) / perBar;
+  };
+  let h = '';
+  for (let k = 0; k < 4; k++) h += `<line x1="14" x2="${right}" y1="${top + 16 * k}" y2="${top + 16 * k}" stroke="${p.line}" stroke-width="1.5"/>`;
+  ['T', 'A', 'B'].forEach((c, k) => (h += `<text x="34" y="${top + 13 + 18 * k}" class="clef" style="font-size:18px" fill="${p.faint}">${c}</text>`));
+  for (let b = 0; b <= bars; b++) h += `<line x1="${left + b * barW}" x2="${left + b * barW}" y1="${top}" y2="${bottom}" stroke="${p.faint}" stroke-width="2"/>`;
+  const now = Math.floor(beat);
+  const names: { x: number; text: string; held: boolean }[] = [];
+  line.beats.forEach((s, i) => {
+    if (!s.chord) return;
+    const at = x(first + i);
+    const cur = first + i === now;
+    if (cur) h += `<rect x="${at - 15}" y="${top - 5}" width="30" height="${bottom - top + 10}" rx="8" fill="${p.now}"/>`;
+    h += `<path d="M${at - 7} ${bottom - 5}L${at + 7} ${top + 5}" stroke="${cur ? p.nowInk : s.struck ? p.text : p.faint}" stroke-width="${s.struck ? 7 : 3}" stroke-linecap="round"/>`;
+    // named where it was struck; and at the edge of the line, when it goes on from before
+    if (s.struck || i === 0 || !line.beats[i - 1].chord) names.push({ x: at - 10, text: name(s.chord), held: !s.struck });
+  });
+  names.forEach((n, i) => {
+    // a name runs about 0.62 of its size per letter; two strikes close together make it smaller, never under 18
+    const size = Math.max(18, Math.min(34 * typeScale(), ((names[i + 1]?.x ?? right + 20) - n.x - 8) / (n.text.length * 0.62)));
+    h += `<text x="${n.x}" y="34" class="chn" style="font-size:${size.toFixed(1)}px" fill="${n.held ? p.muted : p.text}">${esc(n.text)}</text>`;
+  });
+  h += `<line class="ph" x1="0" x2="0" y1="${top - 8}" y2="${bottom + 8}" stroke="${p.now}" stroke-width="3" stroke-linecap="round" opacity="0"/>`;
+  return { svg: h, height: 112, x };
 }
 
 /** Moves the playhead of a drawn line (tabLine or noteStrip) to x, or hides it. */

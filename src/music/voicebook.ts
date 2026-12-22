@@ -87,7 +87,7 @@ export function voiceBook(): SongToSing[] {
     .filter((p) => (p.custom ? (p.kind ?? 'melody') === 'melody' && !p.of : singable(p)))
     .map((p) => ({
       id: `${p.id.replace(/~keys$/, '')}~voice`,
-      title: p.title,
+      get title() { return p.title; },
       by: p.by,
       from: p.id,
       noteDur: p.noteDur,

@@ -1,13 +1,16 @@
 /**
- * The repertoire: what the player can play. A song gets in when every part of it has been played clean at
- * full speed; from then on it comes back at growing gaps, from cold, and this page shows how each one
+ * The repertoire: what the player can play. A song gets in when it has been played from start to end at
+ * full speed and held (music/lines.ts); from then on it comes back at growing gaps, from cold, and this page shows how each one
  * stands: since when, how fast at best, how the last cold try went, and when it is due again.
  */
 import { dayMonth, L, num } from '../core/i18n';
 import { store, type Instrument, type TakeMeta } from '../core/store';
 import { finished } from '../music/difficulty';
-import { everything, type Freshness, relDay, repertoire, type RepertoireItem, songSkills, whatStays } from '../music/review';
-import { $, $$, esc, icon, keys, type Screen } from '../ui/dom';
+import { formsSaid, formViews } from '../music/forms';
+import { begunAt, lineStates } from '../music/lines';
+import { materialOf } from '../music/week';
+import { everything, type Freshness, relDay, repertoire, type RepertoireItem, shelfSaid, songSkills, whatStays } from '../music/review';
+import { $, $$, cap, esc, icon, keys, type Screen } from '../ui/dom';
 import { hasTakes, loadTake, TAKE_RATE, takeFile, takeMeta } from '../core/takes';
 
 /** The progress pages under one entry: the path, the repertoire, the course over weeks. */
@@ -33,15 +36,16 @@ const FRESH = (): Record<Freshness, [string, string]> => ({
   slipped: [L('slipped', 'verrutscht'), L('the last visit fell apart: it comes back with the click', 'der letzte Besuch ging schief: Es kommt mit Klick wieder')],
 });
 
-/** The songs nearest to getting in: begun, most of their parts at full speed already. */
+/** The songs nearest to getting in: begun, most of their lines in time already. */
 function nearest(inst: Instrument): { id: string; title: string; done: number; of: number }[] {
   return everything(inst)
-    .filter((x) => !finished(inst, x.id))
+    .filter((x) => !finished(inst, x.id) && begunAt(inst, x.id))
     .map((x) => {
-      const ks = songSkills(inst, x.id);
-      return { id: x.id, title: x.title, done: ks.filter((k) => store.skills.level(k) >= 4).length, of: ks.length, begun: ks.some((k) => store.skills.get(k)) };
+      const m = materialOf(inst, x.id);
+      const s = m ? lineStates(m).map((l) => l.clicked) : songSkills(inst, x.id).map((k) => store.skills.level(k) >= 4);
+      return { id: x.id, title: x.title, done: s.filter(Boolean).length, of: s.length };
     })
-    .filter((x) => x.begun && x.of > 0)
+    .filter((x) => x.of > 0)
     .sort((a, b) => b.done / b.of - a.done / a.of)
     .slice(0, 3);
 }
@@ -162,6 +166,9 @@ function stayPanel(inst: Instrument, now: number): string {
   return `<div class="stay"><p class="k">${L('Does coming back keep them?', 'Hält das Wiederkommen die Songs?')}</p><p>${body}</p></div>`;
 }
 
+/** The forms a song of the guitar has grown into, once there is something to say (music/forms.ts). */
+const grownRow = (id: string): string => (store.settings.instrument === 'guitar' && formViews(id).some((v) => v.state === 'reached' || v.state === 'open') ? `<small>${esc(cap(formsSaid(id)))}</small>` : '');
+
 export const repertoirePage: Screen = (root) => {
   const inst = store.settings.instrument;
   const now = Date.now();
@@ -170,11 +177,12 @@ export const repertoirePage: Screen = (root) => {
   const word = inst === 'piano' ? [L('piece', 'Stück'), L('pieces', 'Stücke')] : [L('song', 'Song'), L('songs', 'Songs')];
   const name = { guitar: L('Guitar', 'Gitarre'), piano: L('Piano', 'Klavier'), voice: L('Voice', 'Stimme') }[inst];
   const near = items.length ? [] : nearest(inst);
+  const unit = inst === 'guitar' ? L('lines', 'Zeilen') : L('phrases', 'Phrasen');
   const tempo = (v: number): string => (v > 0 ? `${v} %` : '–');
   const row = (x: RepertoireItem): string => {
     const [tag, why] = FRESH()[x.freshness];
     return `<li data-id="${esc(x.id)}">
-      <div><b>${esc(x.title)}</b><small>${L(`in your repertoire since ${dayMonth(x.since)} · last played ${relDay(x.last || x.since, now)}`, `im Repertoire seit ${dayMonth(x.since)} · zuletzt gespielt ${relDay(x.last || x.since, now)}`)}</small></div>
+      <div><b>${esc(x.title)}</b><small>${L(`in your repertoire since ${dayMonth(x.since)} · last played ${relDay(x.last || x.since, now)}`, `im Repertoire seit ${dayMonth(x.since)} · zuletzt gespielt ${relDay(x.last || x.since, now)}`)}${x.whole ? '' : L(' · never played whole yet', ' · noch nie ganz gespielt')}</small>${grownRow(x.id)}</div>
       <span class="num"><small>${L('best', 'bester Wert')}</small>${tempo(x.best)}</span>
       <span class="num"><small>${L('last cold try', 'zuletzt kalt')}</small>${tempo(x.cold)}</span>
       <span class="fresh ${x.freshness}" title="${esc(why)}"><b>${tag}</b><small>${x.due <= now ? L('due now', 'jetzt fällig') : L(`next visit ${relDay(x.due, now)}`, `nächster Besuch ${relDay(x.due, now)}`)}</small></span>
@@ -184,10 +192,10 @@ export const repertoirePage: Screen = (root) => {
   root.innerHTML = `<div class="page">
     ${progressTabs('repertoire')}
     <div><p class="kick">${L(`Your repertoire · ${name}`, `Dein Repertoire · ${name}`)}</p>
-      <h1>${items.length ? L(`You can play ${items.length} ${items.length === 1 ? word[0] : word[1]}.`, `Das kannst du spielen: ${items.length} ${items.length === 1 ? word[0] : word[1]}.`) : L(`Nothing in your repertoire yet.`, `Noch nichts in deinem Repertoire.`)}</h1>
+      <h1>${items.length ? cap(shelfSaid(inst)) + '.' : L(`Nothing in your repertoire yet.`, `Noch nichts in deinem Repertoire.`)}</h1>
       <p class="lede">${L(
-        `A ${word[0]} gets in when every part of it has been played clean at full speed. From then on it comes back at growing gaps (3 days, 10, 30, 90, 180), two lines from cold: what is played again like that is what stays. A visit that falls apart brings it back the next day, with the click.`,
-        `Ein ${word[0]} kommt hinein, wenn jeder Teil davon sauber im vollen Tempo gespielt wurde. Danach kommt es in wachsenden Abständen wieder (3 Tage, 10, 30, 90, 180), zwei Zeilen aus dem Stand: Was so wiederholt wird, bleibt. Geht ein Besuch schief, kommt es am nächsten Tag mit Klick wieder.`,
+        `A ${word[0]} gets in when you have played it from start to end at full speed and it held: nine of ten right is enough. From then on it comes back at growing gaps (3 days, 10, 30, 90, 180), two lines from cold: what is played again like that is what stays. A visit that falls apart brings it back the next day, with the click.`,
+        `Ein ${word[0]} kommt hinein, wenn du ${inst === 'piano' ? 'es' : 'ihn'} von Anfang bis Ende im vollen Tempo gespielt hast und ${inst === 'piano' ? 'es' : 'er'} gehalten hat: Neun von zehn richtig genügen. Danach kommt ${inst === 'piano' ? 'es' : 'er'} in wachsenden Abständen wieder (3 Tage, 10, 30, 90, 180), zwei Zeilen aus dem Stand: Was so wiederholt wird, bleibt. Geht ein Besuch schief, kommt ${inst === 'piano' ? 'es' : 'er'} am nächsten Tag mit Klick wieder.`,
       )}</p></div>
     ${due.length ? `<div class="duebox"><p><b>${L(`Due today: ${due.map((x) => esc(x.title)).join(', ')}.`, `Heute fällig: ${due.map((x) => esc(x.title)).join(', ')}.`)}</b> ${L("Today's session takes the first of them; or play one now.", 'Die heutige Session nimmt den ersten davon; oder spiel jetzt einen.')}</p><a class="btn primary" id="go" href="${lessonHref(inst, due[0].id, 'review')}">${L(`Play ${esc(due[0].title)} from cold`, `${esc(due[0].title)} aus dem Stand spielen`)} <kbd>${L('Space', 'Leertaste')}</kbd></a></div>` : ''}
     ${
@@ -195,7 +203,7 @@ export const repertoirePage: Screen = (root) => {
         ? `<ul class="rep" aria-label="${L('Your repertoire', 'Dein Repertoire')}">${items.map(row).join('')}</ul>`
         : `<div class="duebox"><p>${
             near.length
-              ? L(`Nearest to getting in: ${near.map((x) => `<a href="${lessonHref(inst, x.id)}">${esc(x.title)}</a> (${x.done} of ${x.of} parts at full speed)`).join(', ')}.`, `Am nächsten dran: ${near.map((x) => `<a href="${lessonHref(inst, x.id)}">${esc(x.title)}</a> (${x.done} von ${x.of} Teilen im vollen Tempo)`).join(', ')}.`)
+              ? L(`Nearest to getting in: ${near.map((x) => `<a href="${lessonHref(inst, x.id)}">${esc(x.title)}</a> (${x.done} of ${x.of} ${unit} in time)`).join(', ')}.`, `Am nächsten dran: ${near.map((x) => `<a href="${lessonHref(inst, x.id)}">${esc(x.title)}</a> (${x.done} von ${x.of} ${unit} im Takt)`).join(', ')}.`)
               : L("Today's session works towards the first one.", 'Die heutige Session arbeitet auf den ersten hin.')
           }</p><a class="btn" href="#/songs">${inst === 'piano' ? L('All pieces', 'Alle Stücke') : L('All songs', 'Alle Songs')}</a></div>`
     }

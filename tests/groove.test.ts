@@ -45,15 +45,15 @@ describe('the groove: choosing the target', () => {
     expect(a.state).toBe('drift');
   });
 
-  it('never has two pieces with the same chord on the water, in flight included', () => {
-    const g = started({ waves: 1 });
-    for (let k = 0; k < 70; k++) {
-      g.update(10 + k + 0.2);
-      const live = g.pieces.filter((p) => p.state !== 'landed').map((p) => p.chord);
-      expect(new Set(live).size).toBe(live.length);
-      // strike one every other beat, so that some are in flight while new ones come
-      if (k % 2 === 0) strikeNext(g, k);
-    }
+  it('of two pieces that wear the same chord a strum takes the nearer', () => {
+    const g = started({ order: ['C', 'G'], chords: ['C', 'G'], waves: 3 });
+    g.wave = 2;
+    for (let k = 0; k < 20 && g.drifting().length < 3; k++) g.update(10 + k + 0.2);
+    const [a, b, c] = g.drifting();
+    expect([a, b, c].map((p) => p.chord)).toEqual(['C', 'G', 'C']);
+    const now = 10 + 20.2;
+    expect(g.chord('C', now - 0.2, now)).toBe(true);
+    expect([a, b, c].map((p) => p.state)).toEqual(['struck', 'drift', 'drift']);
   });
 
   it('a chord no piece wears is a miss; the chord just played, strummed on, is not', () => {
@@ -264,8 +264,10 @@ describe('the night: the same all day', () => {
     const a = new Groove(base({ rng: seeded(nightSeed(day)), rule: nightRule(day).id }));
     const b = new Groove(base({ rng: seeded(nightSeed(day)), rule: nightRule(day).id }));
     expect(a.queue.slice(0, 50)).toEqual(b.queue.slice(0, 50));
-    const c = new Groove(base({ rng: seeded(nightSeed(day + 1)) }));
-    expect(c.queue.slice(0, 50)).not.toEqual(a.queue.slice(0, 50));
+    // the order is the song's; what the day changes in it are the chords from outside, on the mixed night
+    const mixed = (d: number): string[] => new Groove(base({ rng: seeded(nightSeed(d)), rule: 'mixed', extra: ['F', 'Dm', 'E'] })).queue.slice(0, 50);
+    expect(mixed(day)).toEqual(mixed(day));
+    expect(mixed(day + 1)).not.toEqual(mixed(day));
   });
 
   it('a week brings more than one rule, never the same two nights running, and only fair ones', () => {

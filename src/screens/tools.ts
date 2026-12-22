@@ -9,8 +9,9 @@ import { store } from '../core/store';
 import { chordKey } from '../music/difficulty';
 import { KEY_CHORDS, KEY_CHORDS_ON } from '../music/content';
 import { chordName, CHORDS, NOTE_NAMES } from '../music/theory';
-import { $, $$, esc, keys, type Screen } from '../ui/dom';
+import { $, $$, esc, icon, keys, type Screen } from '../ui/dom';
 import { chordBox, keyChord, LEARN } from '../ui/draw';
+import { chordStill, chordViews, openHand, showMe } from '../ui/handsheet';
 import { frame } from './frame';
 import { pips } from './home';
 
@@ -217,7 +218,7 @@ export const chordLibrary: Screen = (root) => {
   const card = (id: string): string => {
     const lv = store.skills.level(chordKey(id, piano));
     const fig = piano ? keyChord(id, LEARN, { x: 6, y: 8, w: 228, h: 120, names: false }) : chordBox(CHORDS[id], 40, 30, 150, LEARN, false, undefined, 34);
-    return `<a class="chordcard" href="#/${piano ? 'keys' : 'chord'}/${encodeURIComponent(id)}"><b>${esc(chordName(id, piano))}</b><svg viewBox="0 0 240 ${piano ? 136 : 210}" role="img" aria-label="${esc(chordName(id, piano))}">${fig}</svg><span>${pips(lv)}</span></a>`;
+    return `<div class="chordcell"><a class="chordcard" href="#/${piano ? 'keys' : 'chord'}/${encodeURIComponent(id)}"><b>${esc(chordName(id, piano))}</b><svg viewBox="0 0 240 ${piano ? 136 : 210}" role="img" aria-label="${esc(chordName(id, piano))}">${fig}</svg><span>${pips(lv)}</span></a><button type="button" class="hh-view" data-hand-chord="${esc(id)}" aria-label="${esc(showMe(chordName(id, piano)))}">${icon('play')}<span>${L('Show me', 'Zeig’s mir')}</span></button></div>`;
   };
   const groups: [string, string[]][] = piano
     ? [
@@ -231,4 +232,14 @@ export const chordLibrary: Screen = (root) => {
       <p class="lede">${L('The bars under each one are your level for it. Pick one to check it: the app listens.', 'Die Balken unter jedem sind deine Stufe dafür. Wähl einen, um ihn zu prüfen: Die App hört zu.')}</p></div>
     ${groups.map(([title, ids]) => `<section><h2 class="h2">${esc(title)}</h2><div class="chordgrid">${ids.filter((c) => piano || CHORDS[c]).map(card).join('')}</div></section>`).join('')}
   </div>`;
+  let closeHand = (): void => undefined;
+  $$<HTMLButtonElement>('[data-hand-chord]', root).forEach(
+    (b) =>
+      (b.onclick = (e) => {
+        if (e.detail) b.blur();
+        const id = b.dataset.handChord!;
+        closeHand = openHand(chordViews(id, piano), { title: chordName(id, piano), still: chordStill(id, piano), back: L('Back to the chords', 'Zurück zu den Akkorden') });
+      }),
+  );
+  return () => closeHand();
 };

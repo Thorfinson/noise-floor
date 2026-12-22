@@ -408,7 +408,7 @@ describe('playing along with the click', () => {
   });
 
   it('raises the speed after a clean take and lowers it after one that fell apart', () => {
-    const r = { hits: 8, total: 8, strays: 0, offset: 0, cleanBars: [0], bars: [0] };
+    const r = { hits: 8, total: 8, strays: 0, extra: 0, offset: 0, cleanBars: [0], bars: [0] };
     expect(nextTempo(60, r)).toBe(70);
     expect(nextTempo(100, r)).toBe(100);
     expect(nextTempo(60, { ...r, hits: 6 })).toBe(60);
@@ -582,29 +582,24 @@ describe('how to change between two chords', () => {
   const tip = (a: string, b: string): string => changeTip(CHORDS[a], CHORDS[b]);
 
   it('names the fingers that stay down, and the one that moves', () => {
-    expect(tip('Am', 'C')).toBe('Fingers 1 and 2 stay down. Only finger 3 moves: A string, fret 3.');
-    expect(tip('C', 'Am')).toBe('Fingers 1 and 2 stay down. Only finger 3 moves: G string, fret 2.');
+    expect(tip('Am', 'C')).toBe('Index and middle finger stay. Only the ring finger moves: A string, fret 3.');
+    expect(tip('C', 'Am')).toBe('Index and middle finger stay. Only the ring finger moves: G string, fret 2.');
   });
 
   it('says when the fingers keep their shape and move together', () => {
-    expect(tip('Am', 'E')).toBe('Fingers 1, 2 and 3 keep their shape: 1 string towards the ceiling.');
-    expect(tip('Em', 'Am')).toBe('Fingers 2 and 3 keep their shape: 1 string towards the floor. Add finger 1.');
+    expect(tip('Am', 'E')).toBe('The whole shape moves as it is to the next thicker string.');
+    expect(tip('Em', 'Am')).toBe('Middle and ring finger keep their shape and move to the next thinner string. The index finger joins on the B string, fret 1.');
   });
 
-  it('says so when nothing stays, and which finger to lead with', () => {
-    expect(tip('C', 'G')).toBe('No finger stays: lift them together and land them together, finger 2 first.');
-    expect(tip('G', 'D')).toMatch(/^No finger stays/);
-  });
-
-  it('counts the index finger of a small barre as staying when it only lets go of a string', () => {
-    expect(tip('F', 'C')).toMatch(/^Finger 1 stays down\. Fingers 2 and 3 keep their shape: 1 string towards the ceiling\./);
+  it('says so when nothing stays, and which landing spot to look at', () => {
+    expect(tip('G', 'D')).toBe('No finger stays. Look first at where the middle finger lands: high e string, fret 2.');
   });
 
   it('has something to say for every change the app drills, in both directions', () => {
     for (const [a, b] of CHORD_PAIRS) {
       for (const t of [tip(a, b), tip(b, a)]) {
         expect(t.length, `${a} ${b}`).toBeGreaterThan(20);
-        expect(t.length, `${a} ${b}: ${t}`).toBeLessThan(100);
+        expect(t.length, `${a} ${b}: ${t}`).toBeLessThan(136);
       }
     }
   });

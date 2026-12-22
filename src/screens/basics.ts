@@ -3,7 +3,8 @@
  * it is and shows how it is done: a picture, a few plain sentences, and where it makes sense a "try it"
  * during which the app listens without measuring anything. Each introduction is shown once, before the
  * step that needs it. Together they are the handbook: chapters on the left, the open page on the right,
- * and a way through it from the first page to the last.
+ * and a way through it from the first page to the last. What a hand does can also be seen moving: a page about
+ * it has buttons under its picture (HANDS), and what they ask for takes the picture's place.
  */
 import { L } from '../core/i18n';
 import { store, type Instrument } from '../core/store';
@@ -12,8 +13,12 @@ import { barreStrings, CHORDS, isBlackKey, noteName, pianoChord } from '../music
 import { $, $$, cap, esc, hear, icon, keys, micMeter, pianoEars, voiceEars, type Screen } from '../ui/dom';
 import { centsOff, Hold } from '../core/singing';
 import { VOICE_CHAPTERS, VOICE_COMES_UP, VOICE_PAGES } from './voicepages';
+import { fallImage } from '../ui/fall';
+import { pieceMaterial } from '../music/material';
 import { chordBox, chordMarks, keyboard, keyChord, keyRange, LEARN } from '../ui/draw';
 import { practiceBar, setSimTarget } from '../ui/practice';
+import { chordViews, handPlace, type HandPlace, type HandView } from '../ui/handsheet';
+import { SHOW } from '../ui/handlist';
 
 interface Intro {
   id: string;
@@ -67,6 +72,23 @@ const restArt = (finger: boolean): string => {
   return h + label(374, 340, L('I: the app plays, you follow in your head', 'I: Die App spielt, du folgst im Kopf'), 'middle');
 };
 
+/**
+ * The falling notes as they look in the lesson, painted by the same painter: a piece for both hands, so that both
+ * colours are there. Painted once and kept: the contents of the handbook show every page's picture again.
+ */
+let fallen: { key: string; src: string } | null = null;
+const fallArt = (): string => {
+  const key = L('en', 'de');
+  let src = fallen?.key === key ? fallen.src : '';
+  if (!src) {
+    const m = pieceMaterial(findPiece('mary-lamb~together'));
+    src = fallImage({ music: m, phrases: [0, 1], fingers: true, names: true }, 480, 300, { at: 0, paint: { look: (i) => (i === 0 ? 'cur' : 'up'), asked: true } });
+    // painted before the letters have loaded it is not worth keeping
+    if (document.fonts.check('600 20px "IBM Plex Sans"')) fallen = { key, src };
+  }
+  return `<image href="${src}" x="20" y="42" width="480" height="300"/>` + label(260, 28, L('each bar falls onto its own key', 'jeder Balken fällt auf seine Taste'), 'middle', P.text) + label(260, 366, L('its lower edge at the keys: strike now', 'der untere Rand an den Tasten: jetzt anschlagen'), 'middle');
+};
+
 const INTROS = (): Intro[] => [
   ...INSTRUMENT_INTROS(),
   ...VOICE_PAGES().map((v): Intro => ({ id: v.id, title: v.title, points: v.points, art: v.art, ...(v.tryIt ? { tryIt: { say: v.tryIt.say, notes: v.tryIt.sing, count: v.tryIt.count, voice: true } } : {}) })),
@@ -77,9 +99,9 @@ const INSTRUMENT_INTROS = (): Intro[] => [
     title: L('Riffs: lines on the low strings', 'Riffs: Linien auf den tiefen Saiten'),
     points: [
       L('A riff is a short line of single notes that comes back again and again, mostly on the low strings: the backbone of rock and blues songs.', 'Ein Riff ist eine kurze Linie aus einzelnen Tönen, die immer wiederkommt, meist auf den tiefen Saiten: das Rückgrat von Rock- und Bluessongs.'),
-      L('Pick each note on its own, with small strokes down. Keep the edge of the right hand near the bridge; laid lightly on the strings there it makes the notes short and punchy (palm muting).', 'Zupf jeden Ton einzeln, mit kleinen Anschlägen nach unten. Halt die Kante der rechten Hand nah am Steg; leicht dort auf die Saiten gelegt, macht sie die Töne kurz und knackig (Palm Muting).'),
-      L('The left hand: one finger per fret. Fret 2 is the middle finger, fret 3 the ring finger; an open string needs no finger at all.', 'Die linke Hand: ein Finger pro Bund. Bund 2 ist der Mittelfinger, Bund 3 der Ringfinger; eine leere Saite braucht gar keinen Finger.'),
-      L('Let the open strings you do not play stay quiet: the left hand rests lightly on them.', 'Lass die leeren Saiten, die du nicht spielst, still: Die linke Hand liegt leicht auf ihnen.'),
+      L('Pick each note on its own, with small strokes down. Keep the edge of the strumming hand near the bridge; laid lightly on the strings there it makes the notes short and punchy (palm muting).', 'Zupf jeden Ton einzeln, mit kleinen Anschlägen nach unten. Halt die Kante der Anschlagshand nah am Steg; leicht dort auf die Saiten gelegt, macht sie die Töne kurz und knackig (Palm Muting).'),
+      L('The fretting hand: one finger per fret. Fret 2 is the middle finger, fret 3 the ring finger; an open string needs no finger at all.', 'Die Greifhand: ein Finger pro Bund. Bund 2 ist der Mittelfinger, Bund 3 der Ringfinger; eine leere Saite braucht gar keinen Finger.'),
+      L('Let the open strings you do not play stay quiet: the fretting hand rests lightly on them.', 'Lass die leeren Saiten, die du nicht spielst, still: Die Greifhand liegt leicht auf ihnen.'),
     ],
     art: () => {
       let h = strings(40, 480, 110, 22);
@@ -89,7 +111,7 @@ const INSTRUMENT_INTROS = (): Intro[] => [
         const y = 110 + (5 - s) * 22;
         h += `<rect x="${x - 13}" y="${y - 12}" width="26" height="24" fill="${P.bg}"/><text x="${x}" y="${y + 8}" class="tn" fill="${i === 2 ? P.now : P.text}">${f}</text>`;
       });
-      return h + label(40, 80, L('the low strings, at the bottom of the tab', 'die tiefen Saiten, unten in der Tabulatur'), 'start', P.text) + label(260, 300, L('short notes, one after the other', 'kurze Töne, einer nach dem anderen'), 'middle') + label(260, 325, L('the right hand near the bridge', 'die rechte Hand nah am Steg'), 'middle');
+      return h + label(40, 80, L('the low strings, at the bottom of the tab', 'die tiefen Saiten, unten in der Tabulatur'), 'start', P.text) + label(260, 300, L('short notes, one after the other', 'kurze Töne, einer nach dem anderen'), 'middle') + label(260, 325, L('the strumming hand near the bridge', 'die Anschlagshand nah am Steg'), 'middle');
     },
   },
   {
@@ -170,8 +192,8 @@ const INSTRUMENT_INTROS = (): Intro[] => [
     id: 'hold',
     title: L('The guitar, and how to hold it', 'Die Gitarre und wie du sie hältst'),
     points: [
-      L('Sit upright with the waist of the guitar on your right thigh, the neck pointing a little upwards. The right forearm rests on the edge of the body; the shoulders stay loose.', 'Sitz aufrecht, die Taille der Gitarre auf deinem rechten Oberschenkel, der Hals zeigt leicht nach oben. Der rechte Unterarm ruht auf der Kante des Korpus; die Schultern bleiben locker.'),
-      L('The left hand holds no weight: the thumb lies behind the neck, the fingers come round to the strings from below.', 'Die linke Hand trägt kein Gewicht: Der Daumen liegt hinter dem Hals, die Finger kommen von unten herum an die Saiten.'),
+      L('Sit upright with the waist of the guitar on the thigh of the strumming side, or on the other one with the neck higher: both are right. The forearm of the strumming hand rests on the edge of the body and holds the guitar; the shoulders stay loose.', 'Sitz aufrecht, die Taille der Gitarre auf dem Oberschenkel, der auf der Seite der Anschlagshand liegt, oder auf dem anderen mit dem Hals höher: Beides ist richtig. Der Unterarm der Anschlagshand ruht auf der Kante des Korpus und hält die Gitarre; die Schultern bleiben locker.'),
+      L('The fretting hand carries no weight. Let the neck point clearly upwards: if the wrist is sharply bent, raise the neck first. The thumb lies behind the neck, between index and middle finger; for a barre lower, opposite the index finger.', 'Die Greifhand trägt kein Gewicht. Lass den Hals deutlich nach oben zeigen: Ist das Handgelenk stark geknickt, heb zuerst den Hals. Der Daumen liegt hinter dem Hals, zwischen Zeige- und Mittelfinger; beim Barré tiefer, gegenüber dem Zeigefinger.'),
       L('A pick is held between the pad of the thumb and the side of the index finger, with only its tip showing. Hold it loosely. Without a pick, strum with the pad of the thumb.', 'Das Plektrum hältst du zwischen der Daumenkuppe und der Seite des Zeigefingers, nur seine Spitze schaut heraus. Halte es locker. Ohne Plektrum schlägst du mit der Daumenkuppe an.'),
       L('The thickest string is the low E and is nearest to your face; the thinnest is the high e, nearest to the floor.', 'Die dickste Saite ist die tiefe E-Saite, sie liegt deinem Gesicht am nächsten; die dünnste ist die hohe e-Saite, sie liegt dem Boden am nächsten.'),
     ],
@@ -218,7 +240,7 @@ const INSTRUMENT_INTROS = (): Intro[] => [
     id: 'chord',
     title: L('What a chord is', 'Was ein Akkord ist'),
     points: [
-      L('A chord is several notes sounding together: you hold a shape with the left hand and strum the strings with the right.', 'Ein Akkord besteht aus mehreren Tönen, die zusammen klingen: Du hältst mit der linken Hand einen Griff und schlägst mit der rechten die Saiten an.'),
+      L('A chord is several notes sounding together: you hold a shape with the fretting hand and strum the strings with the other.', 'Ein Akkord besteht aus mehreren Tönen, die zusammen klingen: Du hältst mit der Greifhand einen Griff und schlägst mit der anderen die Saiten an.'),
       L('Its name is the note it is built on. A plain letter is a major chord, which sounds bright; a small m means minor, which sounds darker. E and Em differ by a single finger.', 'Sein Name ist der Ton, auf dem er aufgebaut ist. Ein einfacher Buchstabe ist ein Durakkord, der hell klingt; ein kleines m bedeutet Moll, das dunkler klingt. E und Em unterscheiden sich um einen einzigen Finger.'),
       L('Most songs get by with three or four chords that take turns. Learning a song is mostly learning its chords and the changes between them.', 'Die meisten Songs kommen mit drei oder vier Akkorden aus, die sich abwechseln. Einen Song lernen heißt vor allem, seine Akkorde und die Wechsel zwischen ihnen zu lernen.'),
       L('Chords that use open strings are the easy ones and come first. The app checks each new chord string by string, so that you hear which string does not ring.', 'Akkorde mit leeren Saiten sind die leichten und kommen zuerst. Die App prüft jeden neuen Akkord Saite für Saite, damit du hörst, welche Saite nicht klingt.'),
@@ -230,7 +252,7 @@ const INSTRUMENT_INTROS = (): Intro[] => [
     id: 'mute',
     title: L('Ringing, muted and dead strings', 'Klingende, abgedämpfte und tote Saiten'),
     points: [
-      L('A string rings until something stops it. Laying the edge of the right hand on the strings stops them all at once: that is muting.', 'Eine Saite klingt, bis etwas sie stoppt. Legst du die Kante der rechten Hand auf die Saiten, verstummen alle auf einmal: Das ist Abdämpfen.'),
+      L('A string rings until something stops it. Laying the edge of the strumming hand on the strings stops them all at once: that is muting.', 'Eine Saite klingt, bis etwas sie stoppt. Legst du die Kante der Anschlagshand auf die Saiten, verstummen alle auf einmal: Das ist Abdämpfen.'),
       L('A finger that touches a string without pressing it down gives a dull click instead of a note: a dead note. In a chord that is nearly always a finger leaning on the string next to its own.', 'Ein Finger, der eine Saite berührt, ohne sie herunterzudrücken, gibt statt eines Tons ein dumpfes Klacken: einen toten Ton. In einem Akkord ist das fast immer ein Finger, der an der Saite neben seiner eigenen anliegt.'),
       L('The app tells the three apart: a string that rings is clean, one that stops at once is muted, one that rattles against a fret buzzes.', 'Die App unterscheidet die drei: Eine Saite, die klingt, ist sauber; eine, die sofort verstummt, ist abgedämpft; eine, die gegen einen Bund rasselt, schnarrt.'),
       L('In the games, two hits on muted strings and then nothing is the sign for a pause, so that you need not reach for the keyboard.', 'In den Spielen heißen zwei Anschläge auf abgedämpfte Saiten und danach nichts: Pause. So musst du nicht zur Tastatur greifen.'),
@@ -248,8 +270,8 @@ const INSTRUMENT_INTROS = (): Intro[] => [
     id: 'slur',
     title: L('Hammer-on and pull-off', 'Hammer-on und Pull-off'),
     points: [
-      L('Two ways of getting a second note out of one pluck. Hammer-on: pluck a note, then bring another finger down firmly on a higher fret of the same string. The new note sounds without a second pluck.', 'Zwei Wege, aus einem Zupfen einen zweiten Ton zu holen. Hammer-on: Zupf einen Ton, dann setz einen anderen Finger kräftig auf einen höheren Bund derselben Saite. Der neue Ton klingt, ohne dass du noch einmal zupfst.'),
-      L('Pull-off: the other way round. Two fingers are down on one string; pluck, then pull the upper finger off sideways, so that it plucks the string a little. The lower note sounds.', 'Pull-off: umgekehrt. Zwei Finger liegen auf einer Saite; zupf, dann zieh den Finger am höheren Bund seitlich ab, sodass er die Saite ein wenig anzupft. Der tiefere Ton klingt.'),
+      L('Two ways of getting a second note out of one pluck. Hammer-on: pluck a note, then drop another finger quickly onto a higher fret of the same string, close behind the wire: faster, not harder. The new note sounds without a second pluck.', 'Zwei Wege, aus einem Zupfen einen zweiten Ton zu holen. Hammer-on: Zupf einen Ton, dann lass einen anderen Finger schnell auf einen höheren Bund derselben Saite fallen, dicht hinter das Stäbchen: schneller, nicht fester. Der neue Ton klingt, ohne dass du noch einmal zupfst.'),
+      L('Pull-off: the other way round. Two fingers are down on one string; pluck, then pull the finger on the higher fret off towards the thin strings, so that it plucks the string as it leaves. The lower note sounds.', 'Pull-off: umgekehrt. Zwei Finger liegen auf einer Saite; zupf, dann zieh den Finger am höheren Bund zu den dünnen Saiten hin ab, sodass er die Saite dabei anzupft. Der tiefere Ton klingt.'),
       L('In tabs they are written as h and p between two fret numbers, or as an arc over them: 5h7, 7p5.', 'In Tabs stehen sie als h und p zwischen zwei Bundzahlen oder als Bogen darüber: 5h7, 7p5.'),
       L('Under Tools there is an exercise for them: the app follows the pitch and hears whether the second note sounds. Whether it was hammered or plucked again it cannot hear: a hammer-on keeps one sound going, and your ear can tell.', 'Unter Werkzeuge gibt es eine Übung dazu: Die App folgt der Tonhöhe und hört, ob der zweite Ton klingt. Ob er gehämmert oder neu gezupft wurde, kann sie nicht hören: Ein Hammer-on lässt einen Klang weiterlaufen, und das hört dein Ohr.'),
     ],
@@ -263,6 +285,31 @@ const INSTRUMENT_INTROS = (): Intro[] => [
         label(150, 326, L('hammer-on', 'Hammer-on'), 'middle', P.text) + label(150, 348, L('pluck 5, then hammer 7', 'zupf 5, dann setz 7 auf'), 'middle') +
         label(380, 326, L('pull-off', 'Pull-off'), 'middle', P.text) + label(380, 348, L('pluck 7, then pull off to 5', 'zupf 7, dann zieh ab auf 5'), 'middle')
       );
+    },
+  },
+  {
+    id: 'bend',
+    title: L('Slides, bends and vibrato', 'Slides, Bendings und Vibrato'),
+    points: [
+      L('Slide: play a note, keep pressing, and move the finger along the string to another fret. The note goes along, without a second pluck. The pressure stays the same all the way: ease off and the string falls silent.', 'Slide: Spiel einen Ton, drück weiter und schieb den Finger auf der Saite zu einem anderen Bund. Der Ton geht mit, ohne dass du noch einmal zupfst. Der Druck bleibt den ganzen Weg gleich: Lässt du nach, verstummt die Saite.'),
+      L('Bend: push the string across the neck, and it sounds higher. Usually the ring finger bends, with the middle and index finger behind it on the same string to help. The hand turns, the fingers stay firm. Play the note you are heading for first, two frets up: then your ear knows how far to go.', 'Bending: Schieb die Saite quer über den Hals, und sie klingt höher. Meist zieht der Ringfinger, Mittel- und Zeigefinger helfen dahinter auf derselben Saite mit. Die Hand dreht sich, die Finger bleiben fest. Spiel vorher den Ton, zu dem du willst, zwei Bünde höher: Dann weiß dein Ohr, wie weit es geht.'),
+      L('Vibrato: small, even bends on a long note, up and back again, out of the wrist. Let the note ring for a moment first, then start slowly.', 'Vibrato: kleine, gleichmäßige Bendings auf einem langen Ton, hinauf und wieder zurück, aus dem Handgelenk. Lass den Ton erst einen Moment klingen, dann fang langsam an.'),
+      L('On steel strings a bend takes strength that comes with the weeks; on nylon strings only a small one is possible. In tabs a slide is a slanted line between two numbers, a bend a curved arrow with “full” for a whole tone, vibrato a wavy line.', 'Auf Stahlsaiten braucht ein Bending Kraft, die mit den Wochen kommt; auf Nylonsaiten geht nur ein kleines. In Tabs ist ein Slide ein schräger Strich zwischen zwei Zahlen, ein Bending ein gebogener Pfeil mit „full“ für einen Ganzton, ein Vibrato eine Wellenlinie.'),
+    ],
+    art: () => {
+      // three strings one over the other, each with what the finger does to it, and the sign for it in the tab
+      const row = (y: number, name: string): string => `<line x1="40" x2="330" y1="${y}" y2="${y}" stroke="${P.text}" stroke-width="2.5"/>${label(40, y - 34, name, 'start', P.text)}`;
+      const dot = (x: number, y: number, o = 1): string => `<circle cx="${x}" cy="${y}" r="13" fill="${P.now}" opacity="${o}"/>`;
+      const wires = [110, 190, 270].map((x) => `<line x1="${x}" x2="${x}" y1="56" y2="332" stroke="${P.line}" stroke-width="3"/>`).join('');
+      const tab = (x: number, y: number, n: string): string => `<rect x="${x - 12}" y="${y - 13}" width="24" height="26" fill="${P.bg}"/><text x="${x}" y="${y + 8}" class="tn" fill="${P.text}">${n}</text>`;
+      let h = wires + row(96, 'Slide') + dot(90, 96, 0.35) + dot(230, 96) + `<path d="M108 96H208m-11 -8l11 8l-11 8" fill="none" stroke="${P.now}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+      h += `<path d="M40 214Q150 214 228 184Q290 206 330 214" fill="none" stroke="${P.text}" stroke-width="2.5"/>` + label(40, 180, L('Bend', 'Bending'), 'start', P.text) + `<line x1="40" x2="330" y1="214" y2="214" stroke="${P.faint}" stroke-width="1.5" stroke-dasharray="4 5"/>` + dot(230, 214, 0.25) + dot(230, 184) + arrow(256, 214, 180, P.now, 4);
+      h += row(318, 'Vibrato') + dot(230, 318) + `<path d="M252 306v24m-6 -18l6 -6l6 6m-12 12l6 6l6 -6" fill="none" stroke="${P.now}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+      for (const y of [96, 206, 318]) h += `<line x1="376" x2="500" y1="${y}" y2="${y}" stroke="${P.line}" stroke-width="2"/>`;
+      h += tab(398, 96, '5') + tab(478, 96, '7') + `<path d="M416 104L460 88" stroke="${P.text}" stroke-width="2.5"/>`;
+      h += tab(398, 206, '7') + `<path d="M414 202Q448 200 450 168m-8 9l8 -10l8 10" fill="none" stroke="${P.text}" stroke-width="2.5"/>` + label(450, 156, 'full', 'middle', P.text);
+      h += tab(398, 318, '7') + `<path d="M416 300q8 -12 16 0t16 0t16 0t16 0" fill="none" stroke="${P.text}" stroke-width="2.5"/>`;
+      return h + label(438, 366, L('in the tab', 'in der Tabulatur'), 'middle') + label(185, 366, L('on the string', 'auf der Saite'), 'middle');
     },
   },
   {
@@ -288,6 +335,18 @@ const INSTRUMENT_INTROS = (): Intro[] => [
     art: () => keyboard([{ midi: 60, hot: true }, { midi: 72, hot: true }], P, 60, 2, { x: 16, y: 120, w: 488, h: 170, names: true }) + `<path d="M40 112v-8h56v8M144 112v-8h92v8" fill="none" stroke="${P.faint}" stroke-width="1.5"/>` + label(68, 94, L('a group of two', 'Zweiergruppe'), 'middle') + label(190, 94, L('a group of three', 'Dreiergruppe'), 'middle') + label(260, 340, L('C is always left of the two black keys', 'C liegt immer links von den zwei schwarzen Tasten'), 'middle', P.text),
   },
   {
+    id: 'p-fall',
+    title: L('Falling notes', 'Fallende Noten'),
+    points: [
+      L('The notes come down as bars, each onto its own key. When the lower edge of a bar reaches the keyboard, strike that key.', 'Die Noten kommen als Balken herunter, jeder auf seine Taste. Wenn der untere Rand eines Balkens die Tastatur erreicht, schlägst du diese Taste an.'),
+      L('A long bar is a long note: hold the key until the bar has gone by.', 'Ein langer Balken ist ein langer Ton: Halte die Taste, bis der Balken durch ist.'),
+      L('The number is the finger, 1 is the thumb. Golden bars are for the right hand, striped blue ones for the left. A number in a ring says: the hand moves here.', 'Die Zahl ist der Finger, 1 ist der Daumen. Goldene Balken gehören der rechten Hand, blau gestreifte der linken. Eine Zahl im Ring heißt: Hier wandert die Hand.'),
+      L('Look ahead, not at the line: the key with the dashed outline comes next. In the first mode nothing runs, the bar waits until the app has heard its key.', 'Schau voraus, nicht auf die Linie: Die gestrichelt umrandete Taste kommt als Nächstes. Im ersten Modus läuft nichts, der Balken wartet, bis die App seine Taste gehört hat.'),
+      L('This is the quick way in. Once a phrase sits, G leaves gaps in it for you to fill from memory. S shows the same piece as blocks or on the staff, whenever you like.', 'Das ist der schnelle Einstieg. Sitzt eine Phrase, lässt G Lücken darin, die du aus dem Kopf füllst. S zeigt dasselbe Stück als Blöcke oder als Notenzeile, wann immer du magst.'),
+    ],
+    art: fallArt,
+  },
+  {
     id: 'p-notes',
     title: L('Reading the note strip', 'Den Notenstreifen lesen'),
     points: [
@@ -308,6 +367,24 @@ const INSTRUMENT_INTROS = (): Intro[] => [
       });
       return h + label(90, 60, L('a higher tile is a higher key', 'höhere Kachel, höhere Taste'), 'start', P.text) + label(410, 68, L('a long note', 'ein langer Ton'), 'middle') + lead(410, 74, 410, 92) + `<path d="M90 330h384m-10 -6l10 6l-10 6" fill="none" stroke="${P.faint}" stroke-width="1.5"/>` + label(282, 358, L('read from left to right', 'von links nach rechts lesen'), 'middle');
     },
+  },
+  {
+    id: 'p-joined',
+    title: L('Joined notes', 'Gebundene Töne'),
+    points: [
+      L('In a tune one note runs into the next. The key you are on stays down until the next one sounds, and only then does its finger come up. Musicians call this legato.', 'In einer Melodie geht ein Ton in den nächsten über. Die Taste, auf der du bist, bleibt unten, bis die nächste klingt, und erst dann hebt sich ihr Finger. Musiker nennen das legato.'),
+      L('It is like walking: one foot is on the ground before the other one leaves it.', 'Es ist wie Gehen: Ein Fuß steht, bevor der andere sich hebt.'),
+      L('Let go too early and there is a hole between the notes. Let go too late and two of them sound at once.', 'Lässt du zu früh los, klafft zwischen den Tönen ein Loch. Lässt du zu spät los, klingen zwei zugleich.'),
+      L('The same key twice cannot be joined: it has to come up before it can go down again.', 'Dieselbe Taste zweimal lässt sich nicht binden: Sie muss erst hochkommen, bevor sie wieder hinuntergeht.'),
+    ],
+    art: () => {
+      // each key as a bar for as long as it is down: they meet, they leave a hole, they overlap
+      const row = (y: number, name: string, color: string, gap: number): string =>
+        label(60, y - 12, name, 'start', color) +
+        [0, 1, 2, 3].map((i) => `<rect x="${60 + i * 104}" y="${y + (i % 2 ? 0 : 26)}" width="${104 - gap}" height="22" rx="6" fill="${color}" opacity="${i % 2 ? 0.6 : 0.95}"/>`).join('');
+      return row(70, L('joined: the next one sounds, then the finger comes up', 'gebunden: Die nächste klingt, dann kommt der Finger hoch'), P.now, 0) + row(180, L('with a gap: up too early', 'mit Lücke: zu früh hoch'), P.text, 34) + row(290, L('smeared: down too long', 'verschmiert: zu lange unten'), P.text, -38) + `<path d="M60 360h400m-10 -6l10 6l-10 6" fill="none" stroke="${P.faint}" stroke-width="1.5"/>`;
+    },
+    tryIt: { say: L('Play C, D, E, F and G, one finger to each key, and let every note run into the next.', 'Spiel C, D, E, F und G, ein Finger pro Taste, und lass jeden Ton in den nächsten übergehen.'), notes: [60, 62, 64, 65, 67], count: 5, piano: true },
   },
   {
     id: 'p-chord',
@@ -379,6 +456,7 @@ const INSTRUMENT_INTROS = (): Intro[] => [
       L('The hand keeps its shape and moves as a whole. Look at the key the thumb is going to, not at the hand: the other fingers follow at their distance.', 'Die Hand behält ihre Form und bewegt sich als Ganzes. Schau auf die Taste, zu der der Daumen geht, nicht auf die Hand: Die anderen Finger folgen in ihrem Abstand.'),
       L('Let go of the old chord a moment before the new one is due, and travel in that moment. The new chord comes on the beat; the old one may be short.', 'Lass den alten Akkord kurz vor dem neuen los und nutz diesen Moment für den Weg. Der neue Akkord kommt auf den Schlag; der alte darf kurz sein.'),
       L('Some chords share keys: C and G both have the G, F and D minor both have F and A. A shared key helps the eye, even though another finger plays it.', 'Manche Akkorde teilen sich Tasten: C und G haben beide das G, F und D-Moll haben beide F und A. Eine gemeinsame Taste hilft dem Auge, auch wenn ein anderer Finger sie spielt.'),
+      L('Once that sits there is a nearer way: the finger on the shared key stays, and the others step to the closest keys of the new chord. It is the same chord with its keys in another order.', 'Wenn das sitzt, gibt es einen kürzeren Weg: Der Finger auf der gemeinsamen Taste bleibt, und die anderen gehen auf die nächsten Tasten des neuen Akkords. Es ist derselbe Akkord, seine Tasten nur in anderer Reihenfolge.'),
       L('Thirty clean changes in a minute keep a song going. The app measures each change over one calm minute.', 'Dreißig saubere Wechsel pro Minute halten einen Song in Gang. Die App misst jeden Wechsel über eine ruhige Minute.'),
     ],
     art: () => {
@@ -560,7 +638,7 @@ const INSTRUMENT_INTROS = (): Intro[] => [
     points: [
       L('Use the tip of the finger and land close behind the fret wire, on the side towards the head, not in the middle of the fret.', 'Nimm die Fingerkuppe und setz sie dicht hinter dem Bundstäbchen auf, auf der Seite zum Kopf hin, nicht in der Mitte des Bundes.'),
       L('Keep the finger arched like a small bridge, so that it does not lean on the string next to it.', 'Halte den Finger gewölbt wie eine kleine Brücke, damit er nicht an der Nachbarsaite anliegt.'),
-      L('The thumb sits behind the neck, about opposite the middle finger. Press only as hard as it takes to ring.', 'Der Daumen sitzt hinter dem Hals, etwa gegenüber dem Mittelfinger. Drück nur so fest, wie es zum Klingen nötig ist.'),
+      L('The thumb lies behind the neck, between index and middle finger. Press only as hard as it takes to ring.', 'Der Daumen liegt hinter dem Hals, zwischen Zeige- und Mittelfinger. Drück nur so fest, wie es zum Klingen nötig ist.'),
       L('A string that is dull or buzzes: nearly always the finger is too far from the fret wire, or another finger touches that string.', 'Klingt eine Saite dumpf oder schnarrt sie, ist fast immer der Finger zu weit vom Bundstäbchen weg, oder ein anderer Finger berührt diese Saite.'),
     ],
     art: () => {
@@ -636,7 +714,7 @@ const INSTRUMENT_INTROS = (): Intro[] => [
     title: L('What a barre is', 'Was ein Barré ist'),
     points: [
       L('In a barre the index finger lies flat across several strings in one fret. It takes the place of the nut, and the other fingers build the shape in front of it.', 'Beim Barré liegt der Zeigefinger flach über mehreren Saiten in einem Bund. Er übernimmt die Rolle des Sattels, und die anderen Finger bauen den Griff davor auf.'),
-      L('It is position, not strength: close behind the fret wire, rolled a little onto the bony edge of the finger, thumb behind the neck opposite it, elbow in.', 'Es ist eine Frage der Haltung, nicht der Kraft: dicht hinter dem Bundstäbchen, ein wenig auf die knochige Kante des Fingers gerollt, der Daumen hinter dem Hals gegenüber, der Ellbogen nah am Körper.'),
+      L('It is position, not strength: close behind the fret wire, rolled a little onto the bony edge of the finger, the thumb low behind the neck opposite it, the elbow near the body but not clamped.', 'Es ist eine Frage der Haltung, nicht der Kraft: dicht hinter dem Bundstäbchen, ein wenig auf die knochige Kante des Fingers gerollt, der Daumen tief hinter dem Hals gegenüber, der Ellbogen nah am Körper, aber nicht angeklemmt.'),
       L('Begin with the small shapes on three or four strings. A full barre takes weeks: a few tries a day do more than one long fight.', 'Fang mit den kleinen Griffen über drei oder vier Saiten an. Ein volles Barré braucht Wochen: Ein paar Versuche am Tag bringen mehr als ein langer Kampf.'),
       L('Check it string by string. Which string does not ring tells you what to shift.', 'Prüf es Saite für Saite. Welche Saite nicht klingt, sagt dir, was du verschieben musst.'),
     ],
@@ -665,6 +743,40 @@ const INSTRUMENT_INTROS = (): Intro[] => [
   },
 ];
 
+/**
+ * What each page can show in motion, by the name its button carries (the pictures themselves: ui/handlist.ts); the code
+ * that draws it is fetched when it is asked for. The examples are those of the pages: C, E minor, the barre of F sharp minor.
+ */
+const HANDS: Record<string, () => HandView[]> = {
+  hold: () => [SHOW.neck(), SHOW.letGo(), SHOW.sit()],
+  tune: () => [SHOW.peg()],
+  chord: () => chordViews('Em', false),
+  diagram: () => [SHOW.map()],
+  press: () => [SHOW.wire(), SHOW.dead(), SHOW.thumb()],
+  strum: () => [SHOW.downs(), SHOW.pick()],
+  patterns: () => [SHOW.restOnTwo(), SHOW.classic()],
+  mute: () => [SHOW.palm(), SHOW.chuck(), SHOW.damp()],
+  pluck: () => [SHOW.fingers(), SHOW.pluck(), SHOW.alternate()],
+  slur: () => [SHOW.hammer(), SHOW.pull(), SHOW.inChord()],
+  bend: () => [SHOW.slide(), SHOW.bend(), SHOW.vibrato()],
+  riff: () => [SHOW.shift()],
+  power: () => [SHOW.power()],
+  pent: () => [SHOW.box()],
+  barre: () => [SHOW.barre('F#m')],
+  'p-sit': () => [SHOW.bench(), SHOW.curve()],
+  'p-joined': () => [SHOW.joined(), SHOW.gap(), SHOW.smear()],
+  'p-chord': () => chordViews('C', true),
+  'p-play': () => [...chordViews('C', true), ...chordViews('G', true)],
+  'p-move': () => [SHOW.near(), SHOW.position()],
+  'p-black': () => [SHOW.black()],
+  'p-thumb': () => [SHOW.under(), SHOW.over()],
+  'p-broken': () => [SHOW.broken()],
+  'p-hands': () => [SHOW.roots()],
+  'p-together': () => [SHOW.together()],
+};
+/** What a page of the handbook can show in motion; empty where there is nothing to move. */
+export const handsOf = (id: string): HandView[] => HANDS[id]?.() ?? [];
+
 const skipAll = (): boolean => {
   const q = new URLSearchParams(location.search);
   return q.has('autostart') && !q.has('intros');
@@ -682,14 +794,20 @@ export function showIntros(root: HTMLElement, ids: string[], done: () => void, r
   let heard = 0;
   let stopHear: () => void = () => undefined;
   root.innerHTML = `<header class="top"><div><a class="btn quiet" id="quit" href="${again ? '#/basics' : '#/'}">${icon(railHtml ? 'x' : 'left')}${quitLabel}</a></div><div class="c">${railHtml || (again ? '' : `<b>${L('Basics', 'Grundlagen')}</b>`)}</div><div class="r">${micMeter()}</div></header>
-    <div class="stage"><div class="two intro"><svg class="fit" id="art" viewBox="0 0 520 380" role="img"></svg>
+    <div class="stage"><div class="two intro" id="intro"><div class="introart"><svg class="fit" id="art" viewBox="0 0 520 380" role="img"></svg></div>
       <div><p class="eyebrow" id="eb"></p><h1 id="h1"></h1><ul class="points" id="pts"></ul><p class="tip" id="try" hidden></p></div></div><p class="auto">${again ? L('The app listens while you try; nothing is measured. The handbook is at the top left.', 'Die App hört zu, während du es ausprobierst; gemessen wird nichts. Das Handbuch erreichst du oben links.') : L('Shown once. You find all of these again under Learn, in the handbook.', 'Wird nur einmal gezeigt. Unter Lernen, im Handbuch, findest du sie alle wieder.')}</p></div>${practiceBar()}
     <footer class="bar"><div class="grp"><button class="btn" id="back">${icon('left')}${L('Back', 'Zurück')} <kbd>←</kbd></button><button class="btn primary" id="ok"><span id="oklbl">${L('Got it', 'Verstanden')}</span> <kbd>${L('Space', 'Leertaste')}</kbd></button></div></footer>`;
   const bar = root.querySelector<HTMLElement>('.practice');
+  /** the moving pictures of the page on show, under its drawing until one is asked for */
+  let hands: HandPlace | null = null;
 
   function draw(): void {
     const p = pages[at];
     stopHear();
+    hands?.close();
+    $('#intro', root).removeAttribute('data-hand');
+    const views = handsOf(p.id);
+    hands = views.length ? handPlace($('#art', root), views, { key: 'D', onOpen: (on) => $('#intro', root).toggleAttribute('data-hand', on) }) : null;
     heard = 0;
     $('#art', root).innerHTML = p.art();
     $('#art', root).setAttribute('aria-label', L(`Picture: ${p.title}`, `Bild: ${p.title}`));
@@ -795,13 +913,14 @@ export function showIntros(root: HTMLElement, ids: string[], done: () => void, r
       draw();
     }
   };
-  const stopKeys = keys({ ' ': next, Enter: next, ArrowRight: next, ArrowLeft: back });
+  const stopKeys = keys({ ' ': next, Enter: next, ArrowRight: next, ArrowLeft: back, d: () => hands?.show() });
   let cleaned = false;
   function cleanup(): void {
     if (cleaned) return;
     cleaned = true;
     stopHear();
     stopKeys();
+    hands?.close();
     setSimTarget(null);
     if (mode) document.body.dataset.mode = mode;
   }
@@ -851,13 +970,13 @@ function baseIntros(name: string, params: string[]): string[] {
   if (name === 'piano') {
     // what this piece asks for beyond five fingers on white keys
     const piece = findPiece(params[0]);
-    const extra = [...(piece.hands ? [piece.phrases.some((ph) => ph.some((n) => n.bass)) ? 'p-together' : 'p-hands'] : []), ...(store.settings.notation === 'staff' ? ['p-staff'] : [])];
+    const extra = [...(piece.hands ? [piece.phrases.some((ph) => ph.some((n) => n.bass)) ? 'p-together' : 'p-hands'] : []), ...(store.settings.pianoView === 'staff' ? ['p-staff'] : [])];
     const notes = piece.phrases.flat();
     const crossing = notes.some((n, i) => i > 0 && !!n.fg && !!notes[i - 1].fg && ((n.midi > notes[i - 1].midi && n.fg === 1 && notes[i - 1].fg! > 1) || (n.midi < notes[i - 1].midi && notes[i - 1].fg === 1 && n.fg > 1)));
     const black = notes.some((n) => (n.chord ? pianoChord(n.chord).midis.some(isBlackKey) : isBlackKey(n.midi)));
-    return ['p-sit', 'p-keys', 'p-notes', ...(piece.kind === 'chords' ? ['p-figure'] : []), ...(piece.kind === 'broken' ? ['p-figure', 'p-broken'] : []), ...(black ? ['p-black'] : []), ...(crossing ? ['p-thumb'] : []), ...extra];
+    return ['p-sit', 'p-keys', store.settings.pianoView === 'falling' ? 'p-fall' : 'p-notes', ...(piece.kind === 'chords' ? ['p-figure'] : []), ...(piece.kind === 'broken' ? ['p-figure', 'p-broken'] : []), ...(black ? ['p-black'] : []), ...(crossing ? ['p-thumb'] : []), ...extra];
   }
-  if (name === 'run') return params[0] === 'changes' ? ['strum', 'mute'] : params[0] === 'fingers' ? ['tab', 'mute'] : params[0] === 'keys' || params[0] === 'piece' ? ['p-sit', 'p-keys'] : ['mute'];
+  if (name === 'run') return params[0] === 'changes' ? ['strum', 'mute'] : params[0] === 'fingers' ? ['tab', 'mute'] : params[0] === 'keys' || params[0] === 'piece' ? ['p-sit', 'p-keys', ...(store.settings.pianoView === 'falling' ? ['p-fall'] : [])] : ['mute'];
   if (name === 'song') {
     const song = findSong(params[0]);
     if (song.id.startsWith('riff-')) return ['tab', 'riff'];
@@ -900,15 +1019,15 @@ const CHAPTERS = (): Record<Instrument, Chapter[]> => ({
     { title: L('First things', 'Am Anfang'), about: L('The guitar in your hands, in tune, and the beat.', 'Die Gitarre in deinen Händen, gestimmt, und der Schlag.'), ids: ['hold', 'tune', 'count'] },
     { title: L('Chords', 'Akkorde'), about: L('What they are, how their pictures are read, how to press.', 'Was sie sind, wie du ihre Griffbilder liest, wie du die Saiten drückst.'), ids: ['chord', 'diagram', 'press'] },
     { title: L('The strumming hand', 'Die Anschlagshand'), about: L('One stroke, then patterns, and how to stop the strings.', 'Ein Anschlag, dann Muster, und wie du die Saiten abdämpfst.'), ids: ['strum', 'patterns', 'mute'] },
-    { title: L('Single notes', 'Einzelne Töne'), about: L('Plucking, reading tab, and notes that are not plucked.', 'Zupfen, Tabulatur lesen, und Töne, die nicht gezupft werden.'), ids: ['pluck', 'tab', 'slur'] },
+    { title: L('Single notes', 'Einzelne Töne'), about: L('Plucking, reading tab, notes that are not plucked, and notes that move.', 'Zupfen, Tabulatur lesen, Töne, die nicht gezupft werden, und Töne, die wandern.'), ids: ['pluck', 'tab', 'slur', 'bend'] },
     { title: L('Riffs, power chords, the pentatonic', 'Riffs, Powerchords, Pentatonik'), about: L('Single-note lines on the low strings, the chords of rock, and the scale of solos.', 'Einzeltonlinien auf den tiefen Saiten, die Akkorde des Rock und die Tonleiter der Soli.'), ids: ['riff', 'power', 'pent'] },
     { title: L('By ear', 'Nach Gehör'), about: L('Hearing first, then playing: without the tab.', 'Erst hören, dann spielen: ohne die Tabulatur.'), ids: ['ear'] },
     { title: L('For later', 'Für später'), about: L('The barre: a matter of weeks, never of one evening.', 'Das Barré: eine Sache von Wochen, nie von einem Abend.'), ids: ['barre'] },
     { title: L('Looking after the hands', 'Die Hände pflegen'), about: L('Sore fingertips, and practising in the head while they rest.', 'Wunde Fingerkuppen, und Üben im Kopf, während sie ruhen.'), ids: ['rest'] },
   ],
   piano: [
-    { title: L('At the piano', 'Am Klavier'), about: L('How to sit, and where the keys are.', 'Wie du sitzt, und wo die Tasten liegen.'), ids: ['p-sit', 'p-keys'] },
-    { title: L('Reading and counting', 'Lesen und Zählen'), about: L('The strip the notes are written on, the staff, and the beat.', 'Der Streifen, auf dem die Noten stehen, die Notenzeile, und der Schlag.'), ids: ['p-notes', 'p-staff', 'count'] },
+    { title: L('At the piano', 'Am Klavier'), about: L('How to sit, where the keys are, and how one note joins the next.', 'Wie du sitzt, wo die Tasten liegen, und wie ein Ton in den nächsten übergeht.'), ids: ['p-sit', 'p-keys', 'p-joined'] },
+    { title: L('Reading and counting', 'Lesen und Zählen'), about: L('The three ways the notes are shown, and the beat.', 'Die drei Arten, wie die Noten gezeigt werden, und der Schlag.'), ids: ['p-fall', 'p-notes', 'p-staff', 'count'] },
     { title: L('Chords', 'Akkorde'), about: L('What they are, how they are shown, how to strike and how to move.', 'Was sie sind, wie sie gezeigt werden, wie du sie anschlägst und wechselst.'), ids: ['p-chord', 'p-figure', 'p-play', 'p-move'] },
     { title: L('Beyond five fingers', 'Über fünf Finger hinaus'), about: L('Black keys, the thumb passing under, chords broken into keys.', 'Schwarze Tasten, der Daumenuntersatz, Akkorde in einzelne Tasten gebrochen.'), ids: ['p-black', 'p-thumb', 'p-broken'] },
     { title: L('By ear', 'Nach Gehör'), about: L('Hearing first, then playing: without the notes.', 'Erst hören, dann spielen: ohne die Noten.'), ids: ['ear'] },
@@ -943,10 +1062,13 @@ const COMES_UP = (): Record<string, string> => ({
   pluck: L('before the first song with a picking pattern', 'vor dem ersten Song mit einem Zupfmuster'),
   tab: L('before the first song and the finger gym', 'vor dem ersten Song und dem Fingertraining'),
   slur: L('before the hammer-on and pull-off exercise (Tools)', 'vor der Übung zu Hammer-on und Pull-off (Werkzeuge)'),
+  bend: L('nowhere by itself: read it once single notes ring clean', 'nirgends von selbst: Lies es, wenn einzelne Töne sauber klingen'),
   barre: L('before the first barre chord in the chord check', 'vor dem ersten Barréakkord im Akkord-Check'),
   'p-sit': L('before the first piece and the first game', 'vor dem ersten Stück und dem ersten Spiel'),
   'p-keys': L('before the first piece, and when the app is matched to the piano', 'vor dem ersten Stück, und wenn die App auf das Klavier eingestimmt wird'),
-  'p-notes': L('before the first piece', 'vor dem ersten Stück'),
+  'p-fall': L('before the first piece, or the finger gym', 'vor dem ersten Stück oder dem Fingertraining'),
+  'p-notes': L('before the first piece, when the notes are shown as blocks', 'vor dem ersten Stück, wenn die Noten als Blöcke gezeigt werden'),
+  'p-joined': L('nowhere by itself: read it once the first phrase sits', 'nirgends von selbst: Lies es, wenn die erste Phrase sitzt'),
   'p-chord': L('before the first chord check on the piano', 'vor dem ersten Akkord-Check am Klavier'),
   'p-figure': L('before the first chord check, and the first piece of chords', 'vor dem ersten Akkord-Check und dem ersten Stück aus Akkorden'),
   'p-play': L('before the first chord check, the chord changes and Stepping stones', 'vor dem ersten Akkord-Check, den Akkordwechseln und dem Spiel Trittsteine'),
@@ -977,6 +1099,8 @@ export const basics: Screen = (root, [id, how]) => {
   const read = (k: string): boolean => !!store.progress['seen:' + k];
   const intro = (k: string): Intro => INTROS().find((i) => i.id === k)!;
   let open = known(id) ? id : (pages.find((k) => !read(k)) ?? pages[0]);
+  /** the moving pictures of the open page */
+  let hands: HandPlace | null = null;
 
   root.innerHTML = `<div class="page book">
     <div class="bookhead">
@@ -1022,6 +1146,11 @@ export const basics: Screen = (root, [id, how]) => {
           ${next ? `<button class="btn primary" id="next"><span><small>${L('Next', 'Weiter')}</small>${esc(intro(next).title)}</span> <kbd>→</kbd></button>` : `<a class="btn primary" id="next" href="#/"><span><small>${L('That was the last page', 'Das war die letzte Seite')}</small>${L("To today's session", 'Zur heutigen Session')}</span>${icon('right')}</a>`}
         </div>
       </div>`;
+    hands?.close();
+    const leaf = $('#leaf', root);
+    leaf.removeAttribute('data-hand');
+    const views = handsOf(open);
+    hands = views.length ? handPlace($('.pic svg', leaf), views, { key: 'D', onOpen: (on) => leaf.toggleAttribute('data-hand', on) }) : null;
     $$('[data-page]', root).forEach(
       (el) =>
         (el.onclick = (e) => {
@@ -1066,7 +1195,8 @@ export const basics: Screen = (root, [id, how]) => {
   draw();
   // opened on a page by its address: the contents show where it is
   if (known(id)) root.querySelector<HTMLElement>('#toc a[aria-current]')?.scrollIntoView({ block: 'nearest' });
-  return keys({
+  const stopKeys = keys({
+    d: () => hands?.show(),
     ArrowRight: forward,
     ' ': forward,
     Enter: forward,
@@ -1075,4 +1205,8 @@ export const basics: Screen = (root, [id, how]) => {
       if (n > 0) turn(pages[n - 1]);
     },
   });
+  return () => {
+    hands?.close();
+    stopKeys();
+  };
 };

@@ -13,6 +13,7 @@ import { L } from '../core/i18n';
 import type { Song } from './content';
 import { picked, strummed, tune } from './songwriting';
 import { PUBLIC_SONGBOOK } from './songbook';
+import { nameIn } from './titles';
 import { CHORDS } from './theory';
 
 /** The app's own: an exercise, with a title in the language shown. */
@@ -56,7 +57,7 @@ export function powerVersion(song: Song): Song | null {
   const text = song.bars.map((b) => [...new Set(b.notes.map((n) => n.strum ?? b.chord).filter((c): c is string => !!c))].map((c) => powerOf(c)!).join(',')).join(' ');
   const s = strummed(`${song.id}-power`, '', song.by ?? '', Math.min(bpm, 100), 'chug', `[All] ${text}`);
   const out: Song = { ...s, of: undefined, guitarOnly: true };
-  Object.defineProperty(out, 'title', { get: () => L(`${song.title} (power chords)`, `${song.title} (Powerchords)`), enumerable: true, configurable: true });
+  Object.defineProperty(out, 'title', { get: () => L(`${nameIn(song.id, song.title)} (power chords)`, `${nameIn(song.id, song.title)} (Powerchords)`), enumerable: true, configurable: true });
   return out;
 }
 

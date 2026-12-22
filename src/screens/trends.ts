@@ -9,7 +9,7 @@ import { dayMonth, L, num } from '../core/i18n';
 import { KINDS, kindOf } from '../core/skills';
 import { store, type Instrument } from '../core/store';
 import { skillLabel } from '../music/labels';
-import { repertoire } from '../music/review';
+import { shelfSaid } from '../music/review';
 import { $$, esc, type Screen } from '../ui/dom';
 import { progressTabs } from './repertoire';
 import { instrumentOf } from './session';
@@ -126,7 +126,8 @@ export const trendsPage: Screen = (root) => {
   const inst = store.settings.instrument;
   const now = Date.now();
   const w = weekStats(inst, now);
-  const rep = repertoire(inst, now).length;
+  // the shelf as it is counted everywhere: "5 songs you can play whole", the number large
+  const rep = shelfSaid(inst);
   // the skills of this instrument measured on most days, at least three
   const tracked = Object.entries(store.skills.data)
     .filter(([key, r]) => instrumentOf(key) === inst && (r.h?.length ?? 0) >= 3)
@@ -136,7 +137,7 @@ export const trendsPage: Screen = (root) => {
     [L('This week', 'Diese Woche'), L(`${w.days} of ${w.goal} days`, `${w.days} von ${w.goal} Tagen`), w.days >= w.goal ? L('the goal is reached', 'das Ziel ist erreicht') : L(`${w.goal - w.days} more to the goal`, `noch ${w.goal - w.days} bis zum Ziel`)],
     [L('Played this week', 'Gespielt diese Woche'), L(`${num(w.minutes)} min`, `${num(w.minutes)} Min.`), L('while a lesson, a game or a tool was open', 'während eine Lektion, ein Spiel oder ein Werkzeug offen war')],
     [L('New best values', 'Neue Bestwerte'), String(w.bests), L('this week, on this instrument', 'diese Woche, auf diesem Instrument')],
-    [L('In your repertoire', 'Im Repertoire'), String(rep), L('played clean all through', 'ganz sauber gespielt')],
+    [L('In your repertoire', 'Im Repertoire'), rep ? rep.split(' ')[0] : '0', rep ? rep.slice(rep.indexOf(' ') + 1) : L('played whole at full speed', 'ganz im vollen Tempo gespielt')],
   ];
   root.innerHTML = `<div class="page">
     ${progressTabs('trends')}

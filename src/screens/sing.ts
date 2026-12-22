@@ -12,7 +12,7 @@ import { TEMPOS } from '../core/playalong';
 import { centsOff, fitTo, heldRange, Hold, median, PITCH_LAG, steadiness, type Frame } from '../core/singing';
 import { store } from '../core/store';
 import { noteTimes } from '../music/content';
-import { enlist, REVIEW_DAYS, reviewed, reviewKey, reviewLines } from '../music/review';
+import { FIRST_WHOLE, REVIEW_DAYS, reviewed, reviewKey, reviewLines, shelve, visitWhole } from '../music/review';
 import { LYRICS, shown, sungWords } from '../music/lyrics';
 import { secondVoice } from '../music/harmony';
 import { saveTake, TAKE_MAX } from '../core/takes';
@@ -21,7 +21,9 @@ import { findSongToSing, sungPhraseKey, type SongToSing } from '../music/voicebo
 import { $, cap, esc, hear, icon, keys, later, stopTimer, voiceEars, type Screen, type SessionCtx } from '../ui/dom';
 import { Lane, type LaneLook, type LaneNote } from '../ui/lane';
 import { setSimTarget } from '../ui/practice';
-import { frame, levelNews, nextStep } from './frame';
+import { frame, levelNews, nextStep, playButton } from './frame';
+import { byLine } from '../music/labels';
+import { bindWordSwitch, wordSwitch } from './wordswitch';
 
 export { voiceEars };
 
@@ -624,12 +626,18 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
   const tol = store.settings.voiceTol;
   let line = Math.min(n - 1, store.progress[song.id] ?? 0);
   const level = (k: number): number => store.skills.level(sungPhraseKey(song, k));
-  /** a visit to an old song: two phrases from cold at full speed; after one that slipped, with the click at 85% */
-  let review: { lines: number[]; relearn: boolean } | null = rung === 'review' ? { lines: reviewLines('voice', song.id), relearn: !!store.reviews[reviewKey('voice', song.id)]?.relearn } : null;
+  /**
+   * A visit to an old song: two phrases from cold at full speed; after one that slipped, with the click at 85%.
+   * One that was never sung whole is sung whole: first at 85%, and if that holds once more at full speed.
+   */
+  let review: { lines: number[]; relearn: boolean; whole: boolean; at?: number } | null =
+    rung !== 'review' ? null : visitWhole('voice', song.id) ? { lines: lines.map((_, k) => k), relearn: false, whole: true, at: FIRST_WHOLE } : { lines: reviewLines('voice', song.id), relearn: !!store.reviews[reviewKey('voice', song.id)]?.relearn, whole: false };
   if (review) line = review.lines[0];
   let stage = review ? (review.relearn ? 1 : 2) : rung === '1' ? 0 : rung === '2' ? 1 : rung === '3' ? 2 : level(line) < 1 ? 0 : lines.every((_, k) => level(k) >= 3) ? 2 : 1;
+  // the whole song starts at its first phrase; the arrows choose a later one
+  if (stage === 2 && !review) line = 0;
   let tempo = review?.relearn ? 85 : stage === 1 ? (TEMPOS.find((t) => t >= 50 && t > (store.skills.get(sungPhraseKey(song, line))?.best ?? 0)) ?? 100) : 50;
-  let mode: { stop: () => void; frame: (f: Frame) => void; onset: (t: number) => void; toggle: () => void } | null = null;
+  let mode: { stop: () => void; frame: (f: Frame) => void; onset: (t: number) => void; toggle: () => void; reword: () => void } | null = null;
   let linesDone = 0;
   /**
    * In a session a phrase is sung until it sits (at most a few tries), then the next one that does not sit;
@@ -660,7 +668,7 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
   root.innerHTML = frame(
     '',
     `<div class="head">
-       <div class="say"><p class="eyebrow" id="eb"></p><h1 id="h1" aria-live="polite"></h1><p class="sub" id="sub"></p></div>
+       <div class="say"><p class="eyebrow" id="eb"></p><h1 id="h1" aria-live="polite"></h1><p class="sub" id="sub"></p></div>${wordSwitch(song.id)}
      </div>
      <canvas class="lane" id="lane" role="img" aria-label="${L('Pitch lane, read left to right: each bar is a note to sing, higher bars are higher notes; the line is your voice', 'Tonhöhen-Spur, von links nach rechts zu lesen: jeder Balken ist ein Ton zum Singen, höhere Balken sind höhere Töne; die Linie ist deine Stimme')}"></canvas>
      <div class="foot"><p class="fbk info" id="fbk"></p><p class="legend">${LYRICS[song.id] ? L('Sing the words, or on “la”. Any octave counts.', 'Sing den Text oder auf „la“. Jede Oktave zählt.') : L('No words: sing the names of the notes, do re mi (a tune in minor sits on la), or on “la”. Any octave counts.', 'Ohne Text: Sing die Namen der Töne, do re mi (eine Melodie in Moll steht auf la), oder auf „la“. Jede Oktave zählt.')}</p></div>`,
@@ -683,7 +691,7 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
     el.innerHTML = html;
   };
   const where = (li: number): void => {
-    $('#where', root).innerHTML = `<b>${esc(song.title)}</b>${song.by ? ` · ${esc(song.by)}` : ''} · ${L(`phrase ${li + 1} of ${n}`, `Phrase ${li + 1} von ${n}`)}`;
+    $('#where', root).innerHTML = `<b>${esc(song.title)}</b>${song.by ? ` · ${esc(byLine(song.by))}` : ''} · ${L(`phrase ${li + 1} of ${n}`, `Phrase ${li + 1} von ${n}`)}`;
   };
 
   /** "Hear it": the line sung by the app, a little slower than full speed. */
@@ -791,6 +799,7 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
     return {
       stop: () => stopTimer(timer),
       toggle: () => undefined,
+      reword: draw,
       onset: () => {
         fresh = true;
       },
@@ -839,8 +848,10 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
   let clickTo = -1;
   /** Rungs 2 and 3: with the click. A note counts when the voice lay on it for most of its length. */
   function clickMode(): typeof mode {
-    const whole = stage === 2 && !review;
-    if (stage === 2) tempo = 100;
+    const whole = stage === 2 && (!review || review.whole);
+    if (stage === 2) tempo = review?.at ?? 100;
+    /** the song has just gone on the shelf, in a session: nothing moves on by itself, Space goes to the next step */
+    let rests = false;
     const idxs = review ? review.lines : whole ? lines.map((_, i) => i).slice(line) : [line];
     // the lines one after the other, as one
     let u0 = 0;
@@ -872,6 +883,7 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
 
     function begin(): void {
       cancel();
+      if (stage === 2) tempo = review?.at ?? 100;
       unit = (song.noteDur * 100) / tempo;
       const beat = song.beat * unit;
       const start = engine.now() + 0.5;
@@ -895,8 +907,8 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
       state.fill('up');
       running = true;
       $('#tempo', root).textContent = `${tempo}%`;
-      $('#pause span', root).textContent = L('Pause', 'Pause');
-      say('info', review ? L('An old song, from cold: two phrases, no run-up. Whatever comes out is fine; it shows what has stayed.', 'Ein alter Song, aus dem Stand: zwei Phrasen, ohne Anlauf. Was herauskommt, ist in Ordnung; es zeigt, was geblieben ist.') : whole ? L('Sing each note as the line reaches it, from here to the end.', 'Sing jeden Ton, wenn die Linie ihn erreicht, von hier bis zum Ende.') : L('Sing each note as the line reaches it.', 'Sing jeden Ton, wenn die Linie ihn erreicht.'));
+      playButton(root, 'runs');
+      say('info', review?.whole ? L('An old song, all of it this time: it was never sung from start to end here.', 'Ein alter Song, diesmal ganz: Von Anfang bis Ende wurde er hier noch nie gesungen.') : review ? L('An old song, from cold: two phrases, no run-up. Whatever comes out is fine; it shows what has stayed.', 'Ein alter Song, aus dem Stand: zwei Phrasen, ohne Anlauf. Was herauskommt, ist in Ordnung; es zeigt, was geblieben ist.') : whole ? L('Sing each note as the line reaches it, from here to the end.', 'Sing jeden Ton, wenn die Linie ihn erreicht, von hier bis zum Ende.') : L('Sing each note as the line reaches it.', 'Sing jeden Ton, wenn die Linie ihn erreicht.'));
       raf = requestAnimationFrame(tick);
     }
     function cancel(): void {
@@ -922,6 +934,12 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
       const off = Math.abs(median(inside.map((f) => centsOff(f.midi, nt.midi))));
       return off <= tol ? 'done' : off <= 2 * tol ? 'close' : 'miss';
     }
+    /** where the picture was last drawn, for drawing it again as it stands */
+    let drawn: [number, number] = [-1, 0];
+    function paint(cur: number, u: number): void {
+      drawn = [cur, u];
+      lane.draw({ look: (i) => (state[i] === 'up' ? (i === cur ? 'cur' : 'up') : state[i]), at: u, trail, voice: voice === null ? null : lane.fold(voice), tol, hide: (i) => help >= 2 && state[i] === 'up' && i > 0, blind: help >= 2 });
+    }
     function tick(): void {
       raf = requestAnimationFrame(tick);
       const now = engine.now();
@@ -933,12 +951,12 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
       const cur = notes.findIndex((nt) => u < nt.at + nt.len);
       const li = cur >= 0 ? notes[cur].line : idxs[idxs.length - 1];
       where(li);
-      $('#eb', root).textContent = `${ctx ? `${ctx.label} · ${song.title} · ` : ''}${review ? L(`Sung again from cold · phrases ${idxs.map((x) => x + 1).join(' and ')} · ${tempo}%`, `Wiederholen aus dem Stand · Phrasen ${idxs.map((x) => x + 1).join(' und ')} · ${tempo}%`) : whole ? L('Full speed, to the end', 'Volles Tempo, bis zum Ende') : L(`Phrase ${line + 1} of ${n} · with the click at ${tempo}%`, `Phrase ${line + 1} von ${n} · mit Klick bei ${tempo}%`)}`;
+      $('#eb', root).textContent = `${ctx ? `${ctx.label} · ${song.title} · ` : ''}${review?.whole ? L(`Sung again from cold · all of it · ${tempo}%`, `Wiederholen aus dem Stand · alles · ${tempo}%`) : review ? L(`Sung again from cold · phrases ${idxs.map((x) => x + 1).join(' and ')} · ${tempo}%`, `Wiederholen aus dem Stand · Phrasen ${idxs.map((x) => x + 1).join(' und ')} · ${tempo}%`) : whole ? L('Full speed, to the end', 'Volles Tempo, bis zum Ende') : L(`Phrase ${line + 1} of ${n} · with the click at ${tempo}%`, `Phrase ${line + 1} von ${n} · mit Klick bei ${tempo}%`)}`;
       $('#h1', root).innerHTML = u < 0 ? L(`Get ready: <em>${Math.min(count, Math.ceil(-u / song.beat))}</em>`, `Mach dich bereit: <em>${Math.min(count, Math.ceil(-u / song.beat))}</em>`) : cur >= 0 ? `<em>${noteName(notes[cur].midi)}</em>` : '';
       $('#sub', root).textContent = '';
       voiceSim(cur >= 0 && u > notes[cur].at - 0.2 ? notes[cur].midi : null);
       root.dataset.step = String(notes.filter((nt) => now >= t0 + nt.at * unit).length - 1);
-      lane.draw({ look: (i) => (state[i] === 'up' ? (i === cur ? 'cur' : 'up') : state[i]), at: u, trail, voice: voice === null ? null : lane.fold(voice), tol, hide: (i) => help >= 2 && state[i] === 'up' && i > 0, blind: help >= 2 });
+      paint(cur, u);
       if (now > t0 + units * unit + latency + 0.3 && state.every((s) => s !== 'up')) done();
     }
     function done(): void {
@@ -968,19 +986,26 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
         if (mine.every((i) => state[i] === 'done')) changes.push(store.skills.record(sungPhraseKey(song, li), tempo, now));
       }
       const clean = hits === notes.length;
+      /** a whole song, or a visit, is judged as a run: nine notes of ten on pitch */
+      const held = hits >= Math.ceil(0.9 * notes.length);
+      const shelf = whole && held && idxs[0] === 0 && !harmony && tempo >= 100;
+      rests = !!ctx && shelf;
       let then: string;
       let leave = false;
       const visit = !!review;
-      if (review) {
-        then = reviewed('voice', song.id, clean);
-        leave = !!ctx;
+      if (review?.whole && held && !shelf) {
+        review.at = 100;
+        then = L('The whole song holds. One more go at full speed: press Space when you are ready.', 'Der ganze Song hält. Noch ein Durchgang im vollen Tempo: Drück die Leertaste, wenn du bereit bist.');
+      } else if (review) {
+        then = reviewed('voice', song.id, held, now, review.whole);
+        leave = !!ctx && !rests;
         review = null;
       } else if (whole) {
         store.progress[song.id] = 0;
         wholeTakes++;
         // in a session a take that was not clean gets a second go, then it is tomorrow's
-        leave = !!ctx && (clean || wholeTakes >= 2);
-        then = clean ? L('That is the whole song at full speed.', 'Das war der ganze Song im vollen Tempo.') : leave ? L('The next go is tomorrow.', 'Der nächste Versuch ist morgen.') : ctx ? L('One more go: press Space when you are ready.', 'Noch ein Versuch: Drück die Leertaste, wenn du bereit bist.') : L('Press R or Space to sing it again.', 'Drück R oder die Leertaste, um ihn nochmal zu singen.');
+        leave = !!ctx && !shelf && wholeTakes >= 2;
+        then = shelf ? L('That is the whole song at full speed.', 'Das war der ganze Song im vollen Tempo.') : leave ? L('The next go is tomorrow.', 'Der nächste Versuch ist morgen.') : ctx ? L('One more go: press Space when you are ready.', 'Noch ein Versuch: Drück die Leertaste, wenn du bereit bist.') : L('Press R or Space to sing it again.', 'Drück R oder die Leertaste, um ihn nochmal zu singen.');
       } else if (clean) {
         linesDone++;
         clickTries.n = 0;
@@ -1014,19 +1039,25 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
           }
         }
       }
-      if (enlist('voice', song.id)) then += L(` New in your repertoire: it comes back in ${REVIEW_DAYS[0]} days, from cold.`, ` Neu in deinem Repertoire: Er kommt in ${REVIEW_DAYS[0]} Tagen wieder, aus dem Stand.`);
+      if (shelf && shelve('voice', song.id, now)) then += L(` New in your repertoire: it comes back in ${REVIEW_DAYS[0]} days, from cold.`, ` Neu in deinem Repertoire: Er kommt in ${REVIEW_DAYS[0]} Tagen wieder, aus dem Stand.`);
       store.save();
       const near = close ? L(` ${close} close (amber): nearly there.`, ` ${close} knapp daneben (gelb): fast.`) : '';
       say(clean ? 'good' : 'info', `${clean ? icon('check') : ''}${L(`${hits} of ${notes.length} notes on pitch at ${tempo}%.`, `${hits} von ${notes.length} Tönen getroffen bei ${tempo}%.`)}${near}${levelNews(changes)} ${then}`);
       $('#h1', root).textContent = clean ? L('Clean.', 'Sauber.') : L(`${hits} of ${notes.length}.`, `${hits} von ${notes.length}.`);
-      if (leave) timer = later(3200, ctx!.next, ctx!.after);
-      else if (visit) $('#pause span', root).textContent = L('Play', 'Start');
+      if (rests) {
+        $('#pause', root).hidden = true;
+        const next = $('#nextstep', root);
+        next.classList.add('primary');
+        if (!next.querySelector('kbd')) next.insertAdjacentHTML('beforeend', ` <kbd>${L('Space', 'Leertaste')}</kbd>`);
+        next.scrollIntoView({ block: 'nearest', inline: 'center' });
+      } else if (leave) timer = later(3200, ctx!.next, ctx!.after);
+      else if (visit) playButton(root, review ? 'waits' : 'idle', 'Start');
       else if (!whole) {
         // in a session the next phrase is the next one not yet clean; outside it, simply the next
         const to = clickTo >= 0 ? clickTo : clean ? line + 1 : line;
         clickTo = -1;
         timer = later(2600, () => go(to), to === line ? L('the same phrase again', 'noch einmal dieselbe Phrase') : phraseNo(((to % n) + n) % n));
-      } else $('#pause span', root).textContent = L('Play', 'Start');
+      } else playButton(root, 'waits', 'Start');
     }
     begin();
     return {
@@ -1036,7 +1067,13 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
           cancel();
           $('#h1', root).textContent = L('Paused.', 'Pausiert.');
           $('#pause span', root).textContent = L('Play', 'Start');
-        } else begin();
+        } else if (rests) ctx!.next();
+        else begin();
+      },
+      reword: () => {
+        const words = idxs.flatMap((li) => lines[li].notes.map((nt) => nt.word));
+        notes.forEach((nt, i) => (nt.word = words[i]));
+        if (!running) paint(...drawn);
       },
       onset: () => undefined,
       frame: (f) => {
@@ -1050,6 +1087,10 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
   function setStage(s: number): void {
     mode?.stop();
     stage = s;
+    $('#pause', root).hidden = false;
+    $('#pause', root).classList.remove('primary');
+    root.querySelector('#nextstep')?.classList.remove('primary');
+    root.querySelector('#nextstep kbd')?.remove();
     RUNGS().forEach((_, i) => $('#st' + i, root).setAttribute('aria-pressed', String(i === s)));
     $('#st0s', root).textContent = L('waits for you', 'wartet auf dich');
     $('#st1s', root).textContent = L(`phrase by phrase, ${tempo}%`, `Phrase für Phrase, ${tempo}%`);
@@ -1062,8 +1103,16 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
     line = (li + n) % n;
     setStage(stage);
   }
+  /** R: the phrase once more; in a visit to all of an old song the visit. */
+  function onceMore(): void {
+    if (!review?.whole) return go(line);
+    engine.stopDemo();
+    setStage(stage);
+  }
   function pick(s: number): void {
     review = null;
+    // the whole song is sung from its first phrase; the arrows choose a later one to start at
+    if (s === 2) line = 0;
     setStage(s);
   }
   /** What the switches say. */
@@ -1109,7 +1158,7 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
   const stopKeys = keys({
     ArrowLeft: () => go(line - 1),
     ArrowRight: () => go(line + 1),
-    r: () => go(line),
+    r: onceMore,
     h: hearIt,
     '1': () => pick(0),
     '2': () => pick(1),
@@ -1123,7 +1172,7 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
   });
   $('#prev', root).onclick = () => go(line - 1);
   $('#next', root).onclick = () => go(line + 1);
-  $('#again', root).onclick = () => go(line);
+  $('#again', root).onclick = onceMore;
   $('#hearit', root).onclick = hearIt;
   $('#slower', root).onclick = () => setTempo(-1);
   $('#faster', root).onclick = () => setTempo(1);
@@ -1132,6 +1181,11 @@ export const singLesson: Screen = (root, [id, rung], ctx) => {
   if (ctx) $('#nextstep', root).onclick = ctx.next;
   $('#helpbtn', root).onclick = () => setHelp((help + 1) % 3);
   $('#harmbtn', root).onclick = toggleHarmony;
+  // the words in the other language, under the same notes: nothing starts or stops for them
+  bindWordSwitch(root, song.id, () => {
+    sungLines(song, shift).forEach((l, k) => l.notes.forEach((x, i) => (tune[k].notes[i].word = voiced[k].notes[i].word = x.word)));
+    mode?.reword();
+  });
   extras();
   setStage(stage);
   return () => {

@@ -10,17 +10,19 @@ import { dayOf } from '../core/days';
 import { L } from '../core/i18n';
 import { kindOf, type SkillRecord } from '../core/skills';
 import { store, type Instrument } from '../core/store';
-import { allPieces, allSongs, findSong, KEY_CHORDS, shapeOf, type Song } from '../music/content';
-import { chordKey, chordWeight, currentPiece, currentSong, currentSongToSing, finished, LEVELS, pieceProfile, piecesByDifficulty, readiness, songProfile, songsByDifficulty, type Profile } from '../music/difficulty';
+import { allPieces, allSongs, findSong, KEY_CHORDS, nextPattern, shapeOf, type Song } from '../music/content';
+import { roleSaid, songChoices, type Choice } from '../music/choices';
+import { formName, growing, playedTitle } from '../music/forms';
+import { chordKey, chordWeight, currentPiece, currentSong, currentSongToSing, finished, pairKey, songProfile } from '../music/difficulty';
 import { songsToSing, voiceProfile } from '../music/voicebook';
 import { holdTone, pitchMatch, rangeMeasured, singLesson, voiceRangeTest } from './sing';
-import { dueReviews, syncReviews } from '../music/review';
+import { dueReviews, everything, visitWhole } from '../music/review';
 import { LYRICS } from '../music/lyrics';
 import { OPEN_CHORDS } from '../music/path';
 import { chordName, CHORDS } from '../music/theory';
-import { $, esc, keys, stopAllLater, type Screen, type SessionCtx } from '../ui/dom';
+import { $, cap, esc, keys, stopAllLater, type Screen, type SessionCtx } from '../ui/dom';
 import { cleanStrings, skillLabel } from '../music/labels';
-import { describe, pieceMaterial, songMaterial, type Material } from '../music/material';
+import { pieceMaterial, songMaterial, type Material } from '../music/material';
 import { pianoLesson, songLesson } from './learn';
 import { chordCheck } from './chordcheck';
 import { hearFirst } from './songpage';
@@ -33,11 +35,15 @@ import { earTraining, motifSource } from './ear';
 import { weekLine } from './habit';
 import { strumTrainer } from './strum';
 import { groove } from './groove';
-import { nightRun } from './nightrun';
+import { groovePlan, nightRun } from './nightrun';
+import { freestyle } from './freestyle';
+import { dares } from './dares';
+import { grow } from './grow';
+import { SPOTS } from '../game/freestyle';
+import { FOCUS_KINDS, focusOn, noteEncore, noteFocus, notedEncore, noteWarmed, otherEncore, pickEncore, pickFocus, pickWarm, SHELF, warmedBefore, warmedOn, type EncoreCan, type EncoreTurn, type FocusKind } from '../game/turns';
 import { weekSummary } from './today';
-import { arcOf, lineParam, nextLabel, weekOf, type Arc } from '../music/week';
-import { pairKey } from '../music/difficulty';
-import { repertoire } from '../music/review';
+import { arcOf, beginWeek, describe, doneToday, lineParam, nextLabel, partsInTime, partsOfMaterial, resumeAt, weekOf, type Arc } from '../music/week';
+import { repertoire, reviewKey } from '../music/review';
 import { STRUM_PATTERNS, strumKey, strumPatternOf } from '../music/strums';
 
 
@@ -88,10 +94,7 @@ export function todaysKeyChords(now = Date.now()): string[] {
   return [...out, ...due, ...again].slice(0, 3);
 }
 
-export { dayOf };
-
-/** Has today's session on this instrument been taken to its end? */
-export const doneToday = (inst: Instrument, now = Date.now()): boolean => store.progress[`session:${inst}:done`] === dayOf(now);
+export { dayOf, doneToday, resumeAt, songChoices };
 
 /** Which instrument a skill belongs to, from its key: the piano's have "p." or are pieces of the piano book, the voice's are sung. */
 export function instrumentOf(key: string): Instrument {
@@ -102,20 +105,14 @@ export function instrumentOf(key: string): Instrument {
 }
 const PIANO_IDS = (): Set<string> => new Set(allPieces().map((p) => p.id));
 
-/** The step today's session was left at, counted from 0; 0 when it has not been begun today or is through. */
-export function resumeAt(inst: Instrument, now = Date.now()): number {
-  return store.progress[`session:${inst}:day`] === dayOf(now) ? (store.progress[`session:${inst}:step`] ?? 0) : 0;
-}
-
 /** The song or piece today's session works on. */
 export const currentId = (inst: Instrument): string => (inst === 'voice' ? currentSongToSing().id : inst === 'piano' ? currentPiece().id : currentSong().id);
 
-/** What a song to sing asks for, in a few words: as the guitar's songs and the piano's pieces are described. */
 /** The next songs as buttons, the one chosen pressed: the player picks, or leaves the app's proposal. */
-export function chooseRow(choices: { id: string; title: string; why: string }[], chosen: string): string {
+export function chooseRow(choices: Choice[], chosen: string): string {
   if (choices.length < 2) return '';
   return `<div class="choose" role="group" aria-label="${L('Choose the next song', 'Den nächsten Song wählen')}"><p class="k">${L('Or choose it yourself', 'Oder wähl ihn selbst')}</p><div class="cards3">${choices
-    .map((c) => `<button class="pick" data-choose="${esc(c.id)}" aria-pressed="${c.id === chosen}"><b>${esc(c.title)}</b><small>${esc(c.why)}</small></button>`)
+    .map((c, i) => `<button class="pick" data-choose="${esc(c.id)}" aria-pressed="${c.id === chosen}"><b>${esc(c.title)}</b><small>${esc(roleSaid(c, i))}</small><small>${esc(c.why)}</small></button>`)
     .join('')}</div></div>`;
 }
 
@@ -125,6 +122,8 @@ export function bindChoose(root: HTMLElement, inst: Instrument, then: (c: { id: 
     (b) =>
       (b.onclick = () => {
         store.current[inst] = b.dataset.choose!;
+        // a piece taken on #/week would keep its place before the one chosen here
+        delete store.weeks[inst];
         store.save();
         root.querySelectorAll('[data-choose]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
         then({ id: b.dataset.choose!, title: b.querySelector('b')?.textContent ?? '' });
@@ -135,38 +134,7 @@ export function bindChoose(root: HTMLElement, inst: Instrument, then: (c: { id: 
 /** Has work on this song begun: has any of its bars or phrases been measured? */
 export const begun = (id: string): boolean => Object.keys(store.skills.data).some((k) => k.startsWith(`bar:${id}:`));
 
-/**
- * The next songs to choose from: the easiest that is not finished (the one the app would take), and up to two
- * others near it, of another kind or ringing already, each with what it asks. Choosing between a few next
- * steps is part of what keeps a learner going; the app still proposes one.
- */
-export function songChoices(inst: Instrument, count = 3): { id: string; title: string; why: string }[] {
-  if (inst === 'voice') {
-    const order = songsToSing().filter((s) => !finished('voice', s.id));
-    const words = order.filter((s) => LYRICS[s.id]);
-    const picks = [order[0], words.find((s) => s !== order[0]), ...order.slice(1)].filter((s, i, a): s is (typeof order)[number] => !!s && a.indexOf(s) === i).slice(0, count);
-    return picks.map((s) => ({ id: s.id, title: s.title, why: [LEVELS[voiceProfile(s).level], LYRICS[s.id] ? L('with words', 'mit Text') : L('in solfège', 'in Solmisation')].join(' · ') }));
-  }
-  const piano = inst === 'piano';
-  const items = (piano ? piecesByDifficulty().filter((p) => !p.of) : songsByDifficulty().filter((s) => !s.exercise))
-    .filter((x) => !finished(inst, x.id))
-    .slice(0, 14)
-    .map((x) => ({ x, p: piano ? pieceProfile(x as never) : songProfile(x as never) }));
-  if (!items.length) return [];
-  const fresh = (p: Profile): string[] => (p.chords.length ? readiness(p).fresh : []);
-  const first = items[0];
-  const other = items.slice(1).find((it) => it.p.kind !== first.p.kind && fresh(it.p).length <= 1);
-  const rings = items.slice(1).find((it) => it !== other && it.p.chords.length > 0 && fresh(it.p).length === 0);
-  const picks = [first, other, rings, ...items.slice(1)].filter((it, i, a): it is (typeof items)[number] => !!it && a.indexOf(it) === i).slice(0, count);
-  const kindSaid = (k: string): string => ({ strummed: L('chords to strum', 'Akkorde zum Anschlagen'), picked: L('picking', 'Zupfen'), melody: L('a tune', 'eine Melodie'), chords: L('chords', 'Akkorde'), broken: L('broken chords', 'gebrochene Akkorde') })[k] ?? k;
-  const name = (c: string): string => (piano ? chordName(c, true) : shapeOf(c).name);
-  return picks.map(({ x, p }) => {
-    const f = fresh(p);
-    const ring = !p.chords.length ? '' : !f.length ? L('all its chords ring', 'alle Akkorde klingen schon') : f.length === 1 ? L(`one new chord: ${name(f[0])}`, `ein neuer Akkord: ${name(f[0])}`) : L(`${f.length} new chords`, `${f.length} neue Akkorde`);
-    return { id: x.id, title: x.title, why: [LEVELS[p.level], kindSaid(p.kind), ring].filter(Boolean).join(' · ') };
-  });
-}
-
+/** What a song to sing asks for, in a few words: as the guitar's songs and the piano's pieces are described. */
 export const describeSung = (id: string): string => {
   const s = songsToSing().find((x) => x.id === id) ?? currentSongToSing();
   const p = voiceProfile(s);
@@ -209,6 +177,10 @@ export interface Step {
   mode: 'learn' | 'nf';
   screen: Screen;
   params: string[];
+  /** which of its kind it is today, where a kind takes turns: the focus (a chord, a change ...), the encore (the night, Freestyle ...), the warm-up */
+  variant?: string;
+  /** the encore's turn, as it is written down when the session opens (game/turns.ts) */
+  turn?: EncoreTurn;
 }
 
 /**
@@ -216,7 +188,6 @@ export interface Step {
  * hands have warmed up on today's song, because what counts is what has stayed.
  */
 export function visitStep(inst: Instrument, now = Date.now()): Step | null {
-  syncReviews(inst, now);
   // a visit made earlier today stays in today's plan, so that the steps keep their numbers when the session goes on
   const today = (): ReturnType<typeof dueReviews>[number] | undefined => {
     if (doneToday(inst, now)) return undefined;
@@ -234,7 +205,7 @@ export function visitStep(inst: Instrument, now = Date.now()): Step | null {
     kind: 'visit', short: L('Again', 'Wiederholen'),
     as: L(`${due.title}, from cold`, `${due.title}, aus dem Stand`),
     title: L(`Again from cold: ${due.title}`, `Wiederholen aus dem Stand: ${due.title}`),
-    detail: due.review.relearn ? L(`Two ${unit} with the click at 85%: last time they slipped`, `Zwei ${unit} mit Klick bei 85 %: Letztes Mal sind sie verrutscht`) : L(`Two ${unit} at full speed, no run-up: what has stayed`, `Zwei ${unit} im vollen Tempo, ohne Anlauf: was geblieben ist`),
+    detail: visitWhole(inst, due.id) ? (inst === 'voice' ? L('All of it, first at 85%: it was never sung from start to end here', 'Alles, erst bei 85 %: hier noch nie von Anfang bis Ende gesungen') : L('All of it, first at 85%: it was never played from start to end here', 'Alles, erst bei 85 %: hier noch nie von Anfang bis Ende gespielt')) : due.review.relearn ? L(`Two ${unit} with the click at 85%: last time they slipped`, `Zwei ${unit} mit Klick bei 85 %: Letztes Mal sind sie verrutscht`) : L(`Two ${unit} at full speed, no run-up: what has stayed`, `Zwei ${unit} im vollen Tempo, ohne Anlauf: was geblieben ist`),
     minutes: 2,
     mode: 'learn',
     screen,
@@ -265,7 +236,7 @@ export function setPlanned(kind: string, on: boolean): void {
 
 /** The plan with a visit to an old song after the first step, when one is due: every step the app would choose. */
 export function fullPlan(now = Date.now()): Step[] {
-  const steps = basePlan();
+  const steps = basePlan(now);
   // the guitar's warm-up takes a due visit in already
   if (store.settings.instrument === 'guitar') return steps;
   const visit = visitStep(store.settings.instrument, now);
@@ -322,8 +293,9 @@ export function strumStep(song: Song): Step | null {
 
 /**
  * Warming up: the guitar tuned in passing (pluck each string once; only a string that is off asks for more),
- * then music straight away: a visit to an old song when one is due, otherwise a song from the shelf, or the
- * groove of the song of the week, with the band. Nothing in it is a test of the day's new material.
+ * then music straight away: a visit to an old song when one is due, otherwise a song from the shelf, the song of
+ * the week, or four bars of a song from the book, in the groove with the band. Nothing in it is a test of the
+ * day's new material.
  */
 const warmUp: Screen = (root, [kind, id, part], ctx) => {
   if (!ctx) return groove(root, [id, 'free', part ?? '0']);
@@ -336,11 +308,31 @@ const warmUp: Screen = (root, [kind, id, part], ctx) => {
     document.body.dataset.mode = 'learn';
     // a visit is measured (what has stayed is the point of it); a song from the shelf or this week's song is
     // played in the groove, unscored: the warm-up is music, not a test
-    stop = kind === 'visit' ? withIntro('song', songLesson)(root, [id, 'review'], ctx) : groove(root, [id, 'warm', part ?? '0'], ctx);
+    stop = kind === 'visit' ? withIntro('song', songLesson)(root, [id, 'review'], ctx) : groove(root, [id, 'warm', part ?? '0', ...(kind === 'book' ? ['4'] : [])], ctx);
   };
-  stop = tuner(root, ['quick'], { ...ctx, after: kind === 'groove' ? L('the warm-up with the band', 'das Einspielen mit Band') : L('a song you know', 'ein Song, den du kannst'), next: then });
+  stop = tuner(root, ['quick'], { ...ctx, after: kind === 'groove' ? L('the warm-up with the band', 'das Einspielen mit Band') : kind === 'book' ? (store.settings.band === 'click' ? L('four bars with the click', 'vier Takte mit Klick') : L('four bars with the band', 'vier Takte mit Band')) : L('a song you know', 'ein Song, den du kannst'), next: then });
   return () => stop?.();
 };
+
+/** The five-minute session when something else takes the warm-up's place: tuned in passing, as the warm-up does, then that. */
+const tunedFirst = (screen: Screen, what: () => string): Screen => (root, params, ctx) => {
+  if (!ctx) return screen(root, params);
+  let stop: void | (() => void);
+  let tuned = false;
+  stop = tuner(root, ['quick'], {
+    ...ctx,
+    after: what(),
+    next: () => {
+      if (tuned) return;
+      tuned = true;
+      stop?.();
+      stop = screen(root, params, ctx);
+    },
+  });
+  return () => stop?.();
+};
+const tunedChord = tunedFirst(withIntro('chord', chordCheck), () => L('the new chord', 'der neue Griff'));
+const tunedGrow = tunedFirst(grow, () => L('a song that grows', 'ein Song, der wächst'));
 
 /** The change of the week's song that needs it most, measured with one calm minute: no game after it here. */
 const focusChange: Screen = (root, params, ctx) => changeDrill(root, params, ctx);
@@ -355,69 +347,266 @@ function changesIn(m: Material, lines: number[]): [string, string][] {
 }
 
 /**
- * The one thing to work on today, chosen from the song of the week: a chord of the coming part that does not
- * ring yet, else its strumming pattern when that is new, else the change in it that is slowest. Each with
- * its reason, said in the step's title. Null when nothing stands out.
+ * A song of the shelf in the form that is growing (music/forms.ts), as a focus: in the next strumming pattern, from
+ * memory, or sung. Not the song tonight's visit is for (`visit`): two lines of it from cold are enough of it.
  */
-export function focusStep(song: Song, a: Arc): Step | null {
-  const m = songMaterial(song);
-  const part = a.next.kind === 'learn' || a.next.kind === 'click' ? a.parts[a.next.part] : null;
-  const lines = part ? part.lines : m.lines.map((_, k) => k);
-  const where = part ? part.label : song.title;
-  const chordsHere = [...new Set(lines.flatMap((k) => m.lines[k].steps.map((st) => st.chord).filter((c): c is string => !!c)).map((c) => shapeOf(c).id))];
-  const fresh = chordsHere.find((c) => CHORDS[c] && store.skills.level('chord:' + c) < 1);
-  if (fresh)
-    return {
-      kind: 'focus', short: L('Focus', 'Fokus'),
-      as: L(`the new chord ${CHORDS[fresh].name}`, `der neue Griff ${CHORDS[fresh].name}`),
-      title: L(`New chord: ${CHORDS[fresh].name}`, `Neuer Griff: ${CHORDS[fresh].name}`),
-      detail: L(`${where} needs it. String by string, no clock`, `${where} braucht ihn. Saite für Saite, ohne Uhr`),
-      minutes: 3, mode: 'learn', screen: withIntro('chord', chordCheck), params: [fresh],
-    };
-  const strum = strumStep(song);
-  if (strum) return { ...strum, kind: 'focus', short: L('Focus', 'Fokus') };
-  const pairs = changesIn(m, lines);
-  const rate = (p: [string, string]): number => store.skills.get(pairKey(p[0], p[1], false))?.best ?? 0;
-  const worst = pairs.length ? pairs.reduce((x, y) => (rate(y) < rate(x) ? y : x)) : null;
-  // when the hands have what the song asks (every change at 30 a minute), the ear has its turn: motifs of
-  // the song played back, its sound before its signs
-  if (!worst || rate(worst) >= 30) return { ...earStep(false), kind: 'focus', short: L('Focus', 'Fokus') };
-  const [p, q] = worst.map((c) => CHORDS[c].name);
-  const was = rate(worst);
+export function growStep(now = Date.now(), visit?: string): Step | null {
+  const g = store.settings.instrument === 'guitar' ? growing(now, { done: doneToday('guitar', now), visit }) : null;
+  if (!g) return null;
+  const song = findSong(g.id);
+  const how = formName(song, g.form);
+  const pattern = STRUM_PATTERNS().find((p) => p.id === nextPattern(song));
+  const alone = !!pattern && store.skills.level(strumKey(pattern.id)) < 2;
+  const detail =
+    g.form === 'sung' ? L('You play the chords and sing the words', 'Du spielst die Akkorde und singst den Text')
+    : g.form === 'memory' ? L('The whole song with the band, and the chart goes dark', 'Der ganze Song mit Band, und die Noten gehen aus')
+    : alone ? L('The pattern first, then the whole song with it', 'Erst das Muster, dann der ganze Song damit')
+    : L('The whole song with the band, a little faster each round', 'Der ganze Song mit Band, jede Runde etwas schneller');
   return {
-    kind: 'focus', short: L('Focus', 'Fokus'),
+    kind: 'focus', variant: 'grow', short: L('Focus', 'Fokus'),
+    as: `${song.title}, ${how}`,
+    title: L(`${song.title} grows: ${how}`, `${song.title} wächst: ${how}`),
+    detail, minutes: 4, mode: 'learn', screen: grow, params: [g.id, g.form],
+  };
+}
+
+/** What each kind of focus is, as the list of the plan names them. */
+export const FOCUS_NAMES: Record<FocusKind, () => string> = {
+  chord: () => L('a new chord', 'ein neuer Griff'),
+  strum: () => L('the pattern', 'das Schlagmuster'),
+  grow: () => L('a song that grows', 'ein Song, der wächst'),
+  change: () => L('a change', 'ein Wechsel'),
+  ear: () => L('your ear', 'dein Gehör'),
+};
+
+/**
+ * The one thing to work on today, from the song of the week. First the chords of tonight's part that the hand
+ * has never tried, up to two of them: the next step asks for them a few minutes later. Otherwise what is useful
+ * takes turns (game/turns.ts, pickFocus), the most pressing first: a chord that does not ring yet, the song's
+ * strumming pattern while it is new, an old song that grows, its slowest change, the ear. Each with its reason, said
+ * in the step's title. `visit`: the old song the warm-up visits tonight.
+ */
+export function focusStep(song: Song, a: Arc, now = Date.now(), visit?: string): Step {
+  const m = songMaterial(song);
+  const next = a.next.kind === 'learn' || a.next.kind === 'click' ? a.next : null;
+  const part = next ? a.parts[next.part] : null;
+  const all = m.lines.map((_, k) => k);
+  // the line that is played next comes first: its chords are the ones needed tonight
+  const lines = part ? [...part.lines.filter((k) => k >= next!.line), ...part.lines.filter((k) => k < next!.line)] : all;
+  // the part within a sentence: "the first half"; German names it, "Erste Hälfte"
+  const where = part ? L('the ' + part.label.toLowerCase().replace(/^the /, ''), part.label) : song.title;
+  const chordsHere = [...new Set(lines.flatMap((k) => m.lines[k].steps.map((st) => st.chord).filter((c): c is string => !!c)).map((c) => shapeOf(c).id))].filter((c) => CHORDS[c]);
+  // a chord that never had its check but went clean in this very song is no new one: the night counts it as known too
+  const played = new Set(m.lines.flatMap((l) => l.steps).flatMap((st) => (st.chord && store.skills.level(m.skill(st.bar)) >= 1 ? [shapeOf(st.chord).id] : [])));
+  const checked = (c: string): boolean => !!store.skills.get('chord:' + c);
+  const rings = (c: string): boolean => (checked(c) ? store.skills.level('chord:' + c) >= 1 : played.has(c));
+  const untried = chordsHere.filter((c) => !checked(c) && !played.has(c)).slice(0, 2);
+  // new things are introduced before they are asked for: this one does not wait for its turn
+  if (untried.length) return chordFocus(untried, where);
+  const useful: Step[] = [];
+  const fresh = chordsHere.find((c) => !rings(c));
+  if (fresh) useful.push(chordFocus([fresh], where));
+  // a pattern of downstrokes alone is what every song begins with: once lines sit in time, the hand has it
+  const strum = strumStep(song);
+  const ups = !!STRUM_PATTERNS().find((p) => p.id === strum?.params[0])?.slots.includes('U');
+  if (strum && (ups || !a.parts.some((p) => p.clicked > 0))) useful.push({ ...strum, kind: 'focus', variant: 'strum', short: L('Focus', 'Fokus') });
+  // an old song in its next form: also what breaks up the drill
+  const grows = growStep(now, visit);
+  if (grows) useful.push(grows);
+  // the slowest change between chords that ring: of tonight's part, and once those run, of the whole song
+  const rate = (p: [string, string]): number => store.skills.get(pairKey(p[0], p[1], false))?.best ?? 0;
+  const slowest = (ks: number[]): [string, string] | null => changesIn(m, ks).filter(([p, q]) => rings(p) && rings(q)).reduce<[string, string] | null>((x, y) => (x && rate(x) <= rate(y) ? x : y), null);
+  const here = slowest(part ? part.lines : all);
+  const worst = here && rate(here) < 30 ? here : slowest(all);
+  const drill = worst ? changeFocus(worst, worst === here ? where : song.title, rate(worst)) : null;
+  if (drill && rate(worst!) < 30) useful.push(drill);
+  // the ear is always useful, and has its turn when the hands have what the song asks
+  useful.push({ ...earStep(false), kind: 'focus', variant: 'ear', short: L('Focus', 'Fokus') });
+  // at thirty changes a minute a song runs; up to sixty the drill still helps, but the ear goes first
+  if (drill && rate(worst!) >= 30 && rate(worst!) < 60) useful.push(drill);
+  const kind = pickFocus(store.progress, dayOf(now), useful.map((s) => s.variant as FocusKind));
+  return useful.find((s) => s.variant === kind)!;
+}
+
+/** One chord or two, string by string. */
+function chordFocus(ids: string[], where: string): Step {
+  const names = ids.map((c) => CHORDS[c].name);
+  const said = names.join(L(' and ', ' und '));
+  const two = ids.length > 1;
+  return {
+    kind: 'focus', variant: 'chord', short: L('Focus', 'Fokus'),
+    as: two ? L(`the new chords ${said}`, `die neuen Griffe ${said}`) : L(`the new chord ${said}`, `der neue Griff ${said}`),
+    title: two ? L(`New chords: ${said}`, `Neue Griffe: ${said}`) : L(`New chord: ${said}`, `Neuer Griff: ${said}`),
+    detail: L(`${cap(where)} needs ${two ? 'them' : 'it'}. String by string, no clock`, `Aus: ${where}. Saite für Saite, ohne Uhr`),
+    minutes: two ? 4 : 3, mode: 'learn', screen: withIntro('chord', chordCheck), params: ids,
+  };
+}
+
+function changeFocus(pair: [string, string], where: string, was: number): Step {
+  const [p, q] = pair.map((c) => CHORDS[c].name);
+  return {
+    kind: 'focus', variant: 'change', short: L('Focus', 'Fokus'),
     as: L(`the change ${p} → ${q}`, `der Wechsel ${p} → ${q}`),
     title: L(`Focus: ${p} → ${q}`, `Fokus: ${p} → ${q}`),
-    detail: was ? L(`From the ${where.toLowerCase()}. Last time ${(60 / was).toFixed(1)} s a change`, `Aus: ${where}. Zuletzt ${(60 / was).toFixed(1).replace('.', ',')} s pro Wechsel`) : L(`From the ${where.toLowerCase()}. Once without a clock, then one calm minute`, `Aus: ${where}. Einmal ohne Uhr, dann eine ruhige Minute`),
-    minutes: 3, mode: 'learn', screen: withIntro('change', focusChange), params: worst,
+    detail: was ? L(`From ${where}. Last time ${(60 / was).toFixed(1)} s a change`, `Aus: ${where}. Zuletzt ${(60 / was).toFixed(1).replace('.', ',')} s pro Wechsel`) : L(`From ${where}. Once without a clock, then one calm minute`, `Aus: ${where}. Einmal ohne Uhr, dann eine ruhige Minute`),
+    minutes: 3, mode: 'learn', screen: withIntro('change', focusChange), params: pair,
   };
 }
 
 /** The game the encore plays: tonight's night, the same all day, with this week's chords. */
 const encoreRun: Screen = (root, _params, ctx) => nightRun(root, [], ctx);
 
+/**
+ * Dares on a song of the shelf needs one that holds; the newest first. Not the one tonight warms up on while there is
+ * another, and rather one whose visit is not close: tomorrow it is to come from cold.
+ */
+function daresShelf(id: string, warm: string, now: number): number[] {
+  const all = repertoire('guitar', now).flatMap((r, place) => (r.id !== id && r.freshness !== 'slipped' ? [{ id: r.id, place, due: dayOf(r.due) }] : [])).reverse();
+  const others = all.filter((r) => r.id !== warm);
+  const quiet = others.filter((r) => r.due > dayOf(now) + 1);
+  return (quiet.length ? quiet : others.length ? others : all).map((r) => r.place);
+}
+
+/** What the encore can be today, with the song of the week as it stands. */
+const encoreCan = (a: Arc, now: number, warm = warmSong(a.id, a, now).id): EncoreCan => ({ spots: SPOTS.length, parts: partsInTime(a), whole: a.next.kind === 'whole' || a.next.kind === 'done', shelf: daresShelf(a.id, warm, now) });
+
+/** Is tonight's night played on the chords of this week's song? The night itself is asked, so that its card and its page never differ. */
+function nightOfSong(song: Song, now: number): boolean {
+  const own = new Set(song.bars.flatMap((b) => [b.chord, ...b.notes.map((n) => n.strum)]));
+  const tonight = groovePlan(true, now);
+  return tonight.song.id === song.id && tonight.chords.length > 1 && tonight.chords.every((c) => own.has(c));
+}
+
+/** What the night's card says. With the click alone there is no band to lead. */
+function nightDetail(song: Song, now: number): string {
+  const click = store.settings.band === 'click';
+  if (!nightOfSong(song, now)) return click ? L('Two chords, back and forth, to the click', 'Zwei Akkorde, hin und her, zum Klick') : L('Two chords, back and forth, and the band goes with you', 'Zwei Akkorde, hin und her, und die Band geht mit');
+  // without what the songbook adds in brackets, as in Amazing Grace (chords)
+  const name = song.title.replace(/ \([^()]*\)$/, '');
+  return click ? L(`Through ${name}, chord by chord, to the click`, `Durch ${name}, Akkord für Akkord, zum Klick`) : L(`You lead the band through ${name}, chord by chord`, `Du führst die Band durch ${name}, Akkord für Akkord`);
+}
+
+/** The encore of the day: the game whose turn it is, and the whole song with the band on the day it is on the shelf already. */
+function encoreStep(song: Song, a: Arc, now: number, warm: string): Step {
+  const base = { kind: 'encore', short: L('Encore', 'Zugabe') };
+  const can = encoreCan(a, now, warm);
+  if (a.next.kind === 'done' && !notedEncore(store.progress, dayOf(now), can))
+    return { ...base, variant: 'whole', as: L('the encore', 'die Zugabe'), title: L(`Encore: ${song.title} with the band`, `Zugabe: ${song.title} mit Band`), detail: L('Start to end, recorded', 'Von vorn bis hinten, aufgenommen'), minutes: 3, mode: 'learn', screen: songLesson, params: [song.id, '3'] };
+  const turn = pickEncore(store.progress, dayOf(now), can);
+  if (turn.id === 'free') {
+    // through speakers the band keeps to the drums there, and with the click alone there is none
+    const band = store.settings.band;
+    const detail = band === 'phones' ? L('Ninety seconds: your own solo over the band', 'Neunzig Sekunden: dein eigenes Solo zur Band') : band === 'speakers' ? L('Ninety seconds: your own solo over the drums', 'Neunzig Sekunden: dein eigenes Solo zum Schlagzeug') : L('Ninety seconds: your own solo over the click', 'Neunzig Sekunden: dein eigenes Solo zum Klick');
+    return { ...base, variant: 'free', turn, as: L('the encore, Freestyle', 'die Zugabe, Freestyle'), title: L('Encore: Freestyle', 'Zugabe: Freestyle'), detail, minutes: 3, mode: 'nf', screen: withIntro('free', freestyle), params: [SPOTS[turn.at].id] };
+  }
+  if (turn.id === 'dares') {
+    const old = turn.at >= SHELF ? repertoire('guitar', now)[turn.at - SHELF] : null;
+    const what = old ? old.title : a.parts[turn.at].label;
+    return { ...base, variant: 'dares', turn, as: L('the encore, Dares', 'die Zugabe, Mutproben'), title: L('Encore: Dares', 'Zugabe: Mutproben'), detail: L(`${what}: round after round, under pressure you choose`, `${what}: Runde um Runde, den Druck wählst du`), minutes: 4, mode: 'learn', screen: dares, params: old ? [old.id] : [song.id, String(turn.at)] };
+  }
+  return { ...base, variant: 'night', turn, as: L('the encore', 'die Zugabe'), title: L("Encore: tonight's game", 'Zugabe: die Nacht von heute'), detail: nightDetail(song, now), minutes: 4, mode: 'nf', screen: withIntro('run', encoreRun), params: ['changes'] };
+}
+
+/** The game the player can have as today's encore instead, or null: none other is open, or the encore is the whole song. */
+export function encoreInstead(a: Arc, now = Date.now()): EncoreTurn | null {
+  const can = encoreCan(a, now);
+  if (a.next.kind === 'done' && !notedEncore(store.progress, dayOf(now), can)) return null;
+  return otherEncore(store.progress, dayOf(now), can);
+}
+
+/** Makes a game today's encore. */
+export function setEncore(t: EncoreTurn, now = Date.now()): void {
+  noteEncore(store.progress, dayOf(now), t);
+  store.save();
+}
+
+/** Writes down what a session has opened, so that the days after it bring something else (game/turns.ts). */
+export function noteTurn(st: Step, now = Date.now()): void {
+  if (st.kind === 'warm' && st.params[1]) noteWarmed(store.progress, st.params[1], now);
+  else if (st.kind === 'focus' && FOCUS_KINDS.includes(st.variant as FocusKind)) noteFocus(store.progress, dayOf(now), st.variant as FocusKind);
+  else if (st.turn) noteEncore(store.progress, dayOf(now), st.turn);
+  else return;
+  store.save();
+}
+
+/** Below this many songs of the player's own to warm up on, the book helps out. */
+const FEW = 3;
+
+/**
+ * Songs of the book to warm up on while the shelf is short: strummed, every chord of them rings. Those with a star
+ * come first, then those with the most chords of this week's song: what the hands warm up on is what they need.
+ */
+function bookSongs(song: Song): { id: string; title: string; last: number }[] {
+  const week = new Set(songProfile(song).chords);
+  return allSongs()
+    .filter((s) => !s.exercise && s.id !== song.id && !store.reviews[reviewKey('guitar', s.id)])
+    // four bars of one chord warm nobody up: there has to be a change in them
+    .filter((s) => new Set(s.bars.slice(0, 4).flatMap((b) => b.notes.map((n) => n.strum))).size > 1)
+    .map((s) => ({ s, p: songProfile(s) }))
+    .filter(({ p }) => p.kind === 'strummed' && p.chords.length > 1 && p.chords.every((c) => store.skills.level('chord:' + c) >= 1))
+    .map(({ s, p }) => ({ id: s.id, title: s.title, last: 0, rank: (store.isFav('guitar', s.id) ? 100 : 0) + p.chords.filter((c) => week.has(c)).length }))
+    .sort((x, y) => y.rank - x.rank);
+}
+
+/**
+ * The song today's session warms up on. A visit that is due comes first, one that slipped before the others.
+ * Otherwise the songs on the shelf take turns in the groove, and this week's song with them as soon as a part of it
+ * is learned; while they are few, songs of the book whose chords ring come in between, four bars of them. Never the
+ * song of the evening before while there is another one (game/turns.ts, pickWarm).
+ */
+function warmSong(id: string, a: Arc, now: number): { kind: 'visit' | 'shelf' | 'groove' | 'book'; id: string; title: string; part: number } {
+  const day = dayOf(now);
+  const p = store.progress;
+  const had = warmedOn(p, day);
+  const shelf = repertoire('guitar', now).filter((r) => r.id !== id);
+  // a visit made at the first step stays in the plan while the session is under way; begun anew it is not measured again
+  const visited = shelf.find((r) => r.id === had && dayOf(store.reviews[reviewKey('guitar', r.id)]?.last ?? 0) === day);
+  const due = dueReviews('guitar', now).filter((r) => r.id !== id).sort((x, y) => Number(!!y.review.relearn) - Number(!!x.review.relearn));
+  const before = warmedBefore(p, day)[0];
+  const visit = visited && resumeAt('guitar', now) > 0 ? visited : due.find((r) => (had ? r.id === had : r.id !== before));
+  if (visit) return { kind: 'visit', id: visit.id, title: visit.title, part: 0 };
+  const learned = a.parts.flatMap((x, i) => (x.learned === x.lines.length ? [i] : []));
+  // a song whose visit is due tomorrow is left alone tonight: it is to come from cold
+  const own: { id: string; title: string; last: number }[] = shelf.filter((r) => dayOf(r.due) > day + 1);
+  const week = { id, title: a.title, last: 0 };
+  if (learned.length && own.length < FEW) own.push(week);
+  const s = pickWarm(p, day, own, own.length < FEW ? bookSongs(findSong(id)) : [], week);
+  // the parts take turns as well: counted in rounds of the songs, or two songs in turn would keep to one part each
+  const round = Math.floor(day / Math.max(FEW, own.length));
+  if (s.id === id) return { kind: 'groove', id, title: s.title, part: learned.length ? learned[round % learned.length] : 0 };
+  if (!own.includes(s)) return { kind: 'book', id: s.id, title: s.title, part: 0 };
+  return { kind: 'shelf', id: s.id, title: s.title, part: round % partsOfMaterial(songMaterial(findSong(s.id))).length };
+}
+
 /** The guitar's day around the song of the week: warm up, one focus, the next part of the song, an encore. */
 export function weekPlan(now = Date.now()): Step[] {
   const id = weekOf('guitar')?.id ?? currentSong().id;
-  const a = arcOf('guitar', id, now)!;
+  const arc = arcOf('guitar', id, now)!;
+  // shelved in the session that is still open: its step stays in the plan, so that the steps keep their numbers
+  const today = arc.next.kind === 'done' && !doneToday('guitar', now) && resumeAt('guitar', now) > 0 && dayOf(store.reviews[`guitar:${id}`].since) === dayOf(now);
+  const a = today ? { ...arc, next: { kind: 'whole' as const, tempo: 100 } } : arc;
   const song = findSong(id);
   const steps: Step[] = [];
-  // 1. warm up: a visit when one is due, else a song from the shelf, else the groove of this week's song
-  const due = dueReviews('guitar', now).find((r) => r.id !== id);
-  const shelf = repertoire('guitar', now).filter((r) => r.id !== id).sort((x, y) => x.last - y.last)[0];
-  const warmKind = due ? 'visit' : shelf ? 'shelf' : 'groove';
-  const warmTitle = due ? due.title : shelf ? shelf.title : song.title;
+  // 1. warm up: a visit when one is due, else a song in the groove, another one than the evening before
+  const warm = warmSong(id, a, now);
+  // an old song that has grown is played as it is now, and named so
+  const name = playedTitle(warm.id);
+  const named = name === warm.title ? name : `${name},`;
+  const [warmTitle, warmDetail] =
+    warm.kind === 'visit'
+      ? [L(`Warm up: ${name}, from cold`, `Einspielen: ${name}, aus dem Stand`), visitWhole('guitar', warm.id) ? L('Tune, then all of it, start to end: it was never played whole here', 'Stimmen, dann alles, von Anfang bis Ende: hier noch nie ganz gespielt') : L('Tune, then two lines you know, from cold, with the band', 'Stimmen, dann zwei Zeilen, die du kannst, aus dem Stand, mit Band')]
+      : warm.kind === 'book'
+        ? [L(`Warm up: four bars of ${warm.title}`, `Einspielen: vier Takte aus ${warm.title}`), L('Tune, then chords you know in another song, with the band, nothing measured', 'Stimmen, dann Akkorde, die du kannst, in einem anderen Song, mit Band, nichts gemessen')]
+        : [L(`Warm up: ${named} in the groove`, `Einspielen: ${named} im Groove`), warm.kind === 'shelf' ? L('Tune, then a song you know, with the band, nothing measured', 'Stimmen, dann ein Song, den du kannst, mit Band, nichts gemessen') : L('Tune, then three rounds with the band, nothing measured', 'Stimmen, dann drei Runden mit Band, nichts gemessen')];
   steps.push({
     kind: 'warm', short: L('Warm up', 'Einspielen'),
     as: L('the warm-up', 'das Einspielen'),
-    title: warmKind === 'visit' ? L(`Warm up: ${warmTitle}, from cold`, `Einspielen: ${warmTitle}, aus dem Stand`) : L(`Warm up: ${warmTitle} in the groove`, `Einspielen: ${warmTitle} im Groove`),
-    detail: warmKind === 'visit' ? L('Tune, then two lines you know, from cold, with the band', 'Stimmen, dann zwei Zeilen, die du kannst, aus dem Stand, mit Band') : warmKind === 'shelf' ? L('Tune, then a song you know, with the band, nothing measured', 'Stimmen, dann ein Song, den du kannst, mit Band, nichts gemessen') : L('Tune, then three rounds with the band, nothing measured', 'Stimmen, dann drei Runden mit Band, nichts gemessen'),
-    minutes: warmKind === 'groove' ? 2 : 3, mode: 'learn', screen: warmUp,
-    params: [warmKind, due ? due.id : shelf ? shelf.id : id, '0'],
+    title: warmTitle, detail: warmDetail,
+    minutes: warm.kind === 'groove' || warm.kind === 'book' ? 2 : 3, mode: 'learn', screen: warmUp,
+    params: [warm.kind, warm.id, String(warm.part)], variant: warm.kind,
   });
   // 2. the focus of the day, from the part that comes next
-  const focus = focusStep(song, a);
-  if (focus) steps.push(focus);
+  steps.push(focusStep(song, a, now, warm.kind === 'visit' ? warm.id : undefined));
   // 3. the next part of the song of the week, on its rung
   const n = a.next;
   if (n.kind !== 'done') {
@@ -431,12 +620,8 @@ export function weekPlan(now = Date.now()): Step[] {
       params: n.kind === 'whole' ? [id, '3'] : [id, n.kind === 'learn' ? '1' : '2', lineParam(n.line)],
     });
   }
-  // 4. the encore: the game of tonight with this week's chords (the whole song is the encore once it is ready)
-  steps.push(
-    n.kind === 'done'
-      ? { kind: 'encore', short: L('Encore', 'Zugabe'), as: L('the encore', 'die Zugabe'), title: L(`Encore: ${song.title} with the band`, `Zugabe: ${song.title} mit Band`), detail: L('Start to end, recorded', 'Von vorn bis hinten, aufgenommen'), minutes: 3, mode: 'learn', screen: songLesson, params: [id, '3'] }
-      : { kind: 'encore', short: L('Encore', 'Zugabe'), as: L('the encore', 'die Zugabe'), title: L("Encore: tonight's game", 'Zugabe: die Nacht von heute'), detail: L("The game, in time, with this week's chords", 'Das Spiel, im Takt, mit den Akkorden der Woche'), minutes: 4, mode: 'nf', screen: withIntro('run', encoreRun), params: ['changes'] },
-  );
+  // 4. the encore: a game, each in its turn (the whole song once it is on the shelf)
+  steps.push(encoreStep(song, a, now, warm.id));
   // 5. the barre chord, when it is a project of the player's: last and optional
   const b = store.barre;
   if (b && CHORDS[b.chord]) {
@@ -447,8 +632,8 @@ export function weekPlan(now = Date.now()): Step[] {
   return steps;
 }
 
-function basePlan(): Step[] {
-  if (store.settings.instrument === 'guitar') return weekPlan();
+function basePlan(now: number): Step[] {
+  if (store.settings.instrument === 'guitar') return weekPlan(now);
   if (store.settings.instrument === 'voice') {
     const song = currentSongToSing();
     // the first time the range is found, so that everything after it lies in the voice; later a held tone warms it up
@@ -474,7 +659,7 @@ function basePlan(): Step[] {
     return piece.kind === 'chords' ? [pitch, check, changes, earStep(true), lesson] : [pitch, check, gym, earStep(true), lesson];
   }
   // the guitar's day is the week's (weekPlan, above)
-  return weekPlan();
+  return weekPlan(now);
 }
 
 const fmt = (key: string, v: number): string => {
@@ -491,38 +676,43 @@ const fmt = (key: string, v: number): string => {
 };
 
 /**
- * After a session on a song that is now finished: the one to go on with, easiest first, as the session would
- * choose it by itself (a song, not a riff or a lick; a piece, not the basic version of one). Null while the
- * song is not finished, or when nothing is left.
+ * After a session on a song that is now on the shelf: the one to go on with, the first of the songs to choose from.
+ * Null while the song is not on the shelf, or when nothing is left.
  */
 export function nextAfter(inst: Instrument, id: string): { done: { id: string; title: string }; next: { id: string; title: string } } | null {
   if (!finished(inst, id)) return null;
-  // the finished one itself is kept in the list for its title, whatever it is
-  const all: { id: string; title: string }[] = inst === 'voice' ? songsToSing() : inst === 'piano' ? piecesByDifficulty().filter((p) => !p.of || p.id === id) : songsByDifficulty().filter((s) => !s.exercise || s.id === id);
-  const done = all.find((x) => x.id === id);
-  const next = all.find((x) => !finished(inst, x.id));
-  return done && next ? { done, next } : null;
+  const done = everything(inst).find((x) => x.id === id);
+  const next = songChoices(inst, 1)[0];
+  return done && next ? { done: { id, title: done.title }, next: { id: next.id, title: next.title } } : null;
 }
 
 /**
  * Five minutes: the first step (tuning, the piano's pitch, a held tone) and the song. Counts as fully as the
- * whole session: on a busy day, a little is what keeps the habit.
+ * whole session: on a busy day, a little is what keeps the habit. On the guitar a chord of tonight's part that the
+ * hand has never tried takes the warm-up's place: the song asks for it a minute later. And every second evening an old
+ * song that grows does, unless a visit is due: whoever only ever has five minutes would never get to it.
  */
 export function shortPlan(): Step[] {
-  const all = plan();
+  let all = plan();
+  const chord = all.find((s) => s.variant === 'chord' && !store.skills.get('chord:' + s.params[0]));
+  if (chord && all.some((s) => s.kind === 'new')) all = [{ ...chordFocus(chord.params.slice(0, 1), findSong(currentId('guitar')).title), minutes: 2, screen: tunedChord }, ...all.filter((s) => s.kind === 'new')];
+  else if (store.settings.instrument === 'guitar' && all[0].variant !== 'visit') {
+    const now = Date.now();
+    const evening = Math.max(-1, ...store.sessions.map(dayOf).filter((d) => d < dayOf(now)));
+    const grows = focusOn(store.progress, evening) === 'grow' ? null : growStep(now);
+    if (grows && all.some((s) => s.kind === 'new')) all = [{ ...grows, screen: tunedGrow }, ...all.filter((s) => s.kind === 'new')];
+  }
   const id = currentId(store.settings.instrument);
   const song = all.find((s) => s.kind === 'new') ?? all.find((s) => s.params.length === 1 && s.params[0] === id) ?? all[all.length - 1];
-  return [all[0], song].map((s) => (s === song ? { ...s, minutes: Math.min(s.minutes, 4) } : s));
+  return [...new Set([all[0], song])].map((s) => (s === song ? { ...s, minutes: Math.min(s.minutes, 4) } : s));
 }
 
 export const session: Screen = (root, [how]) => {
   const inst = store.settings.instrument;
   const short = how === 'short';
-  const steps = short ? shortPlan() : plan();
-  const before: Record<string, SkillRecord> = JSON.parse(JSON.stringify(store.skills.data));
+  // a song chosen for tomorrow after a day that was done: played today, it begins today
+  beginWeek(inst);
   const began = Date.now();
-  /** where the song of the week stood when the session began, for what the end says changed */
-  const arcBefore = inst === 'guitar' ? arcOf(inst, weekOf(inst)?.id ?? currentSong().id) : null;
   /** remembers the step reached, so that leaving by mistake costs nothing */
   const mark = (step: number): void => {
     // a short session is not resumed as the long one: its steps are others
@@ -531,10 +721,18 @@ export const session: Screen = (root, [how]) => {
     store.progress[`session:${inst}:step`] = step;
     store.save();
   };
+  // begun anew before it is planned: a visit made earlier today is then a song in the groove, not measured twice
   if (how === 'new') {
     mark(0);
     history.replaceState(null, '', '#/session');
   }
+  const steps = short ? shortPlan() : plan();
+  const before: Record<string, SkillRecord> = JSON.parse(JSON.stringify(store.skills.data));
+  /** where the song of the week stood when the session began, for what the end says changed */
+  const arcBefore = inst === 'guitar' ? arcOf(inst, weekOf(inst)?.id ?? currentSong().id) : null;
+  // today's encore is settled when the session opens: a part that comes into time in step 3 does not change it any more
+  const encore = steps.find((s) => s.kind === 'encore');
+  if (encore) noteTurn(encore, began);
   let i = short ? 0 : Math.min(resumeAt(inst), steps.length - 1);
   let cleanup: void | (() => void);
   let stopKeys: () => void = () => undefined;
@@ -554,6 +752,8 @@ export const session: Screen = (root, [how]) => {
     }
     const step = steps[i];
     document.body.dataset.mode = step.mode;
+    // on the evening the session began on, also when it runs past midnight: the next evening is to bring something else
+    noteTurn(step, began);
     // a step goes on once: "Next step" pressed while its own move was pending, or a late callback of it,
     // must not skip the step after it
     let gone = false;
@@ -582,10 +782,11 @@ export const session: Screen = (root, [how]) => {
     // a finished song makes room for the next one
     const id = currentId(inst);
     let moved = '';
-    let choices: ReturnType<typeof songChoices> = [];
+    let choices: Choice[] = [];
     const step = nextAfter(inst, id);
     if (step) {
       store.current[inst] = step.next.id;
+      if (inst !== 'guitar') delete store.weeks[inst];
       moved = L(`${step.done.title} is at full speed. Next: ${step.next.title}.`, `${step.done.title} läuft im vollen Tempo. Als Nächstes: ${step.next.title}.`);
       choices = songChoices(inst);
     }
