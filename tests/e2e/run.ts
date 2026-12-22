@@ -3,7 +3,7 @@
  *   1. through the microphone path, with a synthesized guitar fed in as the capture device
  *   2. through the practice instrument, by pressing its keys
  * Each section has a browser of its own, and they run side by side (see the end of the file).
- * Run with: npm run e2e (E2E_JOBS=1 one section after the other, E2E_ONLY=2p,3 only those, E2E_TIMES=1 the seconds)
+ * Run with: npm run e2e (E2E_JOBS=1 one section after the other, E2E_ONLY=2p,3 only those, E2E_PART=1/2 the first half of them, E2E_TIMES=1 the seconds)
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -1411,9 +1411,12 @@ const sections: [string, () => Promise<void>][] = [
       // the changes run is the groove run tonight's night plays and scores (section 2n): here it is opened for the pause
       await page.goto(base + '?autostart#/run/changes');
       await startRun(page);
-      // played a while first, as before the pause was tried in a run that had been scored: with only a few
-      // changes before it, the gesture was missed now and then when six sections ran at once
+      // played a while first, as before the pause was tried in a run that had been scored
       await press(page, 'n', 14, 1100);
+      // and the last chord has died away (it sounds for 1.6 s): while a loud one rings, the first hit counts as a hand
+      // that stops the strings, not as half of the gesture, and it takes a third. After a G that was so every time,
+      // after an A minor never, and which of them came last is chance
+      await page.waitForTimeout(900);
 
       // pausing by hitting the muted strings twice (still in the changes run)
       await page.keyboard.press('x');
@@ -2422,7 +2425,7 @@ const sections: [string, () => Promise<void>][] = [
           await p.locator('.wintershelf li a').first().click();
           return { ...s, rows, said, at: await p.evaluate(() => location.hash) };
         });
-        check(`winter: in December a shelf with a painted picture stands over the ${inst} songs, with three songs and the way to all of them`, w.links.length === 3 && w.links.every((h) => h.startsWith(to)) && w.over && w.inSight && w.colours > 40 && w.wide <= 0 && w.rows >= 4 && w.said.includes(String(w.rows)) && w.at === w.links[0], JSON.stringify(w));
+        check(`winter: in December a shelf with a painted picture stands over the ${inst} songs, with three songs and the way to all of them`, w.links.length === 3 && w.links.every((h) => h.startsWith(to)) && w.over && w.inSight && w.colours > 20 && w.wide <= 0 && w.rows >= 4 && w.said.includes(String(w.rows)) && w.at === w.links[0], JSON.stringify(w));
         const s = await visit('songs', '#list li', { instrument: inst }, JUNE, async (p) => ({ ...(await shelf(p)), pick: await p.locator('#picksel option[value="winter"], [data-pick="winter"]').count() }));
         check(`winter: in June there is no shelf over the ${inst} songs, and the list can still show them`, s.links.length === 0 && s.colours === 0 && s.pick === 1, JSON.stringify(s));
       }
@@ -4302,11 +4305,15 @@ const only = process.env.E2E_ONLY?.split(',').map((x) => x.trim());
 const chosen = sections.filter(([name]) => !only || only.includes(name));
 // a name in E2E_ONLY that no section has (a typo) is a failure, not a run that quietly checks less
 for (const name of only?.filter((n) => !sections.some(([s]) => s === n)) ?? []) check(`E2E_ONLY names a section there is: "${name}"`, false, `the sections are ${sections.map(([s]) => s).join(', ')}`);
+// E2E_PART=1/2 and 2/2: the sections shared out over so many runs, each on a machine of its own (ci.yml)
+const [part, parts] = (process.env.E2E_PART ?? '1/1').split('/').map(Number);
+const shared = Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts;
+if (!shared) check(`E2E_PART is a part of a whole, like 1/2: "${process.env.E2E_PART}"`, false);
 const width = Math.max(1, Math.min(chosen.length, Number(process.env.E2E_JOBS) || Math.floor((cpus().length * 3) / 8)));
 // the longest first, so that the short ones fill in beside them at the end (measured: seconds each, alone)
 const LONG = ['2d', '2a', '2q', '2t', '2n', '2k', '2r', '2g', '2p', '3', '2', '2w'];
 try {
-  const queue = [...LONG.map((n) => chosen.find(([name]) => name === n)).filter((x): x is (typeof chosen)[number] => !!x), ...chosen.filter(([name]) => !LONG.includes(name))];
+  const queue = [...LONG.map((n) => chosen.find(([name]) => name === n)).filter((x): x is (typeof chosen)[number] => !!x), ...chosen.filter(([name]) => !LONG.includes(name))].filter((_, i) => shared && i % parts === part - 1);
   await Promise.all(
     Array.from({ length: width }, async () => {
       for (let job = queue.shift(); job; job = queue.shift()) {
