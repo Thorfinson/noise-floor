@@ -24,6 +24,7 @@ import { allPieces, KEY_CHORDS, KEY_CHORDS_ON, KEY_PAIRS, noteTimes, phraseKey, 
 import { pieceProfile, piecesByDifficulty } from '../../src/music/difficulty';
 import { learningPath } from '../../src/music/path';
 import { fingering, pianoBook, pianoKey, NOT_FOR_KEYS } from '../../src/music/pianobook';
+import { isWinter } from '../../src/music/season';
 import { isBlackKey, keyLines, keyName, keysAlike, keyTip, keyWeight, pianoChord, strumIs, transposed } from '../../src/music/theory';
 import { SR } from '../helpers';
 import { chordClips, haveChords, heardFrom, sequence, sequenceChords, tuningOf, type ChordClip } from '../real/chords';
@@ -87,17 +88,22 @@ export function part0(only?: number[], CHUNK: [number, number] = [0, 1]): void {
 
     it('is spread over the four levels, with all three kinds on each', () => {
       const count = [0, 0, 0, 0, 0];
+      const allYear = [0, 0, 0, 0, 0];
       const kinds = [0, 1, 2, 3, 4].map(() => new Set<string>());
       for (const p of book()) {
         const prof = pieceProfile(p);
         count[prof.level]++;
+        if (!isWinter(p.id)) allYear[prof.level]++;
         kinds[prof.level].add(prof.kind);
       }
-      // none holds fewer than a seventh of the pieces, none more than three eighths
-      const total = count.slice(1).reduce((a, b) => a + b, 0);
-      for (const lv of [1, 2, 3, 4]) {
-        expect(count[lv], count.slice(1).join(' / ')).toBeGreaterThanOrEqual(total / 7);
-        expect(count[lv], count.slice(1).join(' / ')).toBeLessThanOrEqual((3 * total) / 8);
+      // none holds fewer than a seventh of the pieces, none more than three eighths; with the winter songs, which
+      // come on top in their season and of which many are on the third level, none more than two fifths
+      for (const [held, most] of [[allYear, 3 / 8], [count, 2 / 5]] as const) {
+        const total = held.slice(1).reduce((a, b) => a + b, 0);
+        for (const lv of [1, 2, 3, 4]) {
+          expect(held[lv], held.slice(1).join(' / ')).toBeGreaterThanOrEqual(total / 7);
+          expect(held[lv], held.slice(1).join(' / ')).toBeLessThanOrEqual(most * total);
+        }
       }
       for (const lv of [1, 2, 3, 4]) expect([...kinds[lv]].sort(), `level ${lv}`).toEqual(['broken', 'chords', 'melody']);
     });
@@ -265,14 +271,18 @@ export function part2(only?: number[], CHUNK: [number, number] = [0, 1]): void {
     });
 
     it('says how to get from one chord to the next', () => {
-      expect(keyTip('C', 'G')).toMatch(/keeps its shape and moves 4 keys up, to the right: the thumb lands on G/);
-      expect(keyTip('G', 'C')).toMatch(/4 keys down, to the left: the thumb lands on C/);
-      // C and Am have two notes in common, but not the same keys: A minor lies an octave further up
-      expect(keyTip('C', 'Am')).toBe('The hand keeps its shape and moves 5 keys up, to the right: the thumb lands on A.');
-      expect(keyTip('F', 'Dm')).toMatch(/F and A are in both chords, under another finger/);
-      expect(keyTip('C', 'D')).toMatch(/Finger 3 takes the black key F♯/);
-      expect(keyTip('D', 'G')).toMatch(/White keys only again/);
-      expect(keyTip('C', 'Cm')).toMatch(/The thumb stays where it is\. Finger 3 goes to E♭/);
+      // the near way: one chord where the app shows it, the other in the inversion next to it
+      expect(keyTip('C', 'G')).toBe('The thumb goes one key left to B. Finger 2 takes D, 3 lets go of E. 5 stays on G.');
+      expect(keyTip('G', 'C')).toBe('The thumb goes one key right to C. Finger 3 takes E, 2 lets go of D. 5 stays on G.');
+      expect(keyTip('C', 'Am')).toBe('Only the little finger lifts and goes one key right to A. The others stay.');
+      expect(keyTip('C', 'F')).toBe('Fingers 3 and 5 go one key right, to F and A. The thumb stays on C.');
+      expect(keyTip('F', 'G')).toBe('The hand keeps its shape and moves one key right: the thumb lands on G.');
+      expect(keyTip('C', 'Cm')).toBe('Only the middle finger lifts and goes to the black key E♭. The others stay.');
+      // where the music asks for the keys as the app shows them, the tip is about those
+      expect(keyTip('C', 'G', true)).toBe('The hand keeps its shape and moves four keys right: the thumb lands on G.');
+      expect(keyTip('G', 'C', true)).toMatch(/four keys left: the thumb lands on C/);
+      expect(keyTip('C', 'D', true)).toMatch(/3 to the black key F♯/);
+      expect(keyTip('D', 'G', true)).toBe('The hand moves right: the thumb lands on G, 3 on B and 5 on D.');
       expect(keyLines('D').join(' ')).toMatch(/Middle finger \(3\) on F♯, a black key/);
       expect(keyLines('C')).toHaveLength(4);
     });

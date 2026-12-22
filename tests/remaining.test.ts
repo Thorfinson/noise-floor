@@ -21,7 +21,7 @@ import { whatStays } from '../src/music/review';
 import { chordNotes, CHORDS, keysId, nearestString, midiToFreq, OPEN_STRINGS, OVERTONE_STEPS, pianoChord } from '../src/music/theory';
 import { guitarA4, guitarSetup, guitarShift, TUNINGS, tuningOf } from '../src/music/tuning';
 import { voiceBook } from '../src/music/voicebook';
-import { begun, currentId, fullPlan, plan, setPlanned, songChoices } from '../src/screens/session';
+import { begun, fullPlan, plan, setPlanned, songChoices } from '../src/screens/session';
 import { SLURS, slurKey } from '../src/screens/slur';
 import { FAR, tabLine, typeScale, LEARN } from '../src/ui/draw';
 
@@ -33,6 +33,7 @@ afterEach(() => {
   store.settings.instrument = 'guitar';
   store.planOff = {};
   store.reviews = {};
+  store.lines = {};
   store.skills.data = {};
   store.current = {};
 });
@@ -176,10 +177,10 @@ describe('the player plans', () => {
     expect(plan().map((s) => s.kind)).toEqual(all);
   });
 
-  it('offers the next song to choose among: the one the app would take, and others of another kind', () => {
+  it('offers the next song to choose among: the one that asks for least, and others', () => {
     const c = songChoices('guitar');
     expect(c.length).toBeGreaterThanOrEqual(2);
-    expect(c[0].id).toBe(currentId('guitar'));
+    expect(c[0].role).toBe('begin');
     expect(new Set(c.map((x) => x.id)).size).toBe(c.length);
     expect(c.every((x) => x.why.length > 0)).toBe(true);
     expect(begun(c[0].id)).toBe(false);

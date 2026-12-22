@@ -1,5 +1,7 @@
 /** Notes, tuning and the chord library. Strings are indexed 0 (low E) to 5 (high e). */
 import { L, lang } from '../core/i18n';
+import { nearWay, sayMoves } from './keyway';
+import { sayChange } from './moves';
 
 /**
  * German calls B natural H (and B is B flat there): every name of a note, a key or a string that is shown
@@ -133,62 +135,12 @@ export const barreStrings = (c: Chord): number[] => {
   return s.length >= 2 && s.every((i) => c.frets[i] === c.frets[s[0]]) ? s : [];
 };
 
-/** Where each finger of a chord sits: finger number to its strings and frets. */
-function fingerSpots(c: Chord): Map<number, string[]> {
-  const out = new Map<number, string[]>();
-  c.fingers.forEach((f, s) => {
-    if (f > 0 && c.frets[s] > 0) out.set(f, [...(out.get(f) ?? []), `${s}:${c.frets[s]}`]);
-  });
-  return out;
-}
-
-const fingerList = (f: number[]): string => (f.length === 1 ? `Finger ${f[0]}` : L(`Fingers ${f.slice(0, -1).join(', ')} and ${f[f.length - 1]}`, `Finger ${f.slice(0, -1).join(', ')} und ${f[f.length - 1]}`));
-
 /**
- * How to get from one chord to the next, in the three ways guitar teachers describe a change: a finger that
- * stays where it is (an anchor), fingers that keep their shape and move together, or, when neither applies,
- * lifting and landing all fingers together. Finger numbers are the ones on the chord diagrams.
+ * How to get from one chord to the next, in one or two short sentences: which finger stays, slides or lies
+ * down, which ones keep their shape and move together, and, when there is nothing to hold on to, which spot to
+ * look at. The rules and the words are in moves.ts, where the moving picture of a change gets them too.
  */
-export function changeTip(from: Chord, to: Chord): string {
-  const a = fingerSpots(from);
-  const b = fingerSpots(to);
-  const both = [...b.keys()].filter((f) => a.has(f)).sort();
-  // a finger stays if every place it holds in the new chord it already held (a barre may let go of strings)
-  const stay = both.filter((f) => b.get(f)!.every((spot) => a.get(f)!.includes(spot)));
-  const rest = [...b.keys()].filter((f) => !stay.includes(f)).sort();
-  const shift = (f: number): string => {
-    const [s0, f0] = a.get(f)![0].split(':').map(Number);
-    const [s1, f1] = b.get(f)![0].split(':').map(Number);
-    return `${s1 - s0}:${f1 - f0}`;
-  };
-  const single = (f: number): boolean => a.get(f)?.length === 1 && b.get(f)!.length === 1;
-  const where = (ds: number, df: number): string =>
-    L(
-      [ds ? `${Math.abs(ds)} ${Math.abs(ds) === 1 ? 'string' : 'strings'} towards the ${ds > 0 ? 'floor' : 'ceiling'}` : '', df ? `${Math.abs(df)} ${Math.abs(df) === 1 ? 'fret' : 'frets'} ${df > 0 ? 'up' : 'down'}` : ''].filter(Boolean).join(' and '),
-      [ds ? `${Math.abs(ds)} ${Math.abs(ds) === 1 ? 'Saite' : 'Saiten'} Richtung ${ds > 0 ? 'Boden' : 'Decke'}` : '', df ? `${Math.abs(df)} ${Math.abs(df) === 1 ? 'Bund' : 'Bünde'} ${df > 0 ? 'höher' : 'tiefer'}` : ''].filter(Boolean).join(' und '),
-    );
-  // fingers that move by the same step keep their shape
-  const movers = both.filter((f) => !stay.includes(f) && single(f));
-  const block = movers.length >= 2 && movers.every((f) => shift(f) === shift(movers[0])) ? movers : [];
-  const added = rest.filter((f) => !a.has(f));
-  const parts: string[] = [];
-  if (stay.length) parts.push(L(`${fingerList(stay)} ${stay.length === 1 ? 'stays' : 'stay'} down.`, `${fingerList(stay)} ${stay.length === 1 ? 'bleibt' : 'bleiben'} liegen.`));
-  if (block.length) {
-    const [ds, df] = shift(block[0]).split(':').map(Number);
-    parts.push(L(`${fingerList(block)} keep their shape: ${where(ds, df)}.`, `${fingerList(block)} behalten ihre Form: ${where(ds, df)}.`));
-  }
-  const loose = rest.filter((f) => !block.includes(f) && !added.includes(f));
-  if (stay.length && loose.length === 1 && b.get(loose[0])!.length === 1) {
-    const [s1, f1] = b.get(loose[0])![0].split(':').map(Number);
-    parts.push(L(`Only finger ${loose[0]} moves: ${STRING_FULL[s1]} string, fret ${f1}.`, `Nur Finger ${loose[0]} bewegt sich: ${stringName(s1)}, ${f1}. Bund.`));
-  } else if (!stay.length && !block.length) {
-    // nothing to hold on to: say which finger to aim with, the one on the thickest string
-    const lead = [...b.entries()].sort((x, y) => Number(x[1][0].split(':')[0]) - Number(y[1][0].split(':')[0]))[0]?.[0];
-    return L(`No finger stays: lift them together and land them together${lead ? `, finger ${lead} first` : ''}.`, `Kein Finger bleibt liegen: Heb alle zusammen ab und setz sie zusammen auf${lead ? `, Finger ${lead} zuerst` : ''}.`);
-  }
-  if (added.length) parts.push(L(`Add ${fingerList(added).toLowerCase()}.`, `Setz ${fingerList(added)} dazu.`));
-  return parts.join(' ');
-}
+export const changeTip = (from: Chord, to: Chord): string => sayChange(from, to);
 
 /** Where a pitch sits in open position: the highest string that has it within the first four frets. */
 export function midiToTab(midi: number): { s: number; f: number } {
@@ -358,7 +310,6 @@ export function keyWeight(id: string): number {
 
 const KEY_FINGER = ['', 'thumb', 'index finger', 'middle finger', 'ring finger', 'little finger'];
 const KEY_FINGER_DE = ['', 'Daumen', 'Zeigefinger', 'Mittelfinger', 'Ringfinger', 'kleiner Finger'];
-const list = (words: string[]): string => (words.length > 1 ? L(`${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`, `${words.slice(0, -1).join(', ')} und ${words[words.length - 1]}`) : (words[0] ?? ''));
 
 /** Where the fingers go for a chord on the piano, in words. */
 export function keyLines(id: string): string[] {
@@ -371,48 +322,12 @@ export function keyLines(id: string): string[] {
 }
 
 /**
- * How to get from one chord to the next on the piano: which keys stay under the hand, how far the hand
- * moves and in which direction, and what changes in its shape. Finger numbers are those on the keyboard picture.
+ * How to get from one chord to the next on the piano, in one or two short sentences made from what the fingers
+ * really do (keyway.ts). It teaches the near way: one of the two chords as the app shows it, the other in the
+ * inversion next to it (nearWay gives its keys). written: between the keys as pianoChord has them, for music that
+ * asks for exactly those keys. Finger numbers are those on the keyboard picture.
  */
-export function keyTip(from: string, to: string): string {
-  const a = pianoChord(from);
-  const b = pianoChord(to);
-  const move = b.midis[0] - a.midis[0];
-  // the shape of the hand: how many white keys lie between its fingers. C and A minor are one shape to the hand.
-  const shape = (c: KeyChord): string => c.midis.map((m) => whiteStep(m) - whiteStep(c.midis[0])).join();
-  const shared = b.midis.filter((m) => a.midis.includes(m));
-  const parts: string[] = [];
-  /** a key by the name the chord it belongs to gives it */
-  const inB = (m: number): string => keyName(m, to, false);
-  if (move === 0) {
-    // the same place: only the keys that differ are named
-    const moved = b.midis.map((m, i) => ({ m, f: b.fingers[i] })).filter((x) => !a.midis.includes(x.m));
-    parts.push(L('The thumb stays where it is.', 'Der Daumen bleibt, wo er ist.'));
-    if (moved.length) parts.push(L(`${moved.map((x) => `Finger ${x.f} goes to ${inB(x.m)}`).join(', ')}.`, `${moved.map((x) => `Finger ${x.f} geht auf ${inB(x.m)}`).join(', ')}.`));
-    else parts.push(L(`Lift ${list(a.midis.filter((m) => !b.midis.includes(m)).map((m) => keyName(m, from, false)))}.`, `Lass ${list(a.midis.filter((m) => !b.midis.includes(m)).map((m) => keyName(m, from, false)))} los.`));
-    return parts.join(' ');
-  }
-  // how far the thumb travels, counted in white keys where both chords start on one
-  const whites = (lo: number, hi: number): number => {
-    let n = 0;
-    for (let m = lo + 1; m <= hi; m++) if (!isBlackKey(m)) n++;
-    return n;
-  };
-  const far = !isBlackKey(a.midis[0]) && !isBlackKey(b.midis[0]) ? whites(Math.min(a.midis[0], b.midis[0]), Math.max(a.midis[0], b.midis[0])) : 0;
-  const way = move > 0 ? 'up, to the right' : 'down, to the left';
-  const keeps = shape(a) === shape(b) && a.midis.filter(isBlackKey).length === 0 && b.midis.filter(isBlackKey).length === 0;
-  parts.push(
-    L(
-      `${keeps ? 'The hand keeps its shape and moves' : 'The hand moves'} ${far ? `${far} ${far === 1 ? 'key' : 'keys'} ` : ''}${way}: the thumb lands on ${inB(b.midis[0])}.`,
-      `${keeps ? 'Die Hand behält ihre Form und wandert' : 'Die Hand wandert'} ${far ? `${far} ${far === 1 ? 'Taste' : 'Tasten'} ` : ''}${move > 0 ? 'aufwärts, nach rechts' : 'abwärts, nach links'}: Der Daumen landet auf ${inB(b.midis[0])}.`,
-    ),
-  );
-  const blacks = b.midis.map((m, i) => ({ m, f: b.fingers[i] })).filter((x) => isBlackKey(x.m));
-  if (blacks.length) parts.push(L(`${blacks.map((x) => `Finger ${x.f} takes the black key ${inB(x.m)}`).join(', ')}.`, `${blacks.map((x) => `Finger ${x.f} nimmt die schwarze Taste ${inB(x.m)}`).join(', ')}.`));
-  else if (a.midis.some(isBlackKey)) parts.push(L('White keys only again.', 'Wieder nur weiße Tasten.'));
-  if (shared.length) parts.push(L(`${list(shared.map(inB))} ${shared.length === 1 ? 'is' : 'are'} in both chords, under another finger.`, `${list(shared.map(inB))} ${shared.length === 1 ? 'ist' : 'sind'} in beiden Akkorden, unter einem anderen Finger.`));
-  return parts.join(' ');
-}
+export const keyTip = (from: string, to: string, written = false): string => sayMoves(...(written ? ([pianoChord(from), pianoChord(to)] as [KeyChord, KeyChord]) : nearWay(from, to)));
 
 /** MIDI note per string for a chord; null where the string is not played. */
 export const chordMidis = (c: Chord): (number | null)[] => c.frets.map((f, i) => (f < 0 ? null : OPEN_STRINGS[i] + f));

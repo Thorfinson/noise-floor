@@ -125,6 +125,25 @@ describe('what is read back is checked field by field', () => {
     expect(s.settings.a4).toBe(432);
   });
 
+  it('shows the piano as falling notes, unless the staff was chosen before there were any', () => {
+    const view = (settings: Record<string, unknown>): string => new Store(memory({ 'noise-floor/v1': JSON.stringify({ settings }) })).settings.pianoView;
+    expect(new Store(memory()).settings.pianoView).toBe('falling');
+    // older saves: the staff was a choice and stays, the blocks were what everybody had
+    expect(view({ notation: 'staff' })).toBe('staff');
+    expect(view({ notation: 'strip' })).toBe('falling');
+    expect(view({})).toBe('falling');
+    // what is chosen now is kept, whatever an older field beside it says
+    for (const v of ['falling', 'strip', 'staff']) expect(view({ pianoView: v, notation: 'staff' })).toBe(v);
+    for (const v of ['rain', 3, null]) expect(view({ pianoView: v })).toBe('falling');
+    // the same from a progress file
+    const s = new Store(memory());
+    s.restore(backupOf({ settings: { notation: 'staff', fallFingers: 'yes', fallSaid: { hold: true, turn: '<b>', more: 1 } } }));
+    expect(s.settings).toMatchObject({ pianoView: 'staff', fallFingers: true });
+    expect(s.settings.fallSaid).toEqual({ hold: true });
+    s.restore(backupOf({ settings: { pianoView: 'strip', fallFingers: false } }));
+    expect(s.settings).toMatchObject({ pianoView: 'strip', fallFingers: false });
+  });
+
   it('keeps the index of a recording when a field of it is broken: the sound is still there', () => {
     const storage = memory({ 'noise-floor/v1': JSON.stringify({ takes: { 'guitar:a': { last: { t: 5, secs: '<b>', tempo: '<img>', bars: 'x' } }, 'guitar:b': { first: { t: 1, secs: 2, tempo: 90, bars: [{ bar: 0, from: '0', to: 1.5, clean: 1 }, 7] } }, 'guitar:c': 'x' } }) });
     const s = new Store(storage);
@@ -216,7 +235,42 @@ describe('skills through JSON', () => {
   });
 });
 
+describe('the lines of a song in a save', () => {
+  const rec = { n: 3, l: [{ learned: 5, best: 85, go: 100 }, { learned: 6 }, {}], days: 2, day: 20000, go: 70, held: 60, missed: 1, runs: 1, ran: 20000, last: 70, broke: [0, 2, 0], mended: 20001 };
+
+  it('go through a backup and back', () => {
+    const a = new Store(memory());
+    a.lines = { 'guitar:tom-dooley': structuredClone(rec) };
+    const b = new Store(memory());
+    expect(b.restore(a.backup())).toBe(true);
+    expect(b.lines).toEqual({ 'guitar:tom-dooley': rec });
+  });
+
+  it('are null in a save from before them, so that they are worked out from what there is', () => {
+    const s = new Store(memory());
+    s.lines = {};
+    s.restore(backupOf({ reviews: {} }));
+    expect(s.lines).toBeNull();
+  });
+
+  it('are left out song by song where a line is broken or missing; the others stay', () => {
+    const s = new Store(memory());
+    s.restore(backupOf({ lines: { 'guitar:a': { ...rec, l: ['x', {}, {}] }, 'guitar:b': { ...rec, n: 4 }, 'guitar:c': { n: 0, l: [] }, 'guitar:d': { n: 1, l: [{ best: 1e9 }], whole: '<b>', broke: [1, 2] }, 'guitar:e': rec, 'guitar:f': { n: 2 } } }));
+    expect(s.lines).toEqual({ 'guitar:d': { n: 1, l: [{}] }, 'guitar:e': rec });
+  });
+});
+
 describe('two tabs', () => {
+  it('a tab still running the version without the lines does not take them away; one that says null has them read anew', () => {
+    const s = new Store(memory());
+    s.lines = { 'guitar:a': { n: 1, l: [{ best: 100 }] } };
+    s.fromOtherTab(backupOf({ sessions: [1000] }));
+    expect(s.sessions).toEqual([1000]);
+    expect(s.lines).toEqual({ 'guitar:a': { n: 1, l: [{ best: 100 }] } });
+    s.fromOtherTab(backupOf({ lines: null }));
+    expect(s.lines).toBeNull();
+  });
+
   it('a tab takes what another saved, so that its own next save does not undo it', () => {
     const storage = memory();
     const a = new Store(storage);

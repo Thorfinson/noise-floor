@@ -5,7 +5,7 @@
  * metronome is scheduled on the audio clock.
  */
 import { Listener } from './listener';
-import { LAYERS, type BandHandle, type BandParts, type Layer, type LayerGains } from './band';
+import { LAYERS, PITCHED, type BandHandle, type BandParts, type Layer, type LayerGains } from './band';
 import { BandEcho, ECHO_BANDS } from './echo';
 import { chime, click, strum, tone, voiceTone, type Articulation, type Chime } from './synth';
 import { CHORDS, chordNotes, OPEN_STRINGS, pianoChord } from '../music/theory';
@@ -30,6 +30,16 @@ export interface EngineOptions {
 const LIFT = 0.05;
 /** how long a room goes on ringing with a band after it has stopped, seconds: the listener allows for it so long */
 const ROOM_RING = 0.6;
+/**
+ * A band that is turned to another chord, seconds: what it played is let go over CUT where the new chord comes in, or
+ * over HUSH at once when the player's strum is ringing already; the new one opens over OPEN, short enough to keep its
+ * attack and long enough not to click. Under headphones the old chord is not cut off with the strum but sinks to RING
+ * of itself and dies away until the new one comes: cut off, it left a hole of up to half a second in the band.
+ */
+const CUT = 0.025;
+const HUSH = 0.12;
+const RING = 0.35;
+const OPEN = 0.006;
 
 const reason = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
@@ -60,6 +70,8 @@ export class AudioEngine {
   private ticks = new Set<AudioBufferSourceNode>();
   /** high tick plain and accented, low click plain and accented */
   private tickBuf: AudioBuffer[] | null = null;
+  /** until this moment (listener clock) the listener is given silence, see rest() */
+  private restUntil = 0;
   /** what the listener is given from the moment `from` (listener clock) on, kept for saving to a file */
   private rec: { blocks: Float32Array[]; left: number; sampleRate: number; from: number } | null = null;
 
@@ -156,6 +168,7 @@ export class AudioEngine {
     this.ctx = ctx;
     this.stream = stream;
     this.listener = new Listener(ctx.sampleRate);
+    this.restUntil = 0;
     this.lost = false;
     this.offset = null;
     this.tickBuf = [0, 1, 2, 3].map((i) => {
@@ -326,6 +339,7 @@ export class AudioEngine {
       v.pos += n;
       if (v.pos >= v.buf.length) this.voices.delete(id);
     }
+    if (l.time < this.restUntil) b.fill(0);
     const rec = this.rec;
     if (rec && rec.left > 0) {
       // this block begins at l.time; what lies before the moment the recording was asked for is left out
@@ -338,6 +352,20 @@ export class AudioEngine {
     }
     l.push(b);
     this.offset = endTime - l.time;
+  }
+
+  /**
+   * The app itself is making sound (a moving picture with its notes): for this many seconds from now the
+   * listener is given silence instead of the microphone, so that no screen has to know about it and nothing
+   * the speakers play is judged. Called again and again while it lasts, so that it ends by itself if whoever
+   * asked for it is gone; each call sets the time anew, a short one ends it. The listener knows a microphone
+   * that is silent for a moment, and keeps what it has learned of the room.
+   */
+  rest(seconds: number): void {
+    const l = this.listener;
+    if (!l) return;
+    if (l.time >= this.restUntil) l.forget();
+    this.restUntil = l.time + seconds;
   }
 
   /** Now, on the listener's clock (the one note times are given in), smooth enough to animate with. */
@@ -417,13 +445,17 @@ export class AudioEngine {
    * on the listener's clock, as late as sound takes from the speakers back to the microphone. The listener then
    * takes it off what it hears (src/audio/echo.ts). Under headphones, and with the microphone off, it is not:
    * there the microphone hears no band (the practice instrument never passes through the speakers).
+   *
+   * The band's turns (BandHandle.turn) are placed by the same step from the listener's clock to the audio clock as
+   * its beginning, so that they stay exact to it however long it plays.
    */
   playBand(at: number, parts: BandParts, gains: LayerGains, opts: { loop?: boolean; volume?: number } = {}): BandHandle {
     const ctx = this.ctx;
-    const none: BandHandle = { setGain: () => undefined, stop: () => undefined };
+    const none: BandHandle = { setGain: () => undefined, turn: () => undefined, stop: () => undefined };
     if (!ctx) return none;
     const volume = opts.volume ?? 0.9;
-    let when = at + (this.offset ?? ctx.currentTime - (this.listener?.time ?? 0));
+    const step = this.offset ?? ctx.currentTime - (this.listener?.time ?? 0);
+    let when = at + step;
     let skip = 0;
     if (when < ctx.currentTime) {
       skip = ctx.currentTime - when;
@@ -432,23 +464,38 @@ export class AudioEngine {
     const master = ctx.createGain();
     master.gain.value = volume;
     master.connect(ctx.destination);
-    const nodes = new Map<Layer, { src: AudioBufferSourceNode; gain: GainNode }>();
-    for (const layer of LAYERS) {
-      const samples = parts.layers[layer];
-      if (!samples?.length) continue;
+    /** one layer's sound from a moment on the audio clock, begun so many seconds into it */
+    const sound = (samples: Float32Array, from: number, into: number, loop: boolean, to: AudioNode): AudioBufferSourceNode => {
       const buf = ctx.createBuffer(1, samples.length, ctx.sampleRate);
       buf.getChannelData(0).set(samples);
       const src = ctx.createBufferSource();
       src.buffer = buf;
-      src.loop = !!opts.loop;
+      src.loop = loop;
+      src.connect(to);
+      src.onended = () => this.ticks.delete(src);
+      src.start(from, into);
+      this.ticks.add(src);
+      return src;
+    };
+    const quiet = (src: AudioBufferSourceNode, from: number): void => {
+      try {
+        src.stop(from);
+      } catch {
+        // already ended
+      }
+    };
+    /** every layer has its gain, also one that comes in only with a turn; `goal` is where that gain is going */
+    const nodes = new Map<Layer, { src: AudioBufferSourceNode | null; gain: GainNode; goal: number }>();
+    for (const layer of LAYERS) {
+      const samples = parts.layers[layer];
       const gain = ctx.createGain();
       gain.gain.value = gains[layer] ?? 0;
-      src.connect(gain).connect(master);
-      src.onended = () => this.ticks.delete(src);
-      src.start(when, opts.loop ? skip % Math.max(1e-3, parts.length) : Math.min(skip, parts.length));
-      this.ticks.add(src);
-      nodes.set(layer, { src, gain });
+      gain.connect(master);
+      const src = samples?.length ? sound(samples, when, opts.loop ? skip % Math.max(1e-3, parts.length) : Math.min(skip, parts.length), !!opts.loop, gain) : null;
+      nodes.set(layer, { src, gain, goal: gains[layer] ?? 0 });
     }
+    /** what the pitched layers play since the last turn */
+    let turned: { from: number; gates: GainNode[]; srcs: AudioBufferSourceNode[] } | null = null;
     const l = this.listener;
     let echo: BandEcho | null = null;
     if (parts.mode === 'speakers' && this.micOn && l) {
@@ -469,20 +516,68 @@ export class AudioEngine {
         n.gain.gain.cancelScheduledValues(t);
         n.gain.gain.setValueAtTime(n.gain.gain.value, t);
         n.gain.gain.linearRampToValueAtTime(Math.max(0, g), t + Math.max(0.01, ramp));
+        n.goal = Math.max(0, g);
         echo?.setGain(layer, Math.max(0, g), volume, sample(), Math.max(0.01, ramp) * sr);
+      },
+      turn: (to, bar, o = {}) => {
+        const t = ctx.currentTime;
+        const from = Math.max(t, to + step);
+        const old = turned;
+        // when the chord before is let go: with the strum that is ringing already, or where the new one comes in
+        const cut = o.hush && old && old.from <= t ? t : from;
+        const rings = cut < from && bar.mode === 'phones';
+        const gone = cut < from && !rings ? Math.min(cut + HUSH, from + CUT) : from + CUT;
+        if (old) {
+          // one that has not begun yet, on this beat or after it, is never heard
+          const never = old.from >= from - 1e-3;
+          for (const g of old.gates) {
+            if (never) g.gain.setValueAtTime(0, t);
+            else {
+              g.gain.setValueAtTime(1, cut);
+              if (rings) g.gain.linearRampToValueAtTime(RING, Math.min(cut + HUSH, from));
+              g.gain.linearRampToValueAtTime(0, gone);
+            }
+          }
+          for (const src of old.srcs) quiet(src, never ? t : gone + 0.02);
+        }
+        turned = { from, gates: [], srcs: [] };
+        const into = Math.max(0, t - to - step) % Math.max(1e-3, bar.length);
+        const hold = Math.max(0, o.stabFor ?? 0);
+        const extra: LayerGains = {};
+        for (const layer of PITCHED) {
+          const samples = bar.layers[layer];
+          const n = nodes.get(layer)!;
+          if (!samples.length) continue;
+          const gate = ctx.createGain();
+          // shut from the start: a gain begins at 1, and the browser may begin the sound a sample before `from`,
+          // which was heard as a click (measured in Edge: a step of 0.044 where the bar's own are under 0.033)
+          gate.gain.value = 0;
+          gate.gain.setValueAtTime(0, from);
+          gate.gain.linearRampToValueAtTime(1, from + OPEN);
+          gate.connect(n.gain);
+          // the band lands on the chord: past the layer's own gain, as much as is missing there, for a moment
+          const more = hold ? Math.max(0, (o.stab?.[layer] ?? 0) - n.goal) : 0;
+          if (more > 0) {
+            const land = ctx.createGain();
+            land.gain.value = 0;
+            land.gain.setValueAtTime(more, from);
+            land.gain.setValueAtTime(more, from + 0.8 * hold);
+            land.gain.linearRampToValueAtTime(0, from + hold);
+            gate.connect(land);
+            land.connect(master);
+            extra[layer] = more * volume;
+          }
+          turned.gates.push(gate);
+          turned.srcs.push(sound(samples, from, into, true, gate));
+        }
+        echo?.turn((to - at) * sr, bar, (gone - step - at) * sr, extra, hold * sr);
       },
       stop: (fade = 0.3) => {
         const t = ctx.currentTime;
         master.gain.cancelScheduledValues(t);
         master.gain.setValueAtTime(master.gain.value, t);
         master.gain.linearRampToValueAtTime(0, t + Math.max(0.01, fade));
-        for (const { src } of nodes.values()) {
-          try {
-            src.stop(t + Math.max(0.01, fade) + 0.05);
-          } catch {
-            // already ended
-          }
-        }
+        for (const src of [...[...nodes.values()].map((n) => n.src), ...(turned?.srcs ?? [])]) if (src) quiet(src, t + Math.max(0.01, fade) + 0.05);
         echo?.stop(sample(), Math.max(0.01, fade) * sr, ROOM_RING * sr);
       },
     };

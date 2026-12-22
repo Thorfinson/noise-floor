@@ -8,6 +8,7 @@ import './ui/practice';
 import { engine } from './audio/engine';
 import { browserLang, L, setLang } from './core/i18n';
 import { store } from './core/store';
+import { settleLines } from './music/lines';
 import { $, applyScale, esc, icon, keys, stopAllLater, type Screen } from './ui/dom';
 import { home, progress, settings } from './screens/home';
 import { tuner } from './screens/tuner';
@@ -26,6 +27,7 @@ import { session } from './screens/session';
 import { repertoirePage, takesPage } from './screens/repertoire';
 import { trendsPage } from './screens/trends';
 import { chordLibrary, droneTool, metronome } from './screens/tools';
+import { watchPage } from './screens/watch';
 import { compose, jam } from './screens/compose';
 import { earTraining } from './screens/ear';
 import { strumTrainer } from './screens/strum';
@@ -36,6 +38,7 @@ import { hearingCheck } from './screens/check';
 import { slurTrainer } from './screens/slur';
 import { stride } from './screens/stride';
 import { dares } from './screens/dares';
+import { grow } from './screens/grow';
 import { fivenotes } from './screens/fivenotes';
 import { groove } from './screens/groove';
 import { freestyle } from './screens/freestyle';
@@ -60,6 +63,7 @@ const routes: Record<string, Route> = {
   takes: { screen: takesPage, nav: true, mode: 'learn', audio: false },
   trends: { screen: trendsPage, nav: true, mode: 'learn', audio: false },
   chords: { screen: chordLibrary, nav: true, mode: 'learn', audio: false },
+  watch: { screen: watchPage, nav: true, mode: 'learn', audio: false },
   metronome: { screen: metronome, mode: 'learn', audio: true },
   drone: { screen: droneTool, mode: 'learn', audio: true },
   compose: { screen: compose, nav: true, mode: 'learn', audio: false },
@@ -91,6 +95,7 @@ const routes: Record<string, Route> = {
   stride: { screen: withIntro('stride', stride), mode: 'nf', audio: true },
   free: { screen: withIntro('free', freestyle), mode: 'nf', audio: true },
   dares: { screen: dares, mode: 'learn', audio: true },
+  grow: { screen: grow, mode: 'learn', audio: true },
   five: { screen: fivenotes, mode: 'learn', audio: true },
   // the voice
   range: { screen: withIntro('range', voiceRangeTest), mode: 'learn', audio: true },
@@ -179,14 +184,14 @@ const places = (): [string, string, string][] => [
   ['progress', L('Progress', 'Fortschritt'), 'progress'],
 ];
 /** Pages that belong to a place light up its entry. */
-const PLACE_OF: Record<string, string> = { week: '', basics: 'learn', import: 'songs', repertoire: 'songs', takes: 'songs', singalongs: 'songs', compose: 'songs', trends: 'progress' };
+const PLACE_OF: Record<string, string> = { week: '', basics: 'learn', watch: 'learn', import: 'songs', repertoire: 'songs', takes: 'songs', singalongs: 'songs', compose: 'songs', trends: 'progress' };
 
 /**
  * The toolbox: tuner, metronome, drone, chords and the hearing check, opened over whatever page is on show (Q,
  * or the button at the top). The page underneath stays in sight, dimmed; closing the toolbox (Esc) opens it
  * again where it was.
  */
-const TOOLS = ['tuner', 'metronome', 'drone', 'chords', 'check'];
+const TOOLS = ['tuner', 'metronome', 'drone', 'chords', 'watch', 'check'];
 let toolFrom: string | null = null;
 let toolFromTitle = '';
 let lastTool = '';
@@ -256,6 +261,8 @@ function toolbox(root: HTMLElement, key: string, parts: string[], r: Route): voi
     ['metronome', L('Metronome', 'Metronom')],
     ['drone', L('Drone', 'Bordunton')],
     ['chords', L('Chords', 'Akkorde')],
+    // the voice has no hand to watch
+    ...(store.settings.instrument === 'voice' ? [] : [['watch', L('Technique', 'Technik')] as [string, string]]),
     ['check', L('Hearing check', 'Hörcheck')],
   ];
   root.insertAdjacentHTML(
@@ -277,6 +284,8 @@ function toolbox(root: HTMLElement, key: string, parts: string[], r: Route): voi
 }
 
 function route(): void {
+  // a save of an older version just loaded (at the start, from a backup, a progress file): its songs line by line
+  settleLines();
   stopAllLater();
   countPlaying();
   cleanup?.();
@@ -313,11 +322,13 @@ function route(): void {
     takes: L('Recordings', 'Aufnahmen'),
     trends: L('Over the weeks', 'Über die Wochen'),
     chords: L('Chord library', 'Griffbibliothek'),
+    watch: L('Technique to watch', 'Technik zum Anschauen'),
     metronome: L('Metronome', 'Metronom'),
     drone: L('Drone', 'Bordunton'),
     compose: L('Your own song', 'Dein eigener Song'),
     jam: L('Play freely', 'Frei spielen'),
     groove: L('In the groove', 'Im Groove'),
+    grow: L('A song grows', 'Ein Song wächst'),
     placement: L('What you can play', 'Was du schon kannst'),
     week: L('Song of the week', 'Song der Woche'),
     ear: L('By ear', 'Nach Gehör'),
@@ -384,7 +395,7 @@ function route(): void {
         <div class="instmenu" role="group" aria-label="${L('Instrument', 'Instrument')}">${(['guitar', 'piano', 'voice'] as const).map((x) => `<button type="button" data-inst="${x}" aria-pressed="${x === inst}">${icon(x)}${names[x]}</button>`).join('')}</div></details>
       <nav class="places" aria-label="${L('Main', 'Hauptmenü')}">${items.map(([k, label], i) => `<a href="#/${k}"${k === at ? ' aria-current="page"' : ''}>${label}<i aria-hidden="true">${i + 1}</i></a>`).join('')}</nav>
       <div class="navr">
-        <button class="tbx" type="button" data-toolbox title="${L('Tools: tuner, metronome, drone, chords, hearing check', 'Werkzeuge: Stimmgerät, Metronom, Bordunton, Akkorde, Hörcheck')}">${icon('fork')}<span class="lbl">${L('Tools', 'Werkzeuge')}</span> <kbd>Q</kbd></button>
+        <button class="tbx" type="button" data-toolbox title="${L('Tools: tuner, metronome, drone, chords, technique to watch, hearing check', 'Werkzeuge: Stimmgerät, Metronom, Bordunton, Akkorde, Technik zum Anschauen, Hörcheck')}">${icon('fork')}<span class="lbl">${L('Tools', 'Werkzeuge')}</span> <kbd>Q</kbd></button>
         <a class="gear" href="#/settings"${at === 'settings' ? ' aria-current="page"' : ''} title="${L('Settings', 'Einstellungen')}" aria-label="${L('Settings', 'Einstellungen')}">${icon('gear')}</a>
       </div>
     </div></header><div class="view" id="view"></div>

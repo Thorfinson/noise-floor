@@ -20,6 +20,8 @@ export interface ToneOpts {
   highpass?: number;
   /** detune in cents */
   cents?: number;
+  /** seconds in which the lowest partial dies away; left out, as long as this kind of note rings */
+  ring?: number;
 }
 
 /** A small, fast generator of random numbers that gives the same ones for the same seed. */
@@ -44,7 +46,7 @@ export function tone(o: ToneOpts): Float32Array {
   const out = new Float32Array(n);
   const f0 = midiToFreq(midi, o.a4 ?? 440) * Math.pow(2, (o.cents ?? 0) / 1200);
   const stiff = o.piano ? 4e-4 : 6e-5;
-  const tau0 = art === 'muted' ? 0.03 : o.piano ? 1.1 : 1.6;
+  const tau0 = o.ring ?? (art === 'muted' ? 0.03 : o.piano ? 1.1 : 1.6);
   const pos = o.piano ? 0.12 : 0.18;
   const attack = Math.max(1, Math.floor(0.003 * sr));
 

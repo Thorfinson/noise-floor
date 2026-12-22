@@ -10,6 +10,7 @@ import { FOLLOW_AFTER, midiToFreq, nearestString, NOTE_NAMES, noteName, OPEN_STR
 import { TUNINGS, tuningOf } from '../music/tuning';
 import { $, $$, hear, icon, keys, later, micMeter, stopTimer, toolsButton, type Screen } from '../ui/dom';
 import { keyboard, LEARN } from '../ui/draw';
+import { handPlace, notLoaded, pluckHand } from '../ui/handplace';
 import { practiceBar, setSimTarget } from '../ui/practice';
 
 const NEEDLE = (): string => `<svg class="needle" viewBox="0 0 640 110" role="img" aria-label="${L('How far the note is from in tune', 'Wie weit der Ton vom gestimmten Ton entfernt ist')}">
@@ -186,11 +187,35 @@ function guitar(root: HTMLElement, head: string, ctx: Parameters<Screen>[2], qui
       <div class="strings" id="strings" role="group" aria-label="${L('Strings', 'Saiten')}"></div>
       <div class="row tuning"${seasoned && store.settings.tuning === 'standard' ? ' hidden' : ''}><label for="tuning">${L('Tuning', 'Stimmung')}</label><select id="tuning">${TUNINGS()
         .map((t) => `<option value="${t.id}"${t.id === tuning.id ? ' selected' : ''}>${t.name}</option>`)
-        .join('')}</select><span class="note" id="tunnote"></span></div>
+        .join('')}</select><button type="button" class="hh-view" id="peghand"></button><span class="note" id="tunnote"></span></div>
       <p class="legend" id="how"${seasoned ? ' hidden' : ''}>${L('Pluck any string: the app sees which one it is. To pick one yourself, click it or use <kbd>←</kbd> <kbd>→</kbd>.', 'Zupf irgendeine Saite: Die App erkennt, welche es ist. Um selbst eine zu wählen, klick sie an oder nimm <kbd>←</kbd> <kbd>→</kbd>.')}</p>
-    </div></div>${practiceBar()}
+    </div><div class="handplace" id="hand" hidden></div></div>${practiceBar()}
     <footer class="bar"><div class="grp"><button class="btn" id="again">${L('Start over', 'Von vorn')} <kbd>R</kbd></button>${ctx ? `<button class="btn" id="skip">${icon('right')}<span id="skipl">${L('Skip tuning', 'Stimmen überspringen')}</span></button>` : ''}</div>
     <p class="auto"${seasoned ? ' hidden' : ''}>${L('Follow the string to its peg before you turn. If the dot does not move while you turn, it is the wrong peg.', 'Folge der Saite bis zu ihrem Wirbel, bevor du drehst. Wenn sich der Punkt beim Drehen nicht bewegt, ist es der falsche Wirbel.')}</p></footer>`;
+
+  // the other hand, at the peg: on the whole screen while it is open. A string that is plucked takes it away again
+  const hand = handPlace($('#hand', root), {
+    onShow: (open) => {
+      pegButton();
+      // tuned through in a session, the next step waits for as long as the picture is there
+      if (!finished || !ctx) return;
+      stopTimer(timer);
+      if (!open) timer = later(3000, ctx.next, ctx.after);
+    },
+    ask: () => L('Pluck the string you are tuning.', 'Zupf die Saite, die du stimmst.'),
+  });
+  const pegButton = (): void => {
+    $('#peghand', root).innerHTML = `${icon('play')}<span>${hand.failed ? notLoaded() : L('Show me the hand at the peg', 'Zeig mir die Hand am Wirbel')}</span> <kbd>D</kbd>`;
+  };
+  const showPeg = (e?: MouseEvent): void => {
+    if (hand.isOpen) return hand.close();
+    void hand.open(async () => {
+      const clip = (await pluckHand()).pegClip();
+      return [{ name: clip.title, clip }];
+    }, e);
+  };
+  $('#peghand', root).onclick = showPeg;
+  pegButton();
 
   const tuned = (): number => done.filter(Boolean).length;
   const target = (i: number): number => midiToFreq(open(i), store.settings.a4);
@@ -272,8 +297,11 @@ function guitar(root: HTMLElement, head: string, ctx: Parameters<Screen>[2], qui
   const stopHear = hear(
     root,
     {
+      onOnset: () => hand.isOpen && hand.close(),
       onPitch: (e) => {
         lastHeard = performance.now();
+        // what still rings while the picture is there says nothing about the string on show
+        if (hand.isOpen) return;
         const centsTo = (i: number): number => 1200 * Math.log2(e.freq / target(i));
         // which string is this? The nearest one, unless the player has picked one by hand
         const heard = locked ? at : nearestString(e.freq, store.settings.a4, tuning.strings);
@@ -350,7 +378,7 @@ function guitar(root: HTMLElement, head: string, ctx: Parameters<Screen>[2], qui
   };
   tunNote();
   const step = (d: number): void => pick((at + d + 6) % 6);
-  const stopKeys = keys({ r: restart, ArrowLeft: () => step(-1), ArrowRight: () => step(1) });
+  const stopKeys = keys({ r: restart, ArrowLeft: () => step(-1), ArrowRight: () => step(1), d: () => showPeg() });
   // The first screen of a session is where a microphone that hears nothing shows: say so instead of waiting for ever.
   const deaf = window.setInterval(() => {
     if (!engine.micOn || finished || tuned() || state !== 'ask' || performance.now() - lastHeard < 12000) return;
@@ -366,6 +394,7 @@ function guitar(root: HTMLElement, head: string, ctx: Parameters<Screen>[2], qui
   return () => {
     stopTimer(timer);
     clearInterval(deaf);
+    hand.destroy();
     stopHear();
     stopKeys();
     setSimTarget(null);

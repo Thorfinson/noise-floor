@@ -560,7 +560,7 @@ body[data-mode='nf'] .banner { z-index: 2; border-color: transparent; box-shadow
 .leaf { position: sticky; top: 78px; display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr); gap: 34px; align-items: start; max-height: calc(100vh - 252px); max-height: calc(100dvh - 252px); min-height: 380px; overflow-y: auto; padding: 28px 34px 0; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 20px; background: #fdf9f2; box-shadow: 0 16px 44px rgba(50, 34, 46, 0.12); }
 .leaf .pic { position: sticky; top: 0; }
 .leaf .pic { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fbf6ec; }
-.leaf .pic svg { display: block; width: 100%; height: auto; }
+.leaf .pic > svg { display: block; width: 100%; height: auto; }
 .leaf h2 { margin: 0; font: 700 clamp(1.5rem, 2.5vw, 2.125rem) / 1.12 var(--font); letter-spacing: -0.02em; }
 .leaf .points { margin-top: 14px; font-size: var(--t-body); }
 .leaf .tryit { max-width: none; margin: 18px 0 0; padding: 12px 16px; font-size: var(--t-body); }
@@ -650,6 +650,11 @@ canvas.lane { display: block; width: 100%; height: clamp(220px, 38vh, 420px); bo
 canvas.lane.tall { height: clamp(260px, 52vh, 560px); }
 body[data-fit] canvas.lane { height: clamp(180px, 34vh, 400px); }
 body[data-fit] canvas.lane.tall { height: clamp(220px, 46vh, 520px); }
+/* a phone on its side: the lane gives way, so that the note to sing and the language of the words over it stay in sight */
+@media (max-height: 500px) {
+  body[data-fit] canvas.lane:not(.tall) { height: clamp(116px, 100dvh - 224px, 180px); }
+  body[data-fit]:has(.practice) canvas.lane:not(.tall) { height: clamp(116px, 100dvh - 264px, 180px); }
+}
 
 /* a menu chosen from the instrument: waiting for a moment of quiet, then listening */
 .pickstate { margin: 10px 0 0; font-size: var(--t-small); color: var(--muted); display: flex; align-items: center; gap: 8px; }
@@ -675,6 +680,7 @@ body[data-fit] canvas.lane.tall { height: clamp(220px, 46vh, 520px); }
 .duebox { display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; padding: 18px 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .duebox p { margin: 0; max-width: 70ch; font-size: var(--t-body); color: var(--muted); }
 .duebox p b { color: var(--text); }
+@media (max-width: 600px) { .duebox .btn, .heroacts .btn, .wsong-tomorrow .btn { max-width: 100%; white-space: normal; } }
 .rep { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .rep li { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem 7.5rem 10rem auto; gap: 18px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: var(--t-body); }
 .rep b { font-weight: 600; }
@@ -754,7 +760,7 @@ svg.spark { display: block; width: 100%; height: auto; margin-top: 8px; }
 .astable summary { cursor: pointer; color: var(--muted); }
 @media (max-width: 900px) { .tiles4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sparks { grid-template-columns: minmax(0, 1fr); } }
 .weeknote { margin: 14px 0 0; }
-.lib .star { min-width: 44px; padding: 0 10px; font-size: var(--t-h3); color: var(--text); }
+.lib .star, .wsong-pick .star { min-width: 44px; padding: 0 10px; font-size: var(--t-h3); color: var(--text); }
 .keychord { margin: -8px 0 0; }
 
 /* the tools: the metronome and the drone, the chord library */
@@ -766,6 +772,8 @@ svg.spark { display: block; width: 100%; height: auto; margin-top: 8px; }
 .beats i.one { border-color: var(--text); }
 .beats i.lit { background: var(--now); border-color: var(--now); }
 .seg.notes { flex-wrap: wrap; }
+/* the eight strumming patterns in one row */
+.pats.seg a { padding: 8px 12px; }
 .check { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .check input { width: 22px; height: 22px; accent-color: var(--text); }
 .chordgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
@@ -837,6 +845,8 @@ body[data-fit] .tip { font-size: calc(1.1875rem * var(--k, 1)); }
 .wd { font: 600 22px var(--font); text-anchor: middle; }
 /* sing and play: the chords over the words, four bars a line, the bar of now framed, a bar whose chord was heard green */
 .leadsheet { display: grid; gap: 14px; min-height: 0; }
+/* where the window is low, the line that comes next is cut off; the text under the sheet stays readable */
+body[data-fit] .leadsheet { overflow: hidden; }
 .sline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .sbar { display: grid; gap: 6px; align-content: start; min-height: 108px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .sbar b { font: 700 calc(2rem * var(--k, 1)) / 1.1 var(--font); }
@@ -1128,6 +1138,9 @@ canvas.world ~ .page .sectitle h2 { text-shadow: 0 1px 12px rgba(252, 248, 242, 
 .skcols > section:last-child { padding-right: 0; }
 .skcols .k { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
 .skcols .k .ic { width: 18px; height: 18px; }
+/* a long name on a button must not push the column past the paper's edge */
+.skcols > section { grid-template-columns: minmax(0, 1fr); }
+.skcols #sksongs { justify-self: start; max-width: 100%; padding-inline: 0; text-align: left; white-space: normal; }
 .sklist { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .sklist a { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; margin: 0 -8px; padding: 8px; border-radius: 10px; text-decoration: none; }
 .sklist a:hover { background: rgba(38, 38, 46, 0.05); }
@@ -1169,6 +1182,8 @@ canvas.world ~ .page .sectitle h2 { text-shadow: 0 1px 12px rgba(252, 248, 242, 
 .plan.route b { font-weight: 600; line-height: 1.25; }
 .plan.route small { font-size: var(--t-small); line-height: 1.35; }
 .plan.route .t { font: 500 var(--t-meta) var(--mono); color: var(--faint); }
+/* another encore instead of today's */
+.plan.route .linkbtn { margin-top: 10px; font-size: var(--t-small); line-height: 1.6; text-align: left; }
 .chips2 { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 6px; }
 .chipn { display: inline-grid; place-items: center; min-width: 34px; height: 28px; padding: 0 8px; border-radius: 7px; background: var(--text); color: var(--bg); font: 700 var(--t-small) var(--font); }
 .boxes { display: flex; align-items: center; gap: 2px; }
@@ -1194,6 +1209,8 @@ canvas.world ~ .page .sectitle h2 { text-shadow: 0 1px 12px rgba(252, 248, 242, 
   .plan.route li:first-child { border-top: 0; }
   .plan.route .pic { height: 60px; }
   .plan.route .pic svg { max-width: 100%; height: auto; }
+  .plan.route .chips2 { gap: 3px; padding: 2px; }
+  .plan.route .chipn { min-width: 30px; height: 24px; padding: 0 4px; font-size: var(--t-meta); }
   .tiles2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .herosheet h1 { font-size: 2rem; }
   .heroacts .btn { flex: 1 1 100%; justify-content: center; }
@@ -1224,6 +1241,7 @@ canvas.world ~ .page .sectitle h2 { text-shadow: 0 1px 12px rgba(252, 248, 242, 
 .wsong-listen .note { margin: 0; }
 .wsong-shelf { display: flex; align-items: flex-end; gap: 6px; min-height: 74px; }
 .wsong-spine { display: grid; place-items: center; width: 28px; height: var(--h, 64px); padding: 6px 0; border-radius: 4px 4px 2px 2px; background: var(--c, #7d4a5e); color: rgba(255, 255, 255, 0.92); text-decoration: none; overflow: hidden; }
+.wsong-spine.grows { grid-template-rows: minmax(0, 1fr) auto; row-gap: 4px; }
 .wsong-spine span { writing-mode: vertical-rl; transform: rotate(180deg); font: 600 10px / 1 var(--font); letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 100%; }
 .wsong-spine.empty { background: none; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--faint); border-style: dashed; }
 .wsong-after { margin: 16px 0 0; }
@@ -1239,6 +1257,19 @@ canvas.world ~ .page .sectitle h2 { text-shadow: 0 1px 12px rgba(252, 248, 242, 
 .wsong-pickbody h3 { margin: 0; font: 700 var(--t-h3) / 1.15 var(--font); }
 .wsong-pickbody .by { margin: 0; font-size: var(--t-small); color: var(--muted); }
 .wsong-pickbody .why { margin: 0 0 6px; font-size: var(--t-small); }
+/* the star at the right of a card's head, without making the head taller */
+.wsong-pick .star { margin: -6px -4px -6px auto; }
+.wsong-pickbody .kick { margin: 0; }
+.wsong-pickbody .note { margin: 4px 0 0; }
+.wsong-way { padding-block: 14px; }
+.wsong-way p { margin: 0; }
+/* the question as wide as the cards, its line in one row and the way to three others beside it, so that the first
+   card's button stays in sight on a low window */
+.wsong-choose { width: auto; }
+.wsong-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; }
+.wsong-ask h1 { margin-bottom: 0; }
+.wsong-ask .lede { flex: 0 0 100%; max-width: none; margin-top: 0; }
+@media (max-width: 700px) { .wsong-ask .btn { order: 1; margin-left: -20px; } }
 .wsong-own { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
 .wsong-own h2 { margin: 0; font: 700 var(--t-h3) / 1.2 var(--font); }
 .wsong-own .note { margin: 4px 0 0; }
@@ -1252,10 +1283,11 @@ canvas.world ~ .page .sectitle h2 { text-shadow: 0 1px 12px rgba(252, 248, 242, 
 
 /* the end of a day with the song of the week */
 .wsong-endp { align-items: center; }
-.wsong-end { display: grid; gap: 18px; width: min(860px, 100%); }
+.wsong-end { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; width: min(860px, 100%); }
 .wsong-end h1 { margin: 0; font: 700 clamp(2.4rem, 4.4vw, 3.75rem) / 1.02 var(--font); letter-spacing: -0.03em; }
 .wsong-end .lede { margin: 0; font-size: 1.1875rem; color: var(--muted); }
 .wsong-end .kick .weekrow { margin-left: 10px; text-transform: none; letter-spacing: 0; }
+@media (max-width: 600px) { .wsong-end .kick .weekrow { flex-wrap: wrap; margin-left: 0; } }
 .wsong-gains { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .wsong-gains div { padding: 10px 14px; border-left: 3px solid var(--good); }
 .wsong-gains b { display: block; font: 700 1.5rem / 1.1 var(--font); }
@@ -1282,7 +1314,8 @@ canvas.world ~ .page .sectitle h2 { text-shadow: 0 1px 12px rgba(252, 248, 242, 
 .barre-days { display: flex; align-items: flex-end; gap: 3px; height: 48px; }
 .barre-days i { flex: 1; min-width: 4px; height: calc(4px + var(--r) * 7px); border-radius: 2px; background: var(--good); opacity: calc(0.25 + var(--r) * 0.125); }
 .barre-days i.today { box-shadow: 0 0 0 1.5px var(--text); }
-.wsong-end .plancard { display: grid; gap: 8px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; }
+.wsong-end .plancard select { max-width: 100%; }
+.wsong-end .plancard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; }
 
 /* then and now: two recordings of the same music, the first one faint */
 .thn { display: grid; gap: 0; }
@@ -1314,6 +1347,44 @@ canvas.world ~ .page .sectitle h2 { text-shadow: 0 1px 12px rgba(252, 248, 242, 
 .drop select { min-height: 40px; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 400; cursor: pointer; }
 .ownlinks { display: flex; flex-wrap: wrap; gap: 2px; margin-left: auto; }
 .ownlinks .btn { min-height: 40px; padding: 0 10px; font-size: var(--t-small); }
+
+/* ───────── Winter: from November to January a shelf at the top of the songs, a painted picture beside a few songs */
+.wintershelf { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 4px 28px; align-items: center; padding: 14px 28px 14px 14px; }
+.wintershelf canvas { display: block; width: 100%; height: 216px; }
+.wintershelf header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
+.wintershelf h2 { margin: 0; font: 700 var(--t-h2) / 1.2 var(--font); }
+.wintershelf header .btn { min-height: 44px; margin-right: -12px; padding: 0 12px; font-size: var(--t-small); }
+.wintershelf header i { font-style: normal; }
+#shown { scroll-margin-top: 88px; }
+/* over the songs to sing the filters stay at the top of the window */
+.libbar ~ #shown { scroll-margin-top: 168px; }
+.wintershelf ul { display: grid; margin: 2px 0 0; padding: 0; list-style: none; }
+.wintershelf li { border-top: 1px solid var(--line); }
+.wintershelf li a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; min-height: 48px; padding: 6px 0; color: var(--text); text-decoration: none; }
+.wintershelf li b { font-weight: 600; }
+.wintershelf li small { grid-column: 1; font-size: var(--t-small); line-height: 1.3; color: var(--muted); }
+.wintershelf li .ic { grid-column: 2; grid-row: 1 / 3; width: 18px; height: 18px; color: var(--muted); transition: transform 0.15s; }
+.wintershelf li a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.wintershelf li a:hover .ic { transform: translateX(3px); }
+.page:not(.bare) > .wintershelf { background: #fcf8f2; box-shadow: inset 0 0 0 1px var(--line); backdrop-filter: none; }
+@media (max-width: 760px) {
+  .wintershelf { grid-template-columns: minmax(0, 1fr); padding: 10px 18px 14px; }
+  .wintershelf canvas { height: 150px; margin: 0 -8px; width: calc(100% + 16px); }
+  .wintershelf h2 { font-size: var(--t-h3); }
+  /* beside the heading there is room for the number alone; it is still read out whole */
+  .wintershelf header i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* the words of a song in German or in English, where it has both */
+.wordsw { display: inline-flex; flex: none; justify-self: start; width: fit-content; gap: 2px; padding: 3px; border-radius: 11px; background: rgba(229, 218, 203, 0.7); }
+.sp-words { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; margin-top: 18px; }
+.sp-words .sp-form { margin-top: 0; }
+.wordsw button { min-height: 38px; padding: 0 12px; border: 0; border-radius: 9px; background: none; font: 600 var(--t-small) var(--font); color: var(--muted); cursor: pointer; }
+.wordsw button[aria-pressed='true'] { background: #fffdf8; color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.wordsw button:focus-visible { outline: 3px solid var(--now); outline-offset: 1px; }
+/* where it is sung, the switch stands beside the heading, not over the music, which needs the height */
+.head .wordsw { align-self: flex-start; }
+@media (max-width: 600px) { .head:has(> .wordsw) .say { flex-basis: 100%; } }
 
 /* a song from a chord sheet (#/import/sheet): the sheet and its settings on the left, the song it makes on the right */
 .cs-head .seg { margin-top: 14px; }
@@ -1529,6 +1600,8 @@ body[data-fit] .slband + .stage { padding-top: clamp(2px, 1vh, 24px); }
 body[data-fit] .slband ~ .stage #rowB { margin-top: -6px; }
 .slpath { position: relative; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 2px; overflow-x: auto; scrollbar-width: none; }
 .slpath::-webkit-scrollbar { display: none; }
+/* a song in its new pattern (a visit to one that has grown): its lines are not the ones it was learned in */
+.slband.grown .slpath, .slband.grown .slpath + .slar { display: none; }
 /* more lines than there is room for: the row fades out at its end */
 .slpath.over { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
 .slname { flex: none; margin-right: 2px; font-size: var(--t-small); font-weight: 600; color: var(--muted); }
@@ -1569,6 +1642,8 @@ body[data-fit] .slacts .btn.big { min-height: 54px; padding-inline: 24px; font-s
   body[data-fit] .bar:has(.slrungs) .grp { gap: 6px; }
   body[data-fit] .bar:has(.slrungs) .btn { padding-inline: 12px; }
   .bar:has(.slrungs) #pause kbd { display: none; }
+  /* as wide while it says Pause as while it says Play: the row does not break in two when a take starts */
+  .bar:has(.slrungs) #pause { padding-inline: 6px; min-width: 62px; justify-content: center; }
 }
 /* how a song is learned: a sheet over the lesson, the first time and from More */
 .slhowwrap { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px; }
@@ -1615,16 +1690,59 @@ body[data-mode='nf'] .night-hud { background: none; border-bottom: 0; }
 .night-sheet h1 { margin: 0; font-size: clamp(1.5rem, min(2.6vw, 4.6vh), 2.25rem); line-height: 1.15; }
 .night-sheet .kick { margin: 0; }
 .night-sheet .lede { margin: 0; font-size: var(--t-body); }
+.night-lead { margin: 0; color: var(--muted); font-size: var(--t-body); }
+.night-sheet .lede + .night-lead { margin-top: -8px; }
 .night-chords { display: flex; gap: 12px; flex-wrap: wrap; }
 .night-chords figure { margin: 0; width: clamp(70px, 8vw, 96px); text-align: center; }
 .night-chords svg { display: block; width: 100%; }
 .night-chords figcaption { font: 700 var(--t-h3)/1.1 var(--font); }
+.night-chords small { font: 600 var(--t-small)/1 var(--font); color: var(--now); }
 .night-pick .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .night-pick .card { gap: 6px; padding: 14px 16px; }
 .night-gains { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: var(--t-h3); line-height: 1.3; }
+@media (max-height: 640px) { .night-ready { gap: 10px; padding-block: 16px; } .night-chords figure { width: 74px; } }
+/* a phone: the strip has nothing to show yet, and Start stays in sight below seven chords */
+@media (max-width: 640px) {
+  .night-mid[data-gate='ready'] + .night-strip { display: none; }
+  .night-ready { gap: 10px; }
+  .night-ready > .row { position: sticky; bottom: -16px; margin: 0 -16px -16px; padding: 8px 16px 14px; background: #fbf6f0; }
+  .night-chords { gap: 8px; }
+  .night-chords figure { width: 56px; }
+}
+/* a phone held sideways: the strip has nothing to show yet, and Start stands beside the text instead of under it */
+@media (max-height: 480px) {
+  .night-mid[data-gate='ready'] + .night-strip { display: none; }
+  .night-ready { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 20px; padding: 12px 18px; }
+  .night-ready > * { grid-column: 1; }
+  .night-ready > .row { grid-column: 2; grid-row: 1 / span 5; align-self: center; display: grid; justify-items: start; margin: 0; }
+  .night-ready > .row .note { max-width: 24ch; }
+  .night-ready h1 { font-size: 1.25rem; }
+  .night-sheet.night-ready .lede + .night-lead { margin-top: -4px; }
+  .night-chords figure { width: 58px; }
+  /* the three upgrades need the room of the strip, or none of them is in sight; the end keeps its buttons in sight */
+  .night-mid:has(.night-pick:not([hidden])) + .night-strip { display: none; }
+  .night-sheet.night-pick, .night-sheet.night-end { gap: 6px; padding: 10px 18px; }
+  .night-pick h1, .night-end h1 { font-size: 1.25rem; }
+  .night-pick .card { padding: 8px 12px; gap: 4px; }
+  .night-pick .card h2 { font-size: var(--t-body); }
+  .night-pick .card p { font-size: var(--t-small); }
+  .night-pick .pick { margin: 0; padding: 6px 8px; }
+  .night-sheet.night-pick .pickfig { width: 36px; }
+  .night-pick .pickstate, .night-pick .kick + h1 { margin: 0; line-height: 1.1; }
+  .night-end .night-gains { gap: 2px; font-size: var(--t-body); }
+}
 .night-more summary { cursor: pointer; font: 500 var(--t-meta) var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 .night-more table { margin-top: 10px; }
 .night-more .night-log { margin-top: 18px; }
+/* the tables behind "Details" are wider than a phone: they shrink, and never widen the sheet, which cut off its headline */
+.night-end { grid-template-columns: minmax(0, 1fr); }
+.night-more { overflow-x: auto; }
+@media (max-width: 640px) {
+  .night-more table { font-size: var(--t-small); }
+  .night-more th { letter-spacing: 0; text-transform: none; font-size: var(--t-small); vertical-align: bottom; }
+  .night-more th, .night-more td { padding: 6px 6px 6px 0; }
+  .night-more .pips i { width: 9px; }
+}
 .night-strip { display: grid; grid-template-columns: 220px minmax(0, 1fr) 110px; gap: 24px; align-items: center; min-height: 0; padding: 8px 32px 10px; background: var(--sheet); border-top: 1px solid rgba(255, 255, 255, 0.6); }
 .night-layers { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; }
 .night-row { display: flex; align-items: center; gap: 7px; font-size: var(--t-small); color: var(--faint); }
@@ -1703,6 +1821,10 @@ body[data-mode='nf'] .free-hud { background: none; border-bottom: 0; }
 .free-sheet { width: min(900px, calc(100% - 32px)); }
 .free-brief { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 24px; align-items: center; }
 .free-rules { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; font-size: var(--t-body); }
+/* a low window: the sheet before a run ends with its Start button, not below the edge */
+@media (max-height: 700px) { .night-sheet:has(.free-brief) { gap: 8px; padding: 14px 24px; } .night-sheet:has(.free-brief) h1 { font-size: 1.5rem; } .free-rules { gap: 2px; } }
+/* a phone: the sheet is longer than the window, its Start button stays at the bottom edge */
+@media (max-width: 760px), (max-height: 500px) { .night-sheet:has(.free-brief) > .row:last-child { position: sticky; bottom: -16px; margin: 0 -16px -16px; padding: 10px 16px; background: #fcf8f2; border-top: 1px solid var(--line); } }
 .free-bigbox { margin: 0; text-align: center; }
 .free-bigbox svg { display: block; width: 100%; }
 .free-bigbox figcaption { font: 500 var(--t-meta) var(--mono); color: var(--muted); }
@@ -1747,6 +1869,8 @@ body[data-mode='nf'] .free-hud { background: none; border-bottom: 0; }
 .cards .free-card h2 { font-size: var(--t-h2); color: #fffdf8; }
 .cards .free-card .pick { margin: 0; padding: 0; border: 0; color: #fdf6e8; }
 a.free-card:hover { border-color: transparent; box-shadow: 0 0 0 2px #9ff0d0; }
+/* Freestyle as a step of the session: the way on takes the room of the band's lamps (the band is heard) */
+@media (max-width: 1400px) { .free-hud.in-session .free-layers { display: none; } }
 @media (max-width: 1100px) { .free-strip { grid-template-columns: minmax(0, 1fr) 140px; } .free-goals, .free-hud .night-title { display: none; } }
 @media (max-width: 640px) { .cards:has(.free-card) .night-card, .cards .free-card { grid-column: 1 / -1; } }
 @media (max-width: 760px) { .free-brief { grid-template-columns: 1fr; } .free-bigbox { max-width: 240px; } .free-strip { grid-template-columns: 1fr; padding: 8px 16px; } .free-box, .free-layers { display: none; } .cards .free-card { grid-template-columns: minmax(0, 1fr); } }
@@ -1758,6 +1882,8 @@ a.free-card:hover { border-color: transparent; box-shadow: 0 0 0 2px #9ff0d0; }
 .cards .card.extra.band { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 24px; }
 .cards .card.extra.band .pick { grid-column: 2; grid-row: 1 / span 4; margin: 0; }
 @media (max-width: 900px) { .cards.with-extra .night-card { grid-column: 1 / -1; } }
+/* in a single column nothing may span two: a second one came of it, and the first was 0 wide */
+@media (max-width: 640px) { .cards.with-extra .card.extra { grid-column: 1 / -1; } }
 
 /* Five notes (src/screens/fivenotes.ts): the grid of tries, the light of the notes being played, what is known */
 .fn-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 340px); gap: clamp(18px, 3vw, 40px); align-items: start; }
@@ -1795,7 +1921,7 @@ a.free-card:hover { border-color: transparent; box-shadow: 0 0 0 2px #9ff0d0; }
 /* Dares (src/screens/dares.ts): the dares to pick, the chart that goes dark layer by layer, the end */
 .dares { display: grid; gap: 14px; }
 .dares-big { flex: none; display: grid; justify-items: center; gap: 4px; min-width: 120px; }
-.dares-big svg { height: clamp(80px, 15vh, 150px); width: auto; }
+.dares-big svg { height: clamp(80px, 15vh, 150px); width: auto; max-width: calc(100vw - 60px); }
 .dares-chart svg.fit { max-height: 30vh; }
 .dares-chart svg.dares-next { max-height: 18vh; }
 .dares-call { font: 700 clamp(3rem, 8vw, 6rem)/1 var(--font); color: var(--now); }
@@ -1814,6 +1940,33 @@ a.free-card:hover { border-color: transparent; box-shadow: 0 0 0 2px #9ff0d0; }
 .dares-chart.dark3 { background: #23232c; }
 .dares-chart.dark3 svg { filter: invert(0.85) hue-rotate(180deg); }
 .dares-next { opacity: 0.55; }
+.dares-chart.first .dares-next { display: none; }
+/* the forms a song has grown into, in a row under what is said (src/music/forms.ts, formLine) */
+.grow-line { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 0; padding: 0; list-style: none; font-size: var(--t-small); color: var(--muted); }
+.grow-line li { display: inline-flex; align-items: baseline; gap: 6px; }
+.grow-line i { font-style: normal; font-weight: 700; color: var(--faint); }
+.grow-line [data-state='reached'] i { color: var(--good); }
+.grow-line [data-state='open'] i { color: var(--now); }
+.grow-line .cur { color: var(--text); font-weight: 700; }
+/* a phone lying: the music first */
+@media (max-height: 500px) { #grow .grow-line { display: none; } #grow { gap: 6px; } #grow .dares-chart { padding-block: 4px; } }
+/* and on the page of the song: a form a row, what it asks, and at most two quiet buttons */
+.grow-forms { list-style: none; margin: 0; padding: 0; display: grid; }
+.grow-form { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; min-height: 44px; padding: 6px 0; border-top: 1px solid var(--line); }
+.grow-form:first-child { border-top: 0; }
+.grow-form > i { font-style: normal; font-weight: 700; color: var(--faint); text-align: center; }
+.grow-form[data-state='reached'] > i { color: var(--good); }
+.grow-form[data-state='open'] > i { color: var(--now); }
+.grow-form p { margin: 0; font-size: var(--t-small); color: var(--muted); }
+.grow-form p b { font-size: var(--t-body); font-weight: 600; color: var(--text); }
+.grow-form[data-state='later'] p b, .grow-form[data-state='skipped'] p b { font-weight: 400; color: var(--muted); }
+.grow-form .row { gap: 4px; }
+/* narrow: the buttons under what they are for */
+@media (max-width: 760px) { .grow-form { grid-template-columns: 20px minmax(0, 1fr); } .grow-form .row { grid-column: 2; margin-left: -14px; } }
+/* and on the shelf: a mark at the foot of the spine for every form, filled when the song has it */
+.wsong-marks { display: flex; gap: 3px; height: 5px; align-self: end; }
+.wsong-marks s { width: 5px; height: 5px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.75); }
+.wsong-marks s.on { background: #f4d58a; box-shadow: none; }
 .dares-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .dares-chip { padding: 4px 10px; border-radius: 999px; background: #fff4dc; border: 1px solid #e9b54a; font-size: var(--t-small); font-weight: 600; }
 .dares-chip.off { background: none; border-color: var(--line); color: var(--muted); font-weight: 400; }
@@ -1821,3 +1974,386 @@ a.free-card:hover { border-color: transparent; box-shadow: 0 0 0 2px #9ff0d0; }
 .dares-end a { color: var(--now); text-decoration: underline; }
 .dares-new { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #e9b54a; color: #2a1d05; font-weight: 700; font-size: var(--t-small); margin-right: 6px; }
 @media (max-width: 900px) { .dares-list { grid-template-columns: 1fr 1fr; } }
+/* phones: the five dares and what is said above them fit the stage, which does not scroll */
+@media (max-width: 600px) { .dares-list { gap: 6px; } .dares-dare { gap: 1px; padding: 6px 10px; } .dares-dare small { line-height: 1.25; } }
+@media (max-height: 500px) { .dares-list { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .dares-dare { gap: 0; padding: 4px 10px; } .dares-dare small { display: none; } }
+/* the chord check on a phone, the first thing of the five minutes on an evening with a new chord: what is said under it
+   goes, as in the dock, so that it does not lie over the words, and sideways the picture stands beside them */
+@media (max-width: 600px), (max-height: 500px) { body[data-fit] .stage > .two:not(.intro) ~ .auto, body[data-fit] .two:not(.intro) .legend { display: none; } }
+@media (max-width: 600px) { body[data-fit] .two:not(.intro) { gap: 10px; } body[data-fit] .two:not(.intro) svg.fit { max-height: 30vh; } body[data-fit] .two:not(.intro) .tip { margin-block: 8px; padding: 8px 14px; font-size: 1rem; } body[data-fit] .two:not(.intro) .tiles:not(.eight) { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; } body[data-fit] .two:not(.intro) .tiles:not(.eight) .tile { padding: 4px 6px; } }
+@media (min-width: 601px) and (max-height: 500px) { body[data-fit] .two:not(.intro) { grid-template-columns: minmax(150px, 24vw) minmax(0, 1fr); gap: 20px; } body[data-fit] .two:not(.intro) svg.fit { max-height: 60vh; } body[data-fit] .two:not(.intro) .tip { margin-block: 6px; padding: 6px 12px; max-width: 60ch; font-size: 0.9375rem; } body[data-fit] .two:not(.intro) .tiles:not(.eight) { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; } body[data-fit] .two:not(.intro) .tile { padding: 2px 8px; } }
+
+/* the moving picture inside a practice screen (src/ui/handplace.ts): while it is open it has the whole stage, as high
+   as the window lets it be, and everything else on the stage is out of sight until it is closed */
+.handplace { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.stage[data-hand] > :not(.handplace, :has(.handplace)), .stage[data-hand] .head > :not(.handplace) { display: none; }
+.stage[data-hand] .handplace, .stage[data-hand] .head { flex: 1 1 auto; min-height: 0; }
+.stage[data-hand] .head { align-items: stretch; }
+.stage[data-hand] .handplace .hstage { flex: 1 1 auto; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
+.stage[data-hand] .handplace .hs-pic { height: auto; min-height: 150px; }
+.stage[data-hand] .handplace { max-height: 780px; }
+.stage[data-hand] .handplace .hs-say { min-height: calc(1.3em * var(--hp-lines, 1)); max-width: none; font-size: calc(1.25rem * var(--k, 1)); }
+.hp-ask { flex: 1 1 0; min-width: 0; margin: 0; font-size: calc(1.125rem * var(--k, 1)); font-weight: 600; line-height: 1.3; color: var(--now); }
+.hp-tabs { align-self: flex-start; }
+.showhand { margin: 10px 0 0; text-align: center; }
+.whyhand { margin: -4px 0 12px; }
+.strumhand { flex: none; align-self: flex-end; }
+.strumhand.away { visibility: hidden; }
+/* the slur trainer: the picture waits beside what is to be played, small and still; its place stays free when it is
+   gone, so that nothing jumps under the first note */
+.slurhead { --slurpic: clamp(136px, 27vh, 260px); display: grid; grid-template-columns: minmax(0, 1fr) min(60%, 860px); grid-template-rows: minmax(0, 1fr) 46px; gap: 6px 28px; min-height: var(--slurpic); }
+.slurhead .say { align-self: end; }
+.slurhead:has(.handplace[hidden]) .say { grid-column: 1 / -1; }
+.stage:not([data-hand]) .slurhead :is(.handplace:not([hidden]), .hstage) { display: contents; }
+.stage:not([data-hand]) .slurhead :is(.hs-say, .hp-close, .hp-ask) { display: none; }
+.stage:not([data-hand]) .slurhead .hs-pic { grid-column: 2; grid-row: 1 / 3; height: var(--slurpic); }
+.stage:not([data-hand]) .slurhead .hs-do { grid-column: 1; grid-row: 2; }
+/* what is to be played is the first thing to do, the picture only an offer */
+.stage:not([data-hand]) .slurhead .btn.primary { border-color: var(--line); background: var(--raised); color: var(--text); }
+.stage[data-hand] .slurhead { display: flex; }
+.foot:has(.footrow) { flex: none; }
+.footrow { display: flex; align-items: center; gap: 14px; min-height: 44px; }
+.footrow .whyhand { margin: 0; }
+/* the practice instrument floats over the lower right corner: the buttons of the picture stay clear of it */
+@media (min-width: 601px) { body[data-fit]:has(.practice) .stage[data-hand] .hs-do { padding-right: 330px; } }
+@media (min-width: 1501px) { body[data-fit]:has(.practice) .stage[data-hand] .hs-do { padding-right: 720px; } }
+/* the chord check: in a low window what is said takes the width there is; on a phone the result comes before the
+   advice, and whatever still does not fit can be scrolled to instead of being cut off at both ends */
+@media (max-height: 800px) and (min-width: 901px) { .two:has(.tiles) .tip { max-width: 64ch; } }
+@media (max-width: 600px) {
+  body[data-fit] .stage:has(.tiles):not([data-hand]) { overflow-y: auto; justify-content: safe center; }
+  body[data-fit] .two:has(.tiles) { gap: 10px; }
+  body[data-fit] .two:has(.tiles) svg.fit { max-height: 24vh; }
+  .two:has(.tiles) > div:last-child { display: flex; flex-direction: column; }
+  body[data-fit] .two:has(.tiles) .tip { order: 2; margin-block: 8px; padding: 10px 14px; max-width: none; }
+  .two:has(.tiles) .whyhand { order: 1; align-self: flex-start; margin: 4px 0 0 -12px; min-height: 40px; }
+  .two .tiles { grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 5px; margin-top: 8px; }
+  .two .tiles .tile { padding: 5px 6px; }
+  .two .tiles .tile span { font-size: 0.6875rem; line-height: 1.15; hyphens: auto; overflow-wrap: anywhere; }
+  .hp-ask { order: 3; flex: 1 0 100%; min-height: 2.6em; }
+  .handplace kbd, .showhand kbd, .strumhand kbd { display: none; }
+  /* no room for a second picture there: the button alone, and the picture when it is asked for */
+  .slurhead { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .stage:not([data-hand]) .slurhead .hs-pic { display: none; }
+  .head:has(.strumhand) .say { flex: 1 0 calc(100% - 110px); }
+  .strumhand { flex: 1 0 100%; min-height: 44px; }
+}
+
+/* the stage of a moving picture (src/ui/handstage.ts): what is said, the picture on its sheet, two buttons.
+   Its height is --hs-h, for a screen that has more or less room than half of the window. */
+.hstage { display: grid; gap: 12px; width: 100%; min-width: 0; }
+.hs-say { display: flex; align-items: flex-end; min-height: 2.6em; margin: 0; max-width: 60ch; font: 600 calc(var(--t-h3) * var(--k, 1)) / 1.3 var(--font); text-wrap: balance; }
+.hs-pic { position: relative; height: var(--hs-h, clamp(240px, 54vh, 600px)); overflow: hidden; border-radius: 16px; background: rgba(255, 252, 247, 0.62); }
+.hs-pic canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: pointer; touch-action: manipulation; }
+.hs-do { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 52px; }
+.hs-do .btn[aria-pressed='true'] { border-color: var(--text); background: var(--raised); }
+.hstage.compact { gap: 8px; }
+.hstage.compact .hs-say { min-height: 2.6em; font-size: calc(var(--t-body) * var(--k, 1)); }
+.hstage.compact .hs-pic { height: var(--hs-h, clamp(170px, 34vh, 340px)); }
+.hstage.compact .hs-do { min-height: 44px; }
+.hstage.compact .btn { min-height: 44px; padding: 0 16px; }
+@media (max-height: 760px) {
+  .hstage { gap: 8px; }
+  .hs-pic { height: var(--hs-h, clamp(200px, 50vh, 600px)); }
+  .hs-do, .hs-do .btn { min-height: 46px; }
+}
+/* a phone lying on its side: one long line instead of two */
+@media (max-height: 480px) { .hstage .hs-say { min-height: 1.3em; max-width: none; } }
+@media (max-width: 600px) {
+  .hs-say { min-height: 3.9em; font-size: calc(1.125rem * var(--k, 1)); }
+  .hs-pic { height: var(--hs-h, min(56vh, 120vw)); }
+  .hs-do .btn { flex: 1 1 0; }
+}
+
+/* falling notes: the words stand in a column on the left, the picture beside them takes the whole height, so that no
+   sentence, however long, moves the picture or lies over it. On a screen that stands upright the words are a sheet
+   of fixed height on top and the picture has the full width. */
+.fall { position: relative; min-width: 0; min-height: 0; }
+.fall > canvas, .fall > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fall > svg { fill: none; stroke: none; pointer-events: none; }
+.fall[hidden], .stage > .fall { display: none; }
+.stage.falls { display: grid; grid-template-columns: clamp(228px, 21.5vw, 360px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; gap: 0 clamp(12px, 2vw, 36px); }
+body[data-fit] .slband + .stage.falls { padding: 6px 0 4px; }
+.stage.falls > #rowA, .stage.falls > #rowB, .stage.falls > #hands, .stage.falls .legend { display: none; }
+.stage.falls > .fall { grid-area: 1 / 2 / 3 / 3; display: block; }
+.stage.falls > .head { grid-area: 1 / 1; display: block; padding-top: 10px; }
+.stage.falls > .foot { grid-area: 2 / 1; min-width: 0; padding-top: 10px; justify-content: flex-start; }
+.stage.falls > .takebox { grid-area: 3 / 1 / 4 / 3; }
+.stage.falls .eyebrow { margin: 0 0 6px; line-height: 1.35; }
+.stage.falls h1 { text-wrap: balance; }
+.stage.falls .sub { margin-top: 6px; }
+.stage.falls .fbk { align-items: flex-start; line-height: 1.35; }
+.stage.falls .slacts { flex-direction: column; align-items: stretch; gap: 8px; margin-top: 12px; }
+body[data-fit] .stage.falls .slacts .btn { min-height: 42px; padding-inline: 14px; justify-content: space-between; text-align: left; }
+/* what the falling notes offer: the way out of the bars, five small bars of which as many are empty as are left out */
+.fallacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.fallacts[hidden] { display: none; }
+body[data-fit] .fallacts .btn { min-height: 42px; padding-inline: 12px; }
+.gapdots { display: inline-flex; gap: 3px; margin-right: 4px; vertical-align: -3px; }
+.gapdots i { width: 7px; height: 17px; border: 1.5px solid currentColor; border-radius: 2.5px; background: currentColor; }
+.gapdots i.o { border-style: dashed; background: none; opacity: 0.75; }
+/* in a low window what More has to offer is scrolled, instead of reaching out over the top */
+.morepanel { max-height: calc(100vh - 96px); overflow-y: auto; overscroll-behavior: contain; }
+.morepanel .row:has(> .seg) { flex-wrap: nowrap; }
+/* the key named in the instruction has the colour of its hand */
+.stage.falls h1 em { color: #84560c; }
+.stage.falls:has(.fall[data-hand='left']) h1 em { color: #23527e; }
+.stage.falls:has(.fall[data-hand='both']) h1 em { color: #84560c; }
+.stage.falls:has(.fall[data-hand='both']) h1 em:first-of-type { color: #23527e; }
+/* bars fall best on a phone that stands: no turning, unless its keys are too narrow for a finger to be found on them */
+#app:has(.stage.falls:not(.narrow)) .sideways { display: none !important; }
+/* the practice instrument lies under the words, off the keys */
+body[data-fit] .stage.falls ~ .practice { right: auto; left: var(--gutter); max-width: clamp(228px, 21.5vw, 360px); }
+body[data-fit] .stage.falls:has(> .takebox:not([hidden])) ~ .practice { left: auto; right: var(--gutter); }
+/* what is offered stands at the foot of the column, where it does not move when a sentence gets longer */
+body[data-fit] .stage.falls .foot .fbk { flex: none; }
+.stage.falls .fallacts { margin-top: auto; }
+body[data-fit] .stage.falls:has(~ .practice) > .foot { padding-bottom: 46px; }
+@media (max-aspect-ratio: 1/1), (max-width: 700px) {
+  /* the sheet with the words keeps its height through a phrase; once the phrase is over it takes what the buttons need */
+  .stage.falls { width: 100%; grid-template-columns: minmax(0, 1fr); grid-template-rows: 10.75rem minmax(0, 1fr) auto; }
+  .stage.falls:has(.slacts:not([hidden])) { grid-template-rows: auto minmax(0, 1fr) auto; }
+  body[data-fit] .slband + .stage.falls { padding: 0; }
+  .stage.falls > .head { grid-area: 1 / 1; padding: 8px var(--gutter) 6px; overflow: hidden; }
+  .stage.falls > .foot, body[data-fit] .stage.falls:has(~ .practice) > .foot { grid-area: 1 / 1; align-self: end; flex-flow: row nowrap; align-items: flex-end; gap: 8px; padding: 0 var(--gutter) 8px; }
+  body[data-fit] .stage.falls .foot .fbk { flex: 1 1 0; }
+  .stage.falls .fallacts { margin: 0; flex-wrap: nowrap; }
+  .stage.falls > .fall { grid-area: 2 / 1; }
+  .stage.falls > .takebox { grid-area: 3 / 1; margin-inline: var(--gutter); }
+  .stage.falls .slacts { flex-flow: row wrap; }
+  body[data-fit] .stage.falls .slacts .btn { justify-content: center; gap: 8px; }
+  body[data-fit] .stage.falls ~ .practice { position: static; width: max-content; max-width: 100%; margin: 4px var(--gutter); }
+  .slband:has(+ .stage.falls) .slsay { display: none; }
+  .bar .btn kbd, .stage.falls .btn kbd { display: none; }
+}
+@media (min-width: 601px) and (max-aspect-ratio: 1/1) {
+  /* the way out, where you are and what is heard in one row: the picture needs the height */
+  body[data-fit] .top:has(~ .stage.falls) { grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; }
+  .top:has(~ .stage.falls) > div:first-child { display: flex; min-width: 0; overflow: hidden; }
+  .top:has(~ .stage.falls) .c { white-space: nowrap; max-width: 26vw; overflow: hidden; text-overflow: ellipsis; }
+  .top:has(~ .stage.falls) .tbx kbd { display: none; }
+}
+@media (max-width: 700px) {
+  .stage.falls { grid-template-rows: 8.75rem minmax(0, 1fr) auto; }
+  .stage.falls .sub, .stage.falls .gapname { display: none; }
+  /* what shows the hand stands beside the count of keys, where the sheet of fixed height has room */
+  .stage.falls > .head { position: relative; }
+  body[data-fit] .stage.falls > .head > .hh-acts { position: absolute; top: 4px; right: var(--gutter); margin: 0; }
+  .stage.falls .hh-acts .hh-view { min-height: 36px; padding: 0 12px 0 9px; }
+  /* a piece with chords has two of them: a row of their own under the sentence, and the sheet is that much higher */
+  .stage.falls:has(.hh-acts.both) { grid-template-rows: 11.25rem minmax(0, 1fr) auto; }
+  body[data-fit] .stage.falls > .head > .hh-acts.both { position: static; margin-top: 6px; }
+  .stage.falls .hh-acts .hl-long { display: none; }
+  .stage.falls .hh-acts .hl-short { display: inline; }
+  .stage.falls .slacts .gapname { display: inline; }
+  .stage.falls .gapdots { margin: 0; }
+  body[data-fit] .stage.falls h1 { font-size: calc(1.375rem * var(--k, 1)); }
+  body[data-fit] .stage.falls .eyebrow { margin-bottom: 2px; }
+}
+/* a phone lying on its side: the words in few lines, the keys as wide as they go */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .stage.falls { grid-template-columns: clamp(150px, 22vw, 210px) minmax(0, 1fr); }
+  body[data-fit] .slband + .stage.falls { padding: 2px 0; }
+  .stage.falls > .head { padding-top: 4px; }
+  body[data-fit] .stage.falls h1 { font-size: calc(1.125rem * var(--k, 1)); }
+  .stage.falls .gapname, .stage.falls .btn kbd { display: none; }
+}
+/* scrolled into view it stands clear of the bars of the page, above and (on a phone) below */
+.sp-fall { height: clamp(240px, 54vh, 440px); scroll-margin-block: 76px 12px; }
+@media (max-width: 700px) { .sp-fall { scroll-margin-bottom: 84px; } }
+/* a new piece heard first in a session: a play screen, so the picture takes the height that is left, down to the keys */
+.stage:has(> .sp-pre .sp-fall) { display: flex; flex-direction: column; }
+.sp-pre:has(.sp-fall) { flex: 1 1 0; display: flex; flex-direction: column; width: 100%; }
+.sp-pre .sp-sheet.compact:has(.sp-fall) { flex: 1 1 0; display: flex; flex-direction: column; gap: 10px; min-height: 0; max-height: none; overflow: hidden; padding: 0; }
+.sp-pre .sp-fall { flex: 1 1 0; height: auto; min-height: 0; }
+/* nothing is listened to here, and the picture needs no turning */
+.stage:has(> .sp-pre .sp-fall) ~ .practice { display: none; }
+#app:has(.sp-pre .sp-fall) .sideways { display: none !important; }
+@media (max-width: 700px), (max-height: 700px) { .sp-pre .sp-fall ~ .sp-phrases { display: none; } }
+@media (max-width: 700px) { .sp-pre:has(.sp-fall) .sub { display: none; } }
+.console .fall { width: 100%; height: 30vh; }
+.console svg[hidden] { display: none; }
+.conhead { margin: 0 0 4px; font-weight: 600; }
+
+/* the introductions in a low window and on a phone: smaller sentences; upright the picture stands above them, sideways
+   beside them, and what is still longer than the window is scrolled inside it */
+@media (max-width: 600px), (max-height: 660px) { body[data-fit] .two.intro { align-items: start; } body[data-fit] .two.intro .points { gap: 5px; margin-top: 8px; max-width: 74ch; font-size: 0.9375rem; line-height: 1.36; } body[data-fit] .two.intro .tip { margin-block: 10px 0; padding: 8px 14px; max-width: 74ch; font-size: 0.9375rem; } }
+@media (max-width: 600px), (max-height: 500px) { body[data-fit] .two.intro { flex: 0 1 auto; overflow-y: auto; overscroll-behavior: contain; } }
+@media (max-width: 600px) { body[data-fit] .two.intro { grid-template-columns: minmax(0, 1fr); gap: 8px; } body[data-fit] .two.intro svg.fit { height: 15vh; max-height: none; } }
+@media (min-width: 601px) and (max-height: 500px) { body[data-fit] .two.intro { grid-template-columns: minmax(150px, 26vw) minmax(0, 1fr); gap: 20px; } body[data-fit] .two.intro svg.fit { position: sticky; top: 0; } body[data-fit] .stage > .two.intro ~ .auto { display: none; } }
+
+/* Where the stage is put (src/ui/handsheet.ts): in the place of a still picture, with the buttons that ask for it
+   under the picture, or on a sheet of paper over the page. */
+.hh-host { min-width: 0; }
+.hh-host:empty { display: none; }
+.hh-host[aria-busy='true'] { cursor: progress; }
+[data-away] { display: none !important; }
+.hh-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hh-row > b { font: 600 var(--t-small) var(--font); color: var(--muted); }
+.hh-row > small { flex-basis: 100%; font-size: var(--t-small); color: var(--muted); }
+.hh-view { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 11px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 252, 247, 0.8); font: 600 var(--t-small) var(--font); color: var(--text); text-align: left; cursor: pointer; }
+.hh-view:hover { border-color: var(--text); }
+.hh-view .ic { flex: none; width: 16px; height: 16px; color: var(--now); }
+.hh-view[aria-pressed='true'] { border-color: var(--text); background: var(--text); color: var(--bg); }
+.hh-view[aria-pressed='true'] .ic { color: inherit; }
+.hh-back { padding-left: 14px; border-style: dashed; }
+/* a chord picture that is a button: it says so with the small triangle in its corner */
+.handbtn { position: relative; padding: 0; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.handbtn:hover { background: rgba(255, 252, 247, 0.8); }
+.handbtn:disabled { cursor: default; background: none; }
+.handbtn .hb-go { position: absolute; right: 4px; bottom: 2px; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; background: #fffdf8; }
+.handbtn .hb-go .ic { width: 13px; height: 13px; color: var(--now); }
+.handbtn:hover .hb-go { border-color: var(--text); }
+.handbtn:disabled .hb-go { visibility: hidden; }
+.handbtn:has(> .chordfig[hidden]) { display: none; }
+.head .handbtn { flex: none; align-self: center; }
+.head .handbtn .chordfig { display: block; }
+.head .hh-view { flex: none; align-self: center; }
+/* the piano's two, the chord and the phrase; guitar and piano say "line" and "phrase" in one word where there is no room */
+.hh-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.hh-acts:not(:has(> .hh-view:not([hidden]))) { display: none; }
+.stage.falls .hh-acts { margin-top: 12px; }
+.hl-short { display: none; }
+/* the sentence at a change of chord, which leads to the picture of this change */
+.handsay { display: inline; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.handsay:hover { text-decoration-color: var(--now); }
+.handsay .ic { width: 0.8em; height: 0.8em; color: var(--now); vertical-align: -0.02em; }
+.sp-chord .handbtn { width: 100%; max-width: 150px; }
+.sp-chord .handbtn svg:first-child { display: block; margin: 0 auto; }
+/* the chord library: the card leads to the chord check as before, the small button under it shows the hand */
+.chordcell { display: grid; grid-template-rows: 1fr auto; gap: 6px; }
+.chordcell .hh-view { justify-content: center; min-height: 40px; }
+/* on the open page of the handbook the moving picture gets the width of the whole leaf, the text goes under it */
+.leaf .pic .hh-row { margin-top: 12px; }
+.leaf[data-hand] { grid-template-columns: minmax(0, 1fr); }
+.leaf[data-hand] .pic { position: static; max-width: none; scroll-margin: 80px 0 16px; }
+.leaf[data-hand] .hh-host { --hs-h: clamp(220px, 50vh, 560px); }
+/* before an exercise nothing scrolls: there the picture takes the place of the text as well, and gives it back.
+   It is never drawn out into a strip: a hand in the corner of a long neck cannot be read from a metre away */
+.two.intro .introart { display: grid; gap: 12px; min-width: 0; }
+body[data-fit] .two.intro .introart:has(.hh-row) svg.fit { max-height: 42vh; }
+.two.intro[data-hand] { --hs-h: clamp(180px, calc(100dvh - 330px), 620px); grid-template-columns: minmax(0, 1fr); }
+.two.intro[data-hand] > :not(.introart), .stage:has(> .intro[data-hand]) > .auto { display: none; }
+.two.intro[data-hand] .hh-host { width: min(100%, calc(var(--hs-h) * 2.7)); }
+/* narrow: the drawing over the text, and the page scrolls between the bars */
+@media (max-width: 1000px) {
+  .two.intro { flex: none; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  body[data-fit] .stage:has(> .intro) { overflow-y: auto; justify-content: flex-start; }
+  body[data-fit] .two.intro svg.fit, body[data-fit] .two.intro .introart:has(.hh-row) svg.fit { max-height: 30vh; }
+  .two.intro[data-hand] { --hs-h: clamp(180px, min(100dvh - 430px, 110vw), 620px); }
+}
+
+.handwrap { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; }
+.handscrim { position: absolute; inset: 0; background: rgba(38, 38, 46, 0.34); backdrop-filter: blur(2px); animation: tb-fade 0.18s ease-out; }
+.handsheet { position: relative; display: flex; flex-direction: column; gap: 10px; width: min(1120px, 100%); height: min(100%, 780px); padding: 16px 22px 14px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.75); border-radius: 20px; background: #fcf8f2; box-shadow: var(--shadow); }
+.handsheet:focus { outline: none; }
+.handsheet > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.handsheet h2 { margin: 0; font: 700 var(--t-h2) / 1.1 var(--font); letter-spacing: -0.015em; }
+.handsheet #handclose { margin-left: auto; min-height: 44px; padding: 0 16px; }
+.handsheet > .note { margin: 0; }
+/* the picture takes whatever height the sentence and the buttons leave */
+.handsheet .hh-host:not(:empty) { flex: 1; min-height: 0; display: grid; }
+.handsheet .hstage { min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
+.handsheet .hs-pic { height: auto; min-height: 0; }
+.hh-still { flex: 1; min-height: 0; display: grid; place-items: center; }
+.hh-still[hidden] { display: none; }
+.hh-still svg { width: min(100%, 520px); height: 100%; max-height: 420px; }
+@media (max-width: 600px) {
+  .handwrap { padding: 0; }
+  .handsheet { height: 100%; padding: 12px 14px 14px; border: 0; border-radius: 0; }
+  .handsheet #handclose kbd { display: none; }
+  .handsheet > header .hh-row { order: 3; flex-basis: 100%; }
+  .handbtn .hb-go kbd, .hh-view kbd { display: none; }
+  body[data-fit] .head:has(> .hh-acts) { flex-direction: column; align-items: stretch; gap: 6px; }
+  .head .hh-view { align-self: flex-start; }
+  /* the guitar's line in a row of its own under the chord and the sentence */
+  body[data-fit] .head:has(> #linebtn:not([hidden])) { flex-wrap: wrap; }
+  .head:has(> #linebtn:not([hidden])) > .say { flex: 1 0 calc(100% - 130px); }
+  .head > #linebtn { flex: 0 1 auto; margin-left: auto; }
+}
+@media (max-height: 640px) { .handwrap { padding: 8px 16px; } .handsheet { padding: 10px 20px 8px; gap: 6px; } }
+@media (prefers-reduced-motion: reduce) { .handscrim { animation: none; } }
+/* a moving picture has the whole width, on a phone lying on its side too */
+body[data-fit] .two.intro[data-hand] { grid-template-columns: minmax(0, 1fr); }
+
+/* ───────── Technique to watch (#/watch) and its band on Learn: small pictures on stains of colour, no boxes */
+.hstill { display: block; width: 100%; height: auto; aspect-ratio: 7 / 4; }
+.wt-lead { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 14px 36px; align-items: center; }
+.wt-lead .row { margin-top: 22px; }
+.wt-big { position: relative; padding: 0; border: 0; border-radius: 24px; background: none; cursor: pointer; }
+.wt-big .wt-go { width: 64px; height: 64px; right: 50%; bottom: 50%; transform: translate(50%, 50%); }
+.wt-big .wt-go .ic { width: 28px; height: 28px; }
+.wt-jump { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 22px; padding-top: 12px; border-top: 1px solid var(--line); }
+.wt-jump button { min-height: 44px; padding: 0; border: 0; background: none; font: 600 var(--t-body) var(--font); color: var(--muted); text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 2px; text-underline-offset: 6px; cursor: pointer; }
+.wt-jump button:hover { color: var(--text); text-decoration-color: var(--now); }
+/* a chapter of the page: its name in the margin stays while its pictures go by */
+.wt-group { display: grid; grid-template-columns: minmax(170px, 220px) minmax(0, 1fr); gap: 16px 32px; align-items: start; scroll-margin-top: 84px; }
+.wt-group:focus { outline: none; }
+.wt-group > header { position: sticky; top: 96px; }
+.wt-group h2, .wt-bandsay h2 { margin: 0; font: 700 var(--t-h2) / 1.12 var(--font); letter-spacing: -0.015em; text-wrap: balance; }
+.wt-group > header p, .wt-bandsay p { margin: 10px 0 0; color: var(--muted); }
+.wt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 20px; }
+.wt-tile { display: grid; gap: 6px; align-content: start; min-width: 0; padding: 0 0 6px; border: 0; border-radius: 18px; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.wt-pic { position: relative; display: block; }
+.wt-tile .hstill, .wt-big .hstill { transition: transform 0.25s ease-out; }
+.wt-tile:hover .hstill, .wt-big:hover .hstill { transform: scale(1.03); }
+.wt-go { position: absolute; right: 8px; bottom: 6px; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; background: #fffdf8; }
+.wt-go .ic { width: 16px; height: 16px; color: var(--now); }
+.wt-tile:hover .wt-go, .wt-big:hover .wt-go { border-color: var(--text); }
+.wt-say { display: block; padding: 0 6px; }
+.wt-say b { display: block; font-weight: 700; line-height: 1.25; }
+.wt-say small { display: block; margin-top: 3px; font-size: var(--t-small); line-height: 1.4; color: var(--muted); }
+.wt-band { display: grid; grid-template-columns: minmax(200px, 270px) minmax(0, 1fr); gap: 16px 32px; align-items: center; }
+.wt-bandsay .btn { margin-top: 18px; }
+.tbody > .watchpage .wt-group > header { top: 0; }
+.tbody > .watchpage .paper { flex: none; box-shadow: none; background: rgba(255, 253, 248, 0.7); }
+/* the link on the sheet to where the movement is practised */
+.hh-go { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; font: 600 var(--t-small) var(--font); color: var(--muted); }
+.hh-go:hover { color: var(--text); }
+/* many names on the sheet: a row of their own, the way back stays beside the title */
+.handsheet > header:has(.many) h2 { flex: 1; }
+.handsheet > header .hh-row.many { order: 3; flex-basis: 100%; }
+@media (max-height: 640px) { .handsheet .hh-row :is(.hh-view, .hh-go) { min-height: 38px; } }
+.hh-go .ic { width: 16px; height: 16px; }
+@media (max-width: 1000px) {
+  .wt-group, .wt-band { grid-template-columns: minmax(0, 1fr); }
+  .wt-group > header { position: static; }
+}
+@media (max-width: 700px) {
+  .wt-lead { grid-template-columns: minmax(0, 1fr); }
+  .wt-lead .btn { width: 100%; }
+  .wt-big { order: -1; }
+  .wt-lead kbd { display: none; }
+  .wt-jump button { font-size: var(--t-small); }
+  /* a phone: picture and words beside each other, so that a group is seen at a glance */
+  .wt-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .wt-tile { grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); gap: 10px; align-items: center; align-content: center; padding: 0; }
+  .wt-say { padding: 0; }
+  .wt-go { width: 30px; height: 30px; right: 2px; bottom: 2px; }
+  .handsheet .hh-row.many { flex-wrap: nowrap; overflow-x: auto; margin-inline: -14px; padding-inline: 14px; scrollbar-width: none; }
+  .handsheet .hh-row.many > * { flex: none; }
+  .handsheet .hh-row.many > .hh-go { order: -1; }
+}
+@media (prefers-reduced-motion: reduce) { .wt-tile .hstill, .wt-big .hstill { transition: none; } }
+/* on the first screen of Learn: a line under the two buttons, so that it does not compete with them */
+.wayhead .row:has(> .wt-to) { max-width: 390px; row-gap: 4px; }
+.wt-to { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-weight: 600; color: var(--muted); text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.wt-to:hover { color: var(--text); text-decoration-color: var(--now); }
+.wt-to .ic { width: 16px; height: 16px; color: var(--now); }
+.sp-asks .sectitle { align-items: center; }
+.nfhand { margin-top: 14px; }
+/* the tuner in a low window and on a phone: what to do now is always in sight, the rest can be scrolled to */
+.stage:has(> .tuner) { overflow-y: auto; justify-content: safe center; }
+.tuner { grid-template-columns: minmax(0, 1fr); }
+.tuner #tuning { min-width: 0; max-width: 100%; }
+@media (max-width: 600px) {
+  .tuner .strings { width: 100%; gap: 5px; }
+  .tuner .strings button { flex: 1 1 0; min-width: 0; padding: 0 4px; }
+  .tuner .row.tuning { justify-content: center; }
+  /* the six tools in two rows, so that none of them is out of sight */
+  .tbhead .tbtabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tbhead .tbtabs a { padding-inline: 4px; font-size: var(--t-small); }
+  .tbhead kbd { display: none; }
+}
+/* the start card of a run without chords: the sentence and the button had no air between them */
+#brief > .side > .side > .lede { margin-bottom: 14px; }

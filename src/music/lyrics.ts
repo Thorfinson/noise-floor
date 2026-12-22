@@ -18,8 +18,13 @@
  * One string per phrase of the voice book, one syllable per note, separated by spaces. A syllable that goes on
  * in the next one ends in "-"; "_" is a note the syllable before is held over (as "zing" over two notes in
  * "A-ma-zing grace"). The tests check that every phrase has exactly as many syllables as notes.
+ *
+ * The words of the winter songs are in winter/, some in German and in English: here stands that such a song has words,
+ * syllables() gives them in the language they are shown in.
  */
 import { L } from '../core/i18n';
+import { WINTER_OVER, WINTER_SUNG } from './winter';
+import { inItsLang } from './wordlang';
 
 export const LYRICS: Record<string, string[]> = {
   'twinkle~voice': ['Twin- kle twin- kle lit- tle star', 'How I won- der what you are', 'Up a- bove the world so high', 'Like a dia- mond in the sky', 'Twin- kle twin- kle lit- tle star', 'How I won- der what you are'],
@@ -53,14 +58,15 @@ export const LYRICS: Record<string, string[]> = {
   'yankee-doodle~voice': ['Yan- kee Doo- dle went to town a-', 'ri- ding on a po- ny', 'Stuck a fea- ther in his cap and', 'called it ma- ca- ro- ni'],
   'ode-to-joy~voice': ['Freu- de, schö- ner Göt- ter- fun- ken', 'Toch- ter aus E- ly- si- um', 'Wir be- tre- ten feu- er- trun- ken', 'Himm- li- sche, dein Hei- lig- tum'],
   'sur-le-pont~voice': ["Sur le pont d'A- vi- gnon", "l'on y dan- se, l'on y dan- se", "Sur le pont d'A- vi- gnon", "l'on y dan- se tous en rond"],
-  'good-king-wenceslas~voice': ['Good King Wen- ces- las looked out', 'on the feast of Ste- phen', 'When the snow lay round a- bout', 'deep and crisp and e- ven', 'Bright- ly shone the moon that night', 'though the frost was cru- el', 'When a poor man came in sight', 'gath- er- ing win- ter fu- el'],
+  'good-king-wenceslas~voice': ['Good King Wen- ces- las looked out', 'on the feast of Ste- phen', 'When the snow lay round a- bout', 'deep and crisp and e- ven', 'Bright- ly shone the moon that night', 'though the frost was cru- el', 'When a poor man came in sight', "gath- 'ring win- ter fu- _ el"],
   'deck-the-halls~voice': ['Deck the halls with boughs of hol- ly', 'Fa la la la la, la la la la', "'Tis the sea- son to be jol- ly", 'Fa la la la la, la la la la', 'Don we now our gay ap- pa- rel', 'Fa la la, la la la, la la la', 'Troll the an- cient Yule- tide car- ol', 'Fa la la la la, la la la la'],
   'lieber-augustin~voice': ['O du lie- ber Au- gus- tin', 'Au- gus- tin, Au- gus- tin', 'O du lie- ber Au- gus- tin', 'al- les ist hin', "Geld ist weg, Mädl ist weg", 'al- les weg, al- les weg', 'O du lie- ber Au- gus- tin', 'al- les ist hin'],
+  ...Object.fromEntries(Object.entries(WINTER_SUNG).map(([id, by]) => [id, (by.en ?? by.de)!])),
 };
 
 /** The syllables of a phrase, one per note; empty when the song has no words here. */
 export function syllables(songId: string, phrase: number): string[] {
-  const line = LYRICS[songId]?.[phrase];
+  const line = (inItsLang(songId, WINTER_SUNG[songId]) ?? LYRICS[songId])?.[phrase];
   return line ? line.split(/\s+/).filter(Boolean) : [];
 }
 
@@ -97,9 +103,10 @@ export const shown = (s: string): string => (s === '_' ? '' : s);
 
 /**
  * The songs of chords whose words are free: the melody with words that lies over them, from which bar of the
- * chords it begins, whether the chords go through it twice, and its upbeat where the melody does not say.
+ * chords it begins, whether the chords go through it twice, its upbeat where the melody does not say, and the tone of
+ * the last chord it ends on where that is not the root (`ends`, see layOver in accompany.ts).
  */
-export const SING_ALONG: Record<string, { voice: string; at?: number; repeat?: boolean; lead?: number }> = {
+export const SING_ALONG: Record<string, { voice: string; at?: number; repeat?: boolean; lead?: number; ends?: number }> = {
   'oh-susanna-chords': { voice: 'oh-susanna~voice' },
   'skip-to-my-lou': { voice: 'skip-to-my-lou~voice' },
   'auld-lang-syne-chords': { voice: 'auld-lang-syne~voice', repeat: true },
@@ -107,6 +114,7 @@ export const SING_ALONG: Record<string, { voice: string; at?: number; repeat?: b
   'la-cucaracha-chords': { voice: 'la-cucaracha~voice', repeat: true },
   'drunken-sailor-chords': { voice: 'drunken-sailor~voice' },
   'amazing-grace-chords': { voice: 'amazing-grace-piano~voice', lead: 1 },
+  ...WINTER_OVER,
 };
 
 /**

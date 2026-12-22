@@ -3,6 +3,7 @@ import { RHYTHM_LEVELS } from './rhythms';
 import { L } from '../core/i18n';
 import { PATTERNS } from '../game/stride';
 import { allPieces, allSongs, FINGER_PATTERNS, PIANO_PATTERNS, PIANO_SCALES } from './content';
+import { KNOWN_FROM } from './songbook';
 import { STRUM_PATTERNS } from './strums';
 import { chordName, CHORDS, pianoChord } from './theory';
 import { voiceBook } from './voicebook';
@@ -83,4 +84,33 @@ export function skillLabel(key: string): string {
     `${title}${onKeys ? ' (piano)' : ''}, ${CHORDS[b] ? CHORDS[b].name + ' bar' : b?.startsWith('p') ? 'phrase ' + b.slice(1) : 'bar ' + (b ?? '').slice(1)}`,
     `${title}${onKeys ? ' (Klavier)' : ''}, ${CHORDS[b] ? 'Takt mit ' + CHORDS[b].name : b?.startsWith('p') ? 'Phrase ' + b.slice(1) : 'Takt ' + (b ?? '').slice(1)}`,
   );
+}
+
+/** The authors' names that are words, in German. */
+const BY_DE: Record<string, string> = {
+  Traditional: 'Traditionell',
+  'Russian folk song': 'Russisches Volkslied',
+  'Mexican folk song': 'Mexikanisches Volkslied',
+  'Bahamian folk song': 'Volkslied von den Bahamas',
+  'French-Canadian folk song': 'Frankokanadisches Volkslied',
+  'English carol': 'Englisches Weihnachtslied',
+  'French carol': 'Französisches Weihnachtslied',
+  'American carol': 'Amerikanisches Weihnachtslied',
+  'English melody': 'Englische Melodie',
+  'Welsh carol': 'Walisisches Weihnachtslied',
+  'French melody': 'Französische Melodie',
+  'German carol': 'Deutsches Weihnachtslied',
+  'German folk song': 'Deutsches Volkslied',
+  'Bohemian carol': 'Böhmisches Weihnachtslied',
+  'Sicilian melody': 'Sizilianische Weise',
+  'Friedrich Silcher, after Schubert': 'Friedrich Silcher, nach Schubert',
+  'Lowell Mason, after Handel': 'Lowell Mason, nach Händel',
+};
+
+/** Who a song is by, in the language shown; with its id also who it is known from: "Traditional · recorded by Thin Lizzy". */
+export function byLine(by: string, id = ''): string {
+  const who = L(by, BY_DE[by] ?? by.replace('(attributed)', '(zugeschrieben)'));
+  const known = KNOWN_FROM[id.replace(/~.*$/, '')];
+  if (!known) return who;
+  return `${who} · ${known === 'Tetris' ? L('heard in Tetris', 'bekannt aus Tetris') : L(`recorded by ${known}`, `bekannt von ${known}`)}`;
 }

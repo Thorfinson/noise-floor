@@ -9,10 +9,13 @@ import { store, type Instrument } from '../core/store';
 import { KEY_CHORDS } from '../music/content';
 import { learningPath, OPEN_CHORDS, type Stage } from '../music/path';
 import { $, $$, esc, icon, keys, type Screen } from '../ui/dom';
+import { handTaste } from '../ui/handlist';
+import { paintStills } from '../ui/handstill';
 import { LANDS, Trail, type StoneState } from '../ui/trail';
 import { handbookOf, pageOf } from './basics';
 import { openSongs } from './library';
 import { focusChord } from './session';
+import { handTile, openEntry } from './watch';
 
 interface Practice {
   label: string;
@@ -33,7 +36,7 @@ function trainers(inst: Instrument): Record<string, Practice[]> {
     chord: [{ label: L('Chord check', 'Akkord-Check'), note: L('String by string, no clock', 'Saite für Saite, ohne Uhr'), href: `#/chord/${encodeURIComponent(focusChord())}` }],
     diagram: [{ label: L('Chord library', 'Griffbibliothek'), note: L('Every shape, with fingers', 'Jeder Griff, mit Fingern'), href: '#/chords', tool: 'chords' }],
     press: [{ label: L('Chord changes', 'Akkordwechsel'), note: L('One change without a clock, then one calm minute', 'Ein Wechsel ohne Uhr, dann eine ruhige Minute'), href: '#/change' }],
-    strum: [{ label: L('Strumming', 'Schlagmuster'), note: L('Patterns of the right hand: muted, on one chord, with a change', 'Muster der rechten Hand: abgedämpft, auf einem Akkord, mit Wechsel'), href: '#/strum' }],
+    strum: [{ label: L('Strumming', 'Schlagmuster'), note: L('Patterns of the strumming hand: muted, on one chord, with a change', 'Muster der Schlaghand: abgedämpft, auf einem Akkord, mit Wechsel'), href: '#/strum' }],
     patterns: [stones],
     pluck: [{ label: L('Finger gym', 'Fingertraining'), note: L('Spider, reverse and skip patterns, one finger per fret', 'Spinne, rückwärts und mit Sprung, ein Finger pro Bund'), href: '#/run/fingers' }],
     slur: [{ label: L('Hammer-on and pull-off', 'Hammer-on und Pull-off'), note: L('Six patterns; the app hears whether each note sounds', 'Sechs Muster; die App hört, ob jeder Ton klingt'), href: '#/slur' }],
@@ -132,6 +135,8 @@ export const learnPage: Screen = (root, [which]) => {
   let skill = Math.max(0, Math.min(skills.length - 1, which !== undefined && /^\d+$/.test(which) ? Number(which) - 1 : atStage >= 0 ? atStage : skills.findIndex((k) => k.pages.some((p) => !read(p)))));
   const stopAt = (i: number): number => 13 + (64 * i) / Math.max(1, main.length - 1);
   const stopWide = Math.min(20, 64 / Math.max(1, main.length - 1));
+  // what a hand does can be watched: the line of the player's own song and two movements, and the way to all of them
+  const taste = handTaste(inst);
   const instName = inst === 'voice' ? L('voice', 'Stimme') : piano ? L('piano', 'Klavier') : L('guitar', 'Gitarre');
 
   root.innerHTML = `<div class="page bare learnhub">
@@ -140,7 +145,7 @@ export const learnPage: Screen = (root, [which]) => {
         <div><p class="kick">${L(`Learn · ${instName}`, `Lernen · ${instName}`)}${here ? ` · ${L(`stage ${main.indexOf(here) + 1} of ${main.length}`, `Etappe ${main.indexOf(here) + 1} von ${main.length}`)}` : ''}</p>
           <h1>${here ? esc(here.title) : L('Every stage of the path is done.', 'Jede Etappe des Wegs ist geschafft.')}</h1>
           <p class="lede">${here ? `${L(`${here.done} of ${total(here)} done.`, `${here.done} von ${total(here)} erledigt.`)}${here.next ? L(` Next: <b>${esc(here.next)}</b>.`, ` Als Nächstes: <b>${esc(here.next)}</b>.`) : ''}` : L('What is left is beside the path: the skills below.', 'Was bleibt, liegt neben dem Weg: die Fähigkeiten unten.')} ${L('The session works on this by itself; every stone on the map can be picked, and nothing is locked.', 'Die Session arbeitet von selbst daran; jeder Stein auf der Karte lässt sich wählen, und nichts ist gesperrt.')}</p></div>
-        <div class="row">${here?.next ? `<a class="btn primary" id="goon" href="${here.nextHref ?? '#/session'}">${L(`Go on with: ${esc(here.next)}`, `Weiter mit: ${esc(here.next)}`)}${icon('right')}</a>` : ''}<a class="btn${here?.next ? '' : ' primary'}" href="#/session">${L("Today's session", 'Heutige Session')}</a></div>
+        <div class="row">${here?.next ? `<a class="btn primary" id="goon" href="${here.nextHref ?? '#/session'}">${L(`Go on with: ${esc(here.next)}`, `Weiter mit: ${esc(here.next)}`)}${icon('right')}</a>` : ''}<a class="btn${here?.next ? '' : ' primary'}" href="#/session">${L("Today's session", 'Heutige Session')}</a>${inst === 'voice' ? '' : `<a class="wt-to" href="#/watch">${icon('play')}${L('Technique to watch', 'Technik zum Anschauen')}</a>`}</div>
       </div>
       <div class="journey">
         <canvas id="waymap" role="img" aria-label="${L('The path as a way over stepping stones: one stone for each stage. The stones of the stages that are done are lit, and the wanderer stands where you are.', 'Der Weg als Pfad über Trittsteine: ein Stein für jede Etappe. Die Steine der geschafften Etappen leuchten, und der Wanderer steht, wo du bist.')}"></canvas>
@@ -150,6 +155,14 @@ export const learnPage: Screen = (root, [which]) => {
       </div>
       <section class="sheet" id="stage" role="tabpanel" aria-live="polite"></section>
     </section>
+    ${
+      taste.length
+        ? `<section class="paper wt-band" aria-labelledby="wtb">
+      <div class="wt-bandsay"><h2 id="wtb">${L('Technique to watch', 'Technik zum Anschauen')}</h2><p>${piano ? L('See the hand do it: phrases of your pieces, chords, scales, both hands.', 'Sieh der Hand zu: Phrasen deiner Stücke, Akkorde, Tonleitern, beide Hände.') : L('See the hand do it: lines of your songs, chords, strumming, slides, tuning.', 'Sieh der Hand zu: Zeilen deiner Songs, Akkorde, Anschlag, Slides, Stimmen.')}</p><a class="btn" href="#/watch" id="wtall">${L('All of them', 'Alle ansehen')}${icon('right')}</a></div>
+      <div class="wt-grid">${taste.map((e, i) => handTile(e, [4, 1, 2][i])).join('')}</div>
+    </section>`
+        : ''
+    }
     <section class="skillsec" aria-labelledby="sktitle">
       <div class="sectitle"><h2 id="sktitle">${L('Skills', 'Fähigkeiten')}</h2><a href="#/basics">${L('The whole handbook', 'Das ganze Handbuch')}</a></div>
       <div class="skillgrid">
@@ -246,6 +259,15 @@ export const learnPage: Screen = (root, [which]) => {
         show();
       }),
   );
+  let shutHand = (): void => undefined;
+  $$<HTMLButtonElement>('.wt-tile', root).forEach(
+    (b) =>
+      (b.onclick = (e) => {
+        if (e.detail) b.blur();
+        shutHand = openEntry(taste.find((t) => t.id === b.dataset.watch)!, L('Back to Learn', 'Zurück zu Lernen'));
+      }),
+  );
+  const stopStills = paintStills(root, (id) => taste.find((t) => t.id === id)?.views[0]);
   show();
   drawSkills();
 
@@ -274,6 +296,8 @@ export const learnPage: Screen = (root, [which]) => {
   });
   return () => {
     cancelAnimationFrame(raf);
+    shutHand();
+    stopStills();
     stopKeys();
   };
 };

@@ -16,11 +16,12 @@
  * - every bar holds its beats exactly, the last one at most; a tune goes `times` times through the bars of a chart
  *   marked x2, the upbeat of each new time cutting short the last note before it.
  */
-import type { Song } from './content';
+import { baseId, type Song } from './content';
 import { layOver, tuneOf, type SungNote } from './accompany';
 import { powerOf } from './exercises';
 import { pianoBook } from './pianobook';
 import { PUBLIC_SONGBOOK } from './songbook';
+import { WINTER_TUNES } from './winter';
 
 interface Written {
   /** beats in a bar as written */
@@ -141,12 +142,6 @@ const TUNES: Record<string, Written> = {
     times: 2,
     notes: 'A4:0.5 C4 D4:0.5 F4:1.5 G4:0.5 | A4:0.5 A4:0.5 A4:0.5 A4:2.5 | A4:0.5 C4 D4:0.5 F4 F4 | D4:0.5 C4:3.5 | A4:0.5 C4 D4:0.5 F4:1.5 G4:0.5 | A4:0.5 A4:0.5 A4:0.5 A4:2.5 | C5:1.5 A4:0.5 G4 A4 | F4:2 F4:2',
   },
-  // The Digital Tradition's ABC (GODREST), in E minor; the score of the German Wikipedia article has the same
-  // notes. Its nineteen bars end on a long E, held over the twentieth of the chart.
-  'god-rest-ye': {
-    beats: 4,
-    notes: 'E4 | E4 B4 B4 A4 | G4 F#4 E4 D4 | E4 F#4 G4 A4 | B4:3 E4 | E4 B4 B4 A4 | G4 F#4 E4 D4 | E4 F#4 G4 A4 | B4:3 B4 | C5 A4 B4 C5 | D5 E5 B4 A4 | G4 E4 F#4 G4 | A4:2 G4 A4 | B4:2 C5 B4 | B4 A4 G4 F#4 | E4:2 G4:0.5 F#4:0.5 E4 | A4:2 G4 A4 | B4 C5 D5 E5 | B4 A4 G4 F#4 | E4:4 | -:3',
-  },
   // Charles C. Converse, 1868: the Digital Tradition's ABC (FRNDJSUS), from C to F, at half its note values (it
   // writes the hymn's eighths as quarters).
   'what-a-friend': {
@@ -221,7 +216,7 @@ const TUNES: Record<string, Written> = {
 const FROM_KEYS: Record<string, { piece: string; times?: number }> = {
   'saints-chords': { piece: 'when-the-saints~keys' },
   'korobeiniki-chords': { piece: 'korobeiniki~keys', times: 2 },
-  'silent-night-chords': { piece: 'silent-night~keys' },
+  ...WINTER_TUNES,
 };
 
 const STEP: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -295,9 +290,11 @@ function powerBase(song: Song): Song | null {
 
 /** The tune of a song of chords, in note units of its bars from the first bar (an upbeat lies before 0), in the key of its chords; null when none is written. */
 export function tuneNotes(song: Song): SungNote[] | null {
-  const w = TUNES[song.id];
+  // a song in its next strumming pattern has the song's own tune: it is laid over the bars, whatever is strummed in them
+  const id = baseId(song.id);
+  const w = TUNES[id];
   if (w) return written(song, w);
-  const k = FROM_KEYS[song.id];
+  const k = FROM_KEYS[id];
   if (k) return fromKeys(song, k.piece, k.times);
   const base = powerBase(song);
   if (base) return tuneOf(base)?.melody.map((n) => ({ ...n })) ?? null;

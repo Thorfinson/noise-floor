@@ -93,7 +93,7 @@ describe('the guitar beyond open chords', () => {
     expect(strumPatternOf(go)).toBe('folk');
     expect(strumPatternOf(SONGS.find((s) => s.id === 'tom-dooley')!)).toBe('beat');
     expect(strumPatternOf(SONGS.find((s) => s.id === 'aura-lee')!)).toBeNull();
-    expect(STRUM_PATTERNS().map((p) => p.id)).toEqual(['beat', 'eighths', 'folk', 'pop', 'waltz', 'roll', 'sixteenths']);
+    expect(STRUM_PATTERNS().map((p) => p.id)).toEqual(['beat', 'eighths', 'folk', 'pop', 'waltz', 'lilt', 'roll', 'sixteenths']);
     // every pattern fills its bar, counted on every slot
     for (const p of STRUM_PATTERNS()) expect(p.count.length, p.id).toBe(p.slots.length);
     expect(songLines(go).length).toBeGreaterThan(1);

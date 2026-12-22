@@ -1,9 +1,11 @@
 /**
- * What has been learned is kept by playing it again, spaced out: a song played clean all through comes back
+ * What has been learned is kept by playing it again, spaced out: a song played whole at full speed comes back
  * after 3 days, then 10, 30, 90 and 180, each time cold, two lines at full speed with no run-up. A visit that
  * goes well pushes the next one further out; one that falls apart brings the song back the next day, with
  * the click. Practice skills decay: within half a year half of the accuracy of a skill that is not played
  * is gone (Tatel et al. 2025), and spacing the practice over days is what keeps it.
+ *
+ * On the guitar a visit that held also lets the song grow (music/forms.ts): its next form opens.
  *
  * From the same records comes the repertoire: what the player can play, since when, how fast, and how it
  * went the last time it was played cold.
@@ -11,14 +13,16 @@
 import { dayOf, dayStart } from '../core/days';
 import { L } from '../core/i18n';
 import { store, type Instrument, type Review } from '../core/store';
-import { allPieces, allSongs, barKey, findPiece, findSong, phraseKey, songLines } from './content';
-import { finished } from './difficulty';
+import { allPieces, allSongs, barKey, baseId, findPiece, findSong, phraseKey, songLines } from './content';
+import { formNews, openNext } from './forms';
+import { markWhole, playedWhole } from './lines';
 import { findSongToSing, sungPhraseKey, voiceBook } from './voicebook';
 
 /** Days to the next visit after so many visits passed in a row. */
 export const REVIEW_DAYS = [3, 10, 30, 90, 180];
 
-export const reviewKey = (inst: Instrument, id: string): string => `${inst}:${id}`;
+/** Under what a song's visits are kept; a song in its next strumming pattern has those of the song. */
+export const reviewKey = (inst: Instrument, id: string): string => `${inst}:${baseId(id)}`;
 
 /**
  * A visit falls due on a day, not at an hour: so many local days after a moment, from the start of that day.
@@ -64,49 +68,28 @@ export function lastPlayed(inst: Instrument, id: string): number {
   return Math.max(0, ...songSkills(inst, id).map((k) => store.skills.get(k)?.last ?? 0));
 }
 
-/** A song that has been played clean all through goes on the list of songs that come back; once. */
-export function enlist(inst: Instrument, id: string, now = Date.now()): boolean {
+/** A song whose whole run held goes on the shelf, and on the list of songs that come back; once. True when it is new there. */
+export function shelve(inst: Instrument, played: string, now = Date.now()): boolean {
+  const id = baseId(played);
   const key = reviewKey(inst, id);
-  if (store.reviews[key] || !exists(inst, id) || !finished(inst, id)) return false;
-  store.reviews[key] = { since: lastPlayed(inst, id) || now, step: 0, due: dueAfter(lastPlayed(inst, id) || now, REVIEW_DAYS[0]), at: 0 };
+  if (!exists(inst, id)) return false;
+  markWhole(inst, id, lineCount(inst, id), now);
+  if (store.reviews[key]) return false;
+  store.reviews[key] = { since: now, step: 0, due: dueAfter(now, REVIEW_DAYS[0]), at: 0 };
   return true;
 }
 
-/** Every part of it played clean at full speed, read off the song itself (cheaper than looking it up by id). */
-function done(inst: Instrument, x: { id: string }): boolean {
-  const lv = (k: string): boolean => store.skills.level(k) >= 4;
-  if (inst === 'voice') {
-    const s = x as ReturnType<typeof voiceBook>[number];
-    return s.phrases.every((_, i) => lv(sungPhraseKey(s, i)));
-  }
-  if (inst === 'piano') {
-    const p = x as ReturnType<typeof allPieces>[number];
-    return p.phrases.every((_, i) => lv(phraseKey(p, i)));
-  }
-  const s = x as ReturnType<typeof allSongs>[number];
-  return s.bars.every((_, i) => lv(barKey(s, i)));
-}
+/** Is the next visit the whole song? It is on the shelf from before the shelf asked for that, and was never played whole. */
+export const visitWhole = (inst: Instrument, id: string): boolean => !!store.reviews[reviewKey(inst, id)] && !store.reviews[reviewKey(inst, id)].relearn && !playedWhole(inst, id);
 
-/** Takes every finished song of the instrument onto the list, for songs finished before there was a list. */
-export function syncReviews(inst: Instrument, now = Date.now()): void {
-  let added = false;
-  for (const x of everything(inst)) {
-    if (store.reviews[reviewKey(inst, x.id)] || !done(inst, x)) continue;
-    const last = lastPlayed(inst, x.id) || now;
-    store.reviews[reviewKey(inst, x.id)] = { since: last, step: 0, due: dueAfter(last, REVIEW_DAYS[0]), at: 0 };
-    added = true;
-  }
-  if (added) store.save();
-}
-
-/** The songs due today, the longest waiting first. */
+/** The songs due today: first those that slipped last time, then the longest waiting. */
 export function dueReviews(inst: Instrument, now = Date.now()): { id: string; title: string; review: Review }[] {
   const prefix = inst + ':';
   const titles = new Map(everything(inst).map((x) => [x.id, x.title]));
   return Object.entries(store.reviews)
     .filter(([k, r]) => k.startsWith(prefix) && isDue(r, now) && titles.has(k.slice(prefix.length)))
     .map(([k, review]) => ({ id: k.slice(prefix.length), title: titles.get(k.slice(prefix.length))!, review }))
-    .sort((a, b) => a.review.due - b.review.due);
+    .sort((a, b) => Number(!!b.review.relearn) - Number(!!a.review.relearn) || a.review.due - b.review.due);
 }
 
 /** The lines a visit plays: two, starting where the last visit stopped, so that the visits go round the song. */
@@ -117,18 +100,25 @@ export function reviewLines(inst: Instrument, id: string): number[] {
   return n > 1 ? [at, (at + 1) % n].filter((v, i, a) => a.indexOf(v) === i) : [0];
 }
 
+/** The speed the first go at a whole song is played at that is on the shelf from before the shelf asked for one; if it holds, a second follows at full speed. */
+export const FIRST_WHOLE = 85;
+
 /**
- * A visit is over. Clean: the gap to the next one grows. Not clean: back again tomorrow, with the click.
- * Returns what to tell the player.
+ * A visit is over. It held: the gap to the next one grows. It did not: it is due again the next day, with the
+ * click. A visit to a song that was never played whole (whole) asks for something new, so when it does not hold
+ * nothing has slipped: the whole song comes again after the first gap. Returns what to tell the player.
  */
-export function reviewed(inst: Instrument, id: string, clean: boolean, now = Date.now()): string {
+export function reviewed(inst: Instrument, id: string, clean: boolean, now = Date.now(), whole = false): string {
   const key = reviewKey(inst, id);
   const r = store.reviews[key] ?? { since: now, step: 0, due: now, at: 0 };
   const n = lineCount(inst, id);
+  // the song grows only from what is settled: a visit from cold at full speed that held, of a song played whole
+  const cold = clean && !r.relearn && playedWhole(inst, id) > 0;
   r.last = now;
   r.ok = clean;
-  r.at = (r.at + 2) % Math.max(1, n);
-  if (clean) {
+  if (!whole) r.at = (r.at + 2) % Math.max(1, n);
+  if (whole && !clean) r.due = dueAfter(now, REVIEW_DAYS[0]);
+  else if (clean) {
     r.step = Math.min(REVIEW_DAYS.length - 1, r.step + (r.relearn ? 0 : 1));
     r.relearn = false;
     r.due = dueAfter(now, REVIEW_DAYS[r.step]);
@@ -138,11 +128,17 @@ export function reviewed(inst: Instrument, id: string, clean: boolean, now = Dat
     r.due = dueAfter(now, 1);
   }
   store.reviews[key] = r;
+  const opens = cold && inst === 'guitar' ? openNext(r, id, now) : null;
   store.save();
   const days = dayOf(r.due) - dayOf(now);
-  return clean
-    ? L(`Still there, from cold. It comes back in ${days} days.`, `Sitzt noch, aus dem Stand. Es kommt in ${days} Tagen wieder.`)
-    : L('It has slipped a little: that is what the visits are for. Tomorrow it comes back with the click.', 'Es ist ein wenig verrutscht: Genau dafür sind die Besuche da. Morgen kommt es mit Klick wieder.');
+  if (whole && !clean) return inst === 'piano' ? L(`The whole piece comes again in ${days} days.`, `Das ganze Stück kommt in ${days} Tagen wieder.`) : L(`The whole song comes again in ${days} days.`, `Der ganze Song kommt in ${days} Tagen wieder.`);
+  if (clean) {
+    const back = whole
+      ? L(`All of it, from cold. It comes back in ${days} days.`, `Ganz durch, aus dem Stand. Es kommt in ${days} Tagen wieder.`)
+      : L(`Still there, from cold. It comes back in ${days} days.`, `Sitzt noch, aus dem Stand. Es kommt in ${days} Tagen wieder.`);
+    return opens ? `${back} ${formNews(findSong(baseId(id)), opens)}` : back;
+  }
+  return L('It has slipped a little: that is what the visits are for. Next time it comes back with the click.', 'Es ist ein wenig verrutscht: Genau dafür sind die Besuche da. Beim nächsten Mal kommt es mit Klick wieder.');
 }
 
 export type Freshness = 'fresh' | 'due' | 'slipped';
@@ -160,11 +156,12 @@ export interface RepertoireItem {
   freshness: Freshness;
   /** how many visits it has passed in a row */
   step: number;
+  /** played from start to end at full speed; a song from before the shelf asked for that waits for its first whole run */
+  whole: boolean;
 }
 
-/** What the player can play on an instrument: every song that has been played clean all through. */
+/** What the player can play on an instrument: every song that has been played from start to end at full speed. */
 export function repertoire(inst: Instrument, now = Date.now()): RepertoireItem[] {
-  syncReviews(inst, now);
   const prefix = inst + ':';
   const titles = new Map(everything(inst).map((x) => [x.id, x.title]));
   return Object.entries(store.reviews)
@@ -186,9 +183,31 @@ export function repertoire(inst: Instrument, now = Date.now()): RepertoireItem[]
         due: dayStart(dayOf(r.due)),
         freshness: r.relearn ? 'slipped' : isDue(r, now) ? 'due' : 'fresh',
         step: r.step,
+        whole: playedWhole(inst, id) > 0,
       };
     })
     .sort((a, b) => a.since - b.since);
+}
+
+/** The shelf in numbers, the same wherever it is counted: the songs played whole, and those that wait for their first whole run. */
+export function shelfCount(inst: Instrument): { whole: number; waiting: number } {
+  const items = repertoire(inst);
+  const whole = items.filter((x) => x.whole).length;
+  return { whole, waiting: items.length - whole };
+}
+
+/** The shelf in words: "5 songs you can play whole, 3 more waiting for their first whole run"; empty when there is nothing on it. */
+export function shelfSaid(inst: Instrument): string {
+  const { whole: n, waiting: m } = shelfCount(inst);
+  const piano = inst === 'piano';
+  const songs = (k: number): string => (piano ? L(k === 1 ? 'piece' : 'pieces', k === 1 ? 'Stück' : 'Stücke') : L(k === 1 ? 'song' : 'songs', k === 1 ? 'Song' : 'Songs'));
+  const can = inst === 'voice' ? L('sing', 'singen') : L('play', 'spielen');
+  const first = L('first whole run', 'ersten ganzen Durchgang');
+  const wait = (more: boolean): string =>
+    L(`${m} ${more ? 'more' : songs(m)} waiting for ${m === 1 ? 'its' : 'their'} ${first}`, `${m} ${more ? (m === 1 ? (piano ? 'weiteres' : 'weiterer') : 'weitere') : songs(m)} ${m === 1 ? 'wartet' : 'warten'} auf ${m === 1 ? 'seinen' : 'ihren'} ${first}`);
+  if (!n) return m ? wait(false) : '';
+  const have = L(`${n} ${songs(n)} you can ${can} whole`, `${n} ${songs(n)}, ${n === 1 ? (piano ? 'das' : 'den') : 'die'} du ganz ${can} kannst`);
+  return m ? `${have}${L(', ', '; ')}${wait(true)}` : have;
 }
 
 /** "today", "tomorrow", "in 3 days", "3 days ago": a day relative to today. */

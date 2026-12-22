@@ -377,6 +377,17 @@ export class Listener {
     this.check = null;
   }
 
+  /**
+   * What has begun and is not judged yet is forgotten; a string check goes on waiting for its pluck. For the
+   * moment the app itself begins to sound (AudioEngine.rest): half a note cut off by silence is not a dead one.
+   */
+  forget(): void {
+    this.noteJobs.length = 0;
+    this.chordJobs.length = 0;
+    this.thudJobs.length = 0;
+    if (this.check) this.startStringCheck(this.check.midi);
+  }
+
   private copy(start: number, len: number, out: Float32Array): void {
     for (let i = 0; i < len; i++) {
       const idx = start + i;

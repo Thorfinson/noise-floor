@@ -27,6 +27,7 @@ import { guitarA4 } from '../music/tuning';
 import { $, esc, hear, keys, micMeter, type Screen } from '../ui/dom';
 import { setSimTarget } from '../ui/practice';
 import { Watch } from '../ui/watch';
+import { onLabel } from './frame';
 import { slowly } from './runkit';
 
 export const trickName = (t: Trick): string =>
@@ -97,9 +98,10 @@ const tabOfLick = (l: Lick): TabItem[] => l.notes.map((n) => ({ kind: n.kind, s:
 /** The box of the spot on the neck: the notes, the roots ringed, the one just played filled. */
 export function boxSvg(spot: Spot, lit: string, scale = 1): string {
   const y = (s: number): number => 82 - s * 14;
-  const fx = (f: number): number => (f === 0 ? 16 : 34 + (f - 0.5) * 30);
-  let h = `<g stroke="#c9bdac" stroke-width="1.2">${[0, 1, 2, 3, 4, 5].map((s) => `<line x1="34" x2="154" y1="${y(s)}" y2="${y(s)}"/>`).join('')}${[1, 2, 3, 4].map((f) => `<line x1="${34 + f * 30}" x2="${34 + f * 30}" y1="${y(5)}" y2="${y(0)}"/>`).join('')}</g>`;
-  h += `<line x1="34" x2="34" y1="${y(5)}" y2="${y(0)}" stroke="${INK}" stroke-width="3"/>`;
+  const mirror = store.settings.leftHanded;
+  const fx = (f: number): number => (mirror ? 170 - (f === 0 ? 16 : 34 + (f - 0.5) * 30) : f === 0 ? 16 : 34 + (f - 0.5) * 30);
+  let h = `<g${mirror ? ' transform="translate(170 0) scale(-1 1)"' : ''} stroke="#c9bdac" stroke-width="1.2">${[0, 1, 2, 3, 4, 5].map((s) => `<line x1="34" x2="154" y1="${y(s)}" y2="${y(s)}"/>`).join('')}${[1, 2, 3, 4].map((f) => `<line x1="${34 + f * 30}" x2="${34 + f * 30}" y1="${y(5)}" y2="${y(0)}"/>`).join('')}</g>`;
+  h += `<line x1="${mirror ? 136 : 34}" x2="${mirror ? 136 : 34}" y1="${y(5)}" y2="${y(0)}" stroke="${INK}" stroke-width="3"/>`;
   for (const p of spot.box) {
     const on = lit === `${p.s}:${p.f}`;
     const root = p.m % 12 === spot.root;
@@ -110,13 +112,14 @@ export function boxSvg(spot: Spot, lit: string, scale = 1): string {
 
 /* ───────────────────────── the page */
 
-export const freestyle: Screen = (root, [spotParam, secsParam]) => {
+export const freestyle: Screen = (root, [spotParam, secsParam], ctx) => {
   if (store.settings.instrument !== 'guitar') {
     root.innerHTML = `<div class="page mid"><div><p class="kick">${L('Freestyle', 'Freestyle')}</p><h1>${L('Freestyle is played on the guitar.', 'Freestyle wird auf der Gitarre gespielt.')}</h1><p class="lede">${L('Switch the instrument to the guitar in the settings to play it.', 'Stell in den Einstellungen die Gitarre als Instrument ein, um es zu spielen.')}</p></div><div class="row"><a class="btn primary" href="#/nf">${L('Games', 'Spiele')}</a></div></div>`;
     return;
   }
   let spot = spotOf(spotParam);
-  const seconds = Math.max(10, Math.min(RUN_SECONDS, Number(secsParam) || RUN_SECONDS));
+  // the session's address has no room for the seconds: the browser checks ask for a shorter run with ?secs=12
+  const seconds = Math.max(10, Math.min(RUN_SECONDS, Number(secsParam || new URLSearchParams(location.search).get('secs')) || RUN_SECONDS));
   const practice = store.settings.practiceInstrument;
   const bandMode = store.settings.band;
 
@@ -137,10 +140,10 @@ export const freestyle: Screen = (root, [spotParam, secsParam]) => {
   sky.setAttribute('role', 'img');
   sky.setAttribute('aria-label', L('Your line drawn across the night sky as a band of light, read left to right; the lines you landed hang above it.', 'Deine Linie als Lichtband über den Nachthimmel gezogen, von links nach rechts gelesen; die gelandeten Linien hängen darüber.'));
   const keyRow = (ks: string[]): string => ks.map((k) => `<kbd>${k}</kbd>`).join('');
-  root.innerHTML = `<header class="hud night-hud free-hud">
-      <div class="g"><a class="hb leave" href="#/nf">${L('‹ Games', '‹ Spiele')}</a><span class="night-title" id="ftitle"></span></div>
+  root.innerHTML = `<header class="hud night-hud free-hud${ctx ? ' in-session' : ''}">
+      <div class="g"><a class="hb leave" href="${ctx ? '#/' : '#/nf'}">${ctx ? L('✕ End session', '✕ Session beenden') : L('‹ Games', '‹ Spiele')}</a><span class="night-title" id="ftitle"></span></div>
       <div class="g"></div>
-      <div class="g">${micMeter()}<span class="free-stat"><span class="k">${L('Time', 'Zeit')}</span><b id="ftime"></b></span><span class="free-stat"><span class="k">${L('Score', 'Punkte')}</span><b id="fscore">0</b></span><span class="free-layers" id="flayers" aria-label="${L('The band', 'Die Band')}">${(['drums', 'bass', 'keys', 'lead'] as const).map((l) => `<span><i></i>${{ drums: L('drums', 'Drums'), bass: L('bass', 'Bass'), keys: L('keys', 'Keys'), lead: L('lead', 'Lead') }[l]}</span>`).join('')}</span><button class="hb" id="fpause" hidden><span>${L('Pause', 'Pause')}</span><kbd>${L('Space', 'Leertaste')}</kbd></button></div>
+      <div class="g">${micMeter()}<span class="free-stat"><span class="k">${L('Time', 'Zeit')}</span><b id="ftime"></b></span><span class="free-stat"><span class="k">${L('Score', 'Punkte')}</span><b id="fscore">0</b></span><span class="free-layers" id="flayers" aria-label="${L('The band', 'Die Band')}">${(['drums', 'bass', 'keys', 'lead'] as const).map((l) => `<span><i></i>${{ drums: L('drums', 'Drums'), bass: L('bass', 'Bass'), keys: L('keys', 'Keys'), lead: L('lead', 'Lead') }[l]}</span>`).join('')}</span><button class="hb" id="fpause" hidden><span>${L('Pause', 'Pause')}</span><kbd>${L('Space', 'Leertaste')}</kbd></button>${ctx ? `<button class="hb" id="skipstep">${onLabel(ctx)}</button>` : ''}</div>
     </header>
     <div id="mid" class="night-mid"><div class="arena night-sea free-sea" id="arena">
       <div class="banner" id="banner" hidden></div>
@@ -233,12 +236,15 @@ export const freestyle: Screen = (root, [spotParam, secsParam]) => {
   // ───────────────────────── before a run
 
   const title = (): string => `${L('Freestyle', 'Freestyle')} · ${spotName(spot)} · ${keyName(spot)}`;
+  /** when the sheet came up: in a session what still rings from the step before must not start the run */
+  let readyAt = 0;
   function ready(): void {
+    readyAt = performance.now();
     view = 'ready';
     arena.dataset.view = 'ready';
     $('#fpause', root).hidden = true;
     $('#combo', root).hidden = true;
-    $('#ftitle', root).textContent = title();
+    $('#ftitle', root).textContent = ctx ? ctx.label : title();
     $('#strip', root).hidden = true;
     sheet.hidden = false;
     sheet.id = 'brief';
@@ -283,7 +289,8 @@ export const freestyle: Screen = (root, [spotParam, secsParam]) => {
     spot = spotOf(id);
     g = new Freestyle(spot, { seconds });
     scene.aim(spot.hour);
-    history.replaceState(null, '', `#/free/${spot.id}${secsParam ? '/' + secsParam : ''}`);
+    // in a session the address stays the session's: a reload comes back to it
+    if (!ctx) history.replaceState(null, '', `#/free/${spot.id}${secsParam ? '/' + secsParam : ''}`);
     ready();
   }
 
@@ -383,7 +390,7 @@ export const freestyle: Screen = (root, [spotParam, secsParam]) => {
         g.chk(e.time);
       },
       onOnset: () => {
-        if (view === 'ready' && !deaf() && sheet.querySelector('#begin')) begin();
+        if (view === 'ready' && !deaf() && performance.now() - readyAt > (ctx ? 1500 : 0) && sheet.querySelector('#begin')) begin();
       },
     },
     (l) => {
@@ -456,8 +463,9 @@ export const freestyle: Screen = (root, [spotParam, secsParam]) => {
           : `<p class="note">${L(`No line landed. End a line on ${rootName(spot)} and wait two beats.`, `Keine Linie gelandet. Ende eine Linie auf ${rootName(spot)} und warte zwei Schläge.`)}</p>`
       }
       <ul class="free-goallist">${[0, 1, 2].map((i) => `<li class="${store.progress[goalKey(spot, i)] ? 'done' : ''}">${esc(goalText(spot, i))}${newGoals[i] ? ` · <b>${L('new', 'neu')}</b>` : ''}</li>`).join('')}</ul>
-      <div class="row"><button class="btn primary big" id="again">${L('Again', 'Noch mal')} <kbd>${L('Space', 'Leertaste')}</kbd></button><a class="btn quiet" href="#/nf">${L('Games', 'Spiele')}</a></div>`;
+      <div class="row">${ctx ? `<button class="btn primary big" id="onward">${onLabel(ctx)} <kbd>${L('Space', 'Leertaste')}</kbd></button><button class="btn big" id="again">${L('Again', 'Noch mal')} <kbd>R</kbd></button>` : `<button class="btn primary big" id="again">${L('Again', 'Noch mal')} <kbd>${L('Space', 'Leertaste')}</kbd></button><a class="btn quiet" href="#/nf">${L('Games', 'Spiele')}</a>`}</div>`;
     $('#again', root).onclick = again;
+    if (ctx) $('#onward', root).onclick = ctx.next;
     const hearBtn = sheet.querySelector<HTMLButtonElement>('#fhear');
     if (hearBtn && sound && rec) hearBtn.onclick = () => listen(sound, rec!.sampleRate);
     const keepBtn = sheet.querySelector<HTMLButtonElement>('#fkeep');
@@ -643,7 +651,9 @@ export const freestyle: Screen = (root, [spotParam, secsParam]) => {
     if (p) engine.simNote(p.m, 'clean', false, 's' + s);
   };
   const stopKeys = keys({
-    ' ': () => (view === 'ready' ? begin() : view === 'end' ? again() : setPaused(!paused)),
+    ' ': () => (view === 'ready' ? begin() : view === 'end' ? (ctx ? ctx.next() : again()) : setPaused(!paused)),
+    r: again,
+    ...(ctx ? { ArrowRight: () => ctx.next() } : {}),
     '1': () => choose(SPOTS[0].id),
     '2': () => SPOTS[1] && choose(SPOTS[1].id),
     l: () => sheet.querySelector<HTMLButtonElement>('#fhear')?.click(),
@@ -656,6 +666,7 @@ export const freestyle: Screen = (root, [spotParam, secsParam]) => {
       : {}),
   });
   $('#fpause', root).onclick = () => setPaused(!paused);
+  if (ctx) $('#skipstep', root).onclick = ctx.next;
 
   ready();
   raf = requestAnimationFrame(frame);

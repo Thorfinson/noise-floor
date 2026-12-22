@@ -16,6 +16,7 @@ import { STRUM_PATTERNS, strumKey } from './strums';
 import { RHYTHM_LEVELS, rhythmKey } from './rhythms';
 import { PENTATONIC, PICKING, POWER_SONGS, RIFFS } from './exercises';
 import type { Song } from './content';
+import { inTimeFirst, isWinter } from './season';
 import { VOICE_PATTERNS } from '../game/run';
 
 export interface PathItem {
@@ -149,7 +150,7 @@ export function learningPath(inst: Instrument, now = Date.now()): Stage[] {
       ]),
     );
     stages.push(stage('vpatterns', L('Steps and leaps, sung', 'Schritte und Sprünge, gesungen'), L('Each pattern sung on pitch, one note after the other, at 60 notes a minute: a note a second.', 'Jedes Muster sauber gesungen, ein Ton nach dem anderen, mit 60 Tönen pro Minute: ein Ton pro Sekunde.'), VOICE_PATTERNS.map((p) => skillItem(`sing:${p.id}`, p.name, 3, (v) => L(`${Math.round(v)} a minute`, `${Math.round(v)} pro Minute`), now, '#/run/sing'))));
-    const songs = songsToSing().map((x) => ({ x, prof: voiceProfile(x) }));
+    const songs = inTimeFirst(songsToSing(), now).map((x) => ({ x, prof: voiceProfile(x) }));
     const begunSong = (id: string): boolean => Object.keys(store.skills.data).some((k) => k.startsWith(`bar:${id}:`));
     const songStage = (level: number, title: string): Stage => {
       const pool = songs.filter((y) => y.prof.level === level);
@@ -160,7 +161,7 @@ export function learningPath(inst: Instrument, now = Date.now()): Stage[] {
       return stage(
         `vsongs${level}`,
         title,
-        L(`${want === SONGS_PER_STAGE ? 'Five' : 'All'} of the ${pool.length} ${LEVELS[level].toLowerCase()} songs sung on pitch at full speed, whichever you like.`, `${want === SONGS_PER_STAGE ? 'Fünf der' : 'Alle'} ${pool.length} ${LEVEL_ADJ_DE[level]} Songs sauber im vollen Tempo gesungen; welche, suchst du dir aus.`),
+        L(`${want === SONGS_PER_STAGE ? 'Five' : 'All'} of the ${pool.length} ${LEVELS[level].toLowerCase()} songs sung from start to end at full speed, whichever you like.`, `${want === SONGS_PER_STAGE ? 'Fünf der' : 'Alle'} ${pool.length} ${LEVEL_ADJ_DE[level]} Songs von Anfang bis Ende im vollen Tempo gesungen; welche, suchst du dir aus.`),
         [...fin, ...begun, ...fresh].slice(0, want).map((y): PathItem => ({ label: y.x.title, state: fin.includes(y) ? 'done' : begun.includes(y) ? 'work' : 'new', rusty: false, note: y.prof.reasons[0], href: `#/sing/${encodeURIComponent(y.x.id)}` })),
       );
     };
@@ -175,7 +176,7 @@ export function learningPath(inst: Instrument, now = Date.now()): Stage[] {
     const bpm = (b: number): string => `${Math.round(b)} bpm`;
     const hand = (left: boolean): PathItem[] => PIANO_PATTERNS.map((p) => skillItem(`finger:${p.id}${left ? '-left' : ''}`, L(`${p.name}${left ? ', left hand' : ', right hand'}`, `${p.name}${left ? ', linke Hand' : ', rechte Hand'}`), 3, bpm, now, '#/run/keys'));
     const chord = (id: string): PathItem => skillItem(chordKey(id, true), chordName(id, true), 1, (b) => L(`${secs(b)} from cold`, `${secs(b)} aus dem Stand`), now, `#/keys/${encodeURIComponent(id)}`);
-    const pieces = piecesByDifficulty()
+    const pieces = inTimeFirst(piecesByDifficulty(), now)
       .filter((p) => !p.of)
       .map((p) => ({ p, prof: pieceProfile(p) }));
     const begun = new Set(Object.keys(store.skills.data).filter((k) => k.startsWith('bar:')).map((k) => k.split(':')[1]));
@@ -191,7 +192,7 @@ export function learningPath(inst: Instrument, now = Date.now()): Stage[] {
       const work = pool.filter((x) => !fin.includes(x) && (x.p.id === store.current.piano || begun.has(x.p.id)));
       const fresh = pool.filter((x) => !fin.includes(x) && !work.includes(x));
       const want = Math.min(SONGS_PER_STAGE, pool.length);
-      return stage(`pieces${level}`, title, L(`${want === SONGS_PER_STAGE ? 'Five' : 'All'} of the ${pool.length} ${LEVELS[level].toLowerCase()} pieces played clean at full speed, whichever you like.`, `${want === SONGS_PER_STAGE ? 'Fünf der' : 'Alle'} ${pool.length} ${LEVEL_ADJ_DE[level]} Stücke sauber in vollem Tempo gespielt; welche, suchst du dir aus.`), [...fin, ...work, ...fresh].slice(0, want).map(piece));
+      return stage(`pieces${level}`, title, L(`${want === SONGS_PER_STAGE ? 'Five' : 'All'} of the ${pool.length} ${LEVELS[level].toLowerCase()} pieces played from start to end at full speed, whichever you like.`, `${want === SONGS_PER_STAGE ? 'Fünf der' : 'Alle'} ${pool.length} ${LEVEL_ADJ_DE[level]} Stücke von Anfang bis Ende im vollen Tempo gespielt; welche, suchst du dir aus.`), [...fin, ...work, ...fresh].slice(0, want).map(piece));
     };
     const first = KEY_PAIRS.filter(([a, b]) => KEY_CHORDS.includes(a) && KEY_CHORDS.includes(b));
     stages.push(stage('hands', L('Five fingers, each hand', 'Fünf Finger, jede Hand'), L('Each pattern even and clean at 100 beats a minute, with the right hand and with the left.', 'Jedes Muster gleichmäßig und sauber bei 100 Schlägen pro Minute, mit der rechten Hand und mit der linken.'), [...hand(false), ...hand(true)]));
@@ -203,15 +204,17 @@ export function learningPath(inst: Instrument, now = Date.now()): Stage[] {
     stages.push(pieceStage(4, L('Hard pieces: many chords, quick and wide', 'Schwere Stücke: viele Akkorde, schnell und weit')));
     stages.push(stage('scales', L('Scales', 'Tonleitern'), L('Every key ringing on, thumb passing under.', 'Jede Taste klingt weiter, mit Daumenuntersatz.'), PIANO_SCALES.map((s) => skillItem(`scale:${s.id}`, s.name, 1, secs, now, '#/run/keys/1')), true));
     // both hands: the easiest pieces of chords in their version for both hands
+    // (the five are the same all the year: a winter song is among them once it is played)
+    const allYear = (id: string): boolean => !isWinter(id) || finished('piano', id);
     const two = allPieces()
-      .filter((p) => p.hands && p.id.endsWith('~hands'))
+      .filter((p) => p.hands && p.id.endsWith('~hands') && allYear(p.id))
       .map((p) => ({ p, prof: pieceProfile(p) }))
       .sort((a, b) => a.prof.points - b.prof.points)
       .slice(0, SONGS_PER_STAGE);
     stages.push(stage('bothhands', L('Both hands: root and chord', 'Beide Hände: Grundton und Akkord'), L('Five pieces of chords with both hands at full speed: the root in the left on the bar, the chord in the right after it.', 'Fünf Stücke aus Akkorden mit beiden Händen im vollen Tempo: der Grundton links auf dem Takt, der Akkord rechts danach.'), two.map(({ p }): PathItem => ({ label: p.title, state: finished('piano', p.id) ? 'done' : begun.has(p.id) ? 'work' : 'new', rusty: false, note: L('root and chord', 'Grundton und Akkord'), href: `#/piano/${encodeURIComponent(p.id)}` })), true));
     // both hands together: the easiest melodies with a bass struck under them on the bar
     const together = allPieces()
-      .filter((p) => p.id.endsWith('~together'))
+      .filter((p) => p.id.endsWith('~together') && allYear(p.id))
       .map((p) => ({ p, prof: pieceProfile(p) }))
       .sort((a, b) => a.prof.points - b.prof.points)
       .slice(0, SONGS_PER_STAGE);
@@ -230,7 +233,7 @@ export function learningPath(inst: Instrument, now = Date.now()): Stage[] {
   } else {
     const chord = (id: string): PathItem => skillItem(`chord:${id}`, CHORDS[id].name, 1, (b) => L(`${secs(b)} from cold`, `${secs(b)} aus dem Stand`), now, `#/chord/${encodeURIComponent(id)}`);
     const pairs = CHORD_PAIRS.filter(([a, b]) => chordWeight(a) === 0 && chordWeight(b) === 0);
-    const songs = songsByDifficulty().map((s) => ({ s, prof: songProfile(s) }));
+    const songs = inTimeFirst(songsByDifficulty(), now).map((s) => ({ s, prof: songProfile(s) }));
     const song = (x: (typeof songs)[number]): PathItem => {
       const fin = finished('guitar', x.s.id);
       const begun = Object.keys(store.skills.data).some((k) => k.startsWith(`bar:${x.s.id}:`));
@@ -246,7 +249,7 @@ export function learningPath(inst: Instrument, now = Date.now()): Stage[] {
       const begun = pool.filter((x) => !fin.includes(x) && (x.s.id === store.current.guitar || Object.keys(store.skills.data).some((k) => k.startsWith(`bar:${x.s.id}:`))));
       const fresh = pool.filter((x) => !fin.includes(x) && !begun.includes(x));
       const want = Math.min(SONGS_PER_STAGE, pool.length);
-      return stage(`songs${level}`, title, L(`${want === SONGS_PER_STAGE ? 'Five' : 'All'} of the ${pool.length} ${LEVELS[level].toLowerCase()} songs played clean at full speed, whichever you like.`, `${want === SONGS_PER_STAGE ? 'Fünf der' : 'Alle'} ${pool.length} ${LEVEL_ADJ_DE[level]} Songs sauber in vollem Tempo gespielt; welche, suchst du dir aus.`), [...fin, ...begun, ...fresh].slice(0, want).map(song));
+      return stage(`songs${level}`, title, L(`${want === SONGS_PER_STAGE ? 'Five' : 'All'} of the ${pool.length} ${LEVELS[level].toLowerCase()} songs played from start to end at full speed, whichever you like.`, `${want === SONGS_PER_STAGE ? 'Fünf der' : 'Alle'} ${pool.length} ${LEVEL_ADJ_DE[level]} Songs von Anfang bis Ende im vollen Tempo gespielt; welche, suchst du dir aus.`), [...fin, ...begun, ...fresh].slice(0, want).map(song));
     };
     stages.push(stage('open', L('The eight open chords ring clean', 'Die acht offenen Akkorde klingen sauber'), L('Every string of each chord rings: the base of almost every song.', 'Jede Saite jedes Akkords klingt: die Grundlage fast jedes Songs.'), OPEN_CHORDS.map(chord)));
     stages.push(
@@ -264,9 +267,9 @@ export function learningPath(inst: Instrument, now = Date.now()): Stage[] {
     stages.push(stage('barre', L('The barre ladder', 'Die Barré-Leiter'), L('From the small barre of F over the small shapes to the full F♯m and Bm. A matter of months: a few tries a day.', 'Vom kleinen Barré des F über die kleinen Griffe bis zum vollen F♯m und Bm. Eine Sache von Monaten: ein paar Versuche am Tag.'), BARRE_LADDER.map(chord), true));
     // the guitar beyond open chords: riffs and power chords, the pentatonic, picking patterns
     const piece = (s: Song): PathItem => ({ label: s.title, state: finished('guitar', s.id) ? 'done' : Object.keys(store.skills.data).some((k) => k.startsWith(`bar:${s.id}:`)) ? 'work' : 'new', rusty: false, note: LEVELS[songProfile(s).level].toLowerCase(), href: `#/song/${encodeURIComponent(s.id)}` });
-    stages.push(stage('riffs', L('Riffs and power chords', 'Riffs und Powerchords'), L('The four riffs on the low strings, and five songs in power chords, clean at full speed: where rock guitar begins.', 'Die vier Riffs auf den tiefen Saiten und fünf Songs in Powerchords, sauber im vollen Tempo: Da beginnt die Rockgitarre.'), [...RIFFS(), ...POWER_SONGS().slice(0, 5)].map(piece), true));
-    stages.push(stage('pent', L('The minor pentatonic', 'Die Moll-Pentatonik'), L('The scale at the fifth fret up and down, and three licks in it, clean at full speed: the notes of almost every blues and rock solo.', 'Die Tonleiter im fünften Bund hinauf und hinab und drei Licks darin, sauber im vollen Tempo: die Töne fast jedes Blues- und Rocksolos.'), PENTATONIC().map(piece), true));
-    stages.push(stage('picking', L('Picking patterns', 'Zupfmuster'), L('Five patterns of the right hand over open chords, clean at full speed: the thumb on the bass, the fingers on the thin strings.', 'Fünf Muster der rechten Hand über offenen Akkorden, sauber im vollen Tempo: der Daumen auf dem Bass, die Finger auf den dünnen Saiten.'), PICKING().map(piece), true));
+    stages.push(stage('riffs', L('Riffs and power chords', 'Riffs und Powerchords'), L('The four riffs on the low strings, and five songs in power chords, whole at full speed: where rock guitar begins.', 'Die vier Riffs auf den tiefen Saiten und fünf Songs in Powerchords, ganz und im vollen Tempo: Da beginnt die Rockgitarre.'), [...RIFFS(), ...POWER_SONGS().slice(0, 5)].map(piece), true));
+    stages.push(stage('pent', L('The minor pentatonic', 'Die Moll-Pentatonik'), L('The scale at the fifth fret up and down, and three licks in it, whole at full speed: the notes of almost every blues and rock solo.', 'Die Tonleiter im fünften Bund hinauf und hinab und drei Licks darin, ganz und im vollen Tempo: die Töne fast jedes Blues- und Rocksolos.'), PENTATONIC().map(piece), true));
+    stages.push(stage('picking', L('Picking patterns', 'Zupfmuster'), L('Five patterns of the picking hand over open chords, whole at full speed: the thumb on the bass, the fingers on the thin strings.', 'Fünf Muster der Zupfhand über offenen Akkorden, ganz und im vollen Tempo: der Daumen auf dem Bass, die Finger auf den dünnen Saiten.'), PICKING().map(piece), true));
     stages.push(
       stage(
         'strums',
@@ -280,7 +283,7 @@ export function learningPath(inst: Instrument, now = Date.now()): Stage[] {
       stage(
         'slurs',
         L('Hammer-on and pull-off', 'Hammer-on und Pull-off'),
-        L('Six patterns, every note sounding through four rounds at 80 beats a minute: notes the left hand makes sound without a pluck.', 'Sechs Muster, jeder Ton klingt durch vier Runden bei 80 Schlägen pro Minute: Töne, die die linke Hand ohne Zupfen zum Klingen bringt.'),
+        L('Six patterns, every note sounding through four rounds at 80 beats a minute: notes the fretting hand makes sound without a pluck.', 'Sechs Muster, jeder Ton klingt durch vier Runden bei 80 Schlägen pro Minute: Töne, die die Greifhand ohne Zupfen zum Klingen bringt.'),
         [1, 2, 3, 4, 5, 6].map((n) => skillItem(`finger:slur-${n}`, L(`Pattern ${n}`, `Muster ${n}`), 2, (v) => `${Math.round(v)} bpm`, now, `#/slur/${n}`)),
         true,
       ),

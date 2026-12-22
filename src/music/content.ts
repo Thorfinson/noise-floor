@@ -4,8 +4,9 @@ import { store } from '../core/store';
 import { pianoBook } from './pianobook';
 import { SONGBOOK } from './songbook';
 import { SONG_WORDS } from './songwords';
-import { withWords } from './songwriting';
+import { STRUMS, withWords } from './songwriting';
 import { EXERCISES } from './exercises';
+import { titled } from './titles';
 import { CHORDS, midiToTab as place, OPEN_STRINGS, OVERTONE_STEPS, pianoChord, type Chord } from './theory';
 
 /** One step of a tab: a plucked note (with others struck at the same moment), or a strummed chord. */
@@ -267,7 +268,7 @@ export const SONGS: Song[] = [
   ...SONGBOOK,
   // riffs, power chords, the pentatonic and picking patterns: the guitar beyond open chords
   ...EXERCISES(),
-];
+].map(titled);
 
 /**
  * The basic version of a picked song: the same chords in the same bars, one slow strum on every click
@@ -279,11 +280,82 @@ export function basicVersion(song: Song): Song | null {
   return { id: `${song.id}~basic`, get title() { return L(`${song.title} · basic version`, `${song.title} · einfache Fassung`); }, noteDur: song.noteDur * song.beat, beat: 1, bars: strums(song.bars.map((b) => b.chord!), clicks), of: song.id };
 }
 
-/** Every song: the built-in ones, the basic versions of the picked ones, and the player's own. */
+/** What the id of a song in its next strumming pattern ends in. */
+const GROWN = '~strum';
+/** The song a version in the next pattern belongs to; any other id as it is. */
+export const baseId = (id: string): string => (id.endsWith(GROWN) ? id.slice(0, -GROWN.length) : id);
+export const grownId = (id: string): string => baseId(id) + GROWN;
+
+type Pattern = 'folk' | 'pop' | 'lilt' | 'roll';
+/**
+ * Which strumming pattern a song grows into, by the strokes of its bar and how many slots make a click. After pop,
+ * lilt and roll there is none: sixteenths at song tempo fall closer together than a take can tell apart.
+ */
+const NEXT_PATTERN: Record<string, Pattern> = {
+  'D.D.D.D./2': 'folk', 'D...D.../2': 'folk', 'DDDD/1': 'folk', 'DD/1': 'folk',
+  'D.DUD.DU/2': 'pop', 'DUDUDUDU/2': 'pop',
+  'D.D.D./2': 'lilt', 'DDD/1': 'lilt',
+  'D..D../3': 'roll',
+};
+/** The strumming pattern a song grows into; null when it has none after its own, or is not strummed. */
+export function nextPattern(song: Song): Pattern | null {
+  if (song.of || song.exercise || !song.bars.every((b) => b.notes.length > 0 && b.notes.every((n) => !!n.strum))) return null;
+  const count = new Map<string, number>();
+  for (const b of song.bars) {
+    const slots = b.notes.map((n) => (n.up ? 'U' : 'D') + '.'.repeat(Math.max(0, Math.round(n.len ?? 1) - 1))).join('');
+    count.set(slots, (count.get(slots) ?? 0) + 1);
+  }
+  // the bar that comes most often: the last one of a song is often a short one
+  const most = [...count].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  return NEXT_PATTERN[`${most}/${song.beat}`] ?? null;
+}
+
+/**
+ * The song in its next strumming pattern: the same bars, chords, words, parts and length, and in each bar the
+ * chord that was held at that moment. Null when there is none. Such a version is not in the list of songs
+ * (allSongs) and has no records of its own: it is the same song, further on (music/forms.ts).
+ */
+export function grownVersion(song: Song): Song | null {
+  const pattern = nextPattern(song);
+  if (!pattern) return null;
+  const to = STRUMS[pattern];
+  const bars = song.bars.map((bar): Bar => {
+    const { at, total } = noteTimes(bar.notes);
+    // a longer bar repeats the pattern, a shorter one cuts it
+    const want = Math.max(1, Math.round((total / song.beat) * to.beat));
+    const slots = to.slots.repeat(Math.ceil(want / to.slots.length)).slice(0, want);
+    const hits = [...slots].map((c, i) => ({ c, i })).filter((x) => x.c !== '.');
+    const notes = hits.map((h, k): TabNote => {
+      // where this strum lies in the old bar, and the chord held there
+      const u = (h.i / to.beat) * song.beat;
+      let j = 0;
+      while (j + 1 < at.length && at[j + 1] <= u + 1e-6) j++;
+      const len = (hits[k + 1]?.i ?? want) - h.i;
+      return { s: 0, f: 0, strum: bar.notes[j].strum, ...(len !== 1 ? { len } : {}), ...(h.c === 'U' ? { up: true } : {}) };
+    });
+    return { ...bar, notes };
+  });
+  return {
+    ...song,
+    id: grownId(song.id),
+    // after the spread, which would freeze it in one language
+    get title() { return pattern === 'pop' ? L(`${song.title} · new pattern`, `${song.title} · neues Muster`) : L(`${song.title} · with upstrokes`, `${song.title} · mit Aufschlägen`); },
+    of: song.id,
+    noteDur: (song.noteDur * song.beat) / to.beat,
+    beat: to.beat,
+    bars,
+  };
+}
+
+/** Every song: the built-in ones, the basic versions of the picked ones, and the player's own. A song in its next pattern is not among them. */
 export const allSongs = (): Song[] => [...SONGS, ...SONGS.map(basicVersion).filter((s): s is Song => !!s), ...store.songs];
-export const findSong = (id: string | undefined): Song => allSongs().find((s) => s.id === id) ?? SONGS[0];
-/** Skill a bar measures. Bars over the same chord share one; melody bars have one each. */
-export const barKey = (song: Song, bar: number): string => `bar:${song.id}:${song.bars[bar].chord ?? 'b' + (bar + 1)}`;
+/** A song by its id, also in its next strumming pattern (grownId); the first one when there is none of that id. */
+export const findSong = (id: string | undefined): Song => {
+  const base = id ? allSongs().find((s) => s.id === baseId(id)) : undefined;
+  return (base && id !== base.id ? grownVersion(base) : null) ?? base ?? SONGS[0];
+};
+/** Skill a bar measures. Bars over the same chord share one; melody bars have one each. A song in its next pattern measures the chords of the song. */
+export const barKey = (song: Song, bar: number): string => `bar:${baseId(song.id)}:${song.bars[bar].chord ?? 'b' + (bar + 1)}`;
 
 /** Bars shown side by side as one line: more of them when the bars are short. A new part always begins a new line. */
 export function songLines(song: Song): number[][] {

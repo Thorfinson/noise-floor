@@ -114,11 +114,14 @@ export const compose: Screen = (root) => {
       if (!p) return say(L('These chords cannot be made into a piece for the piano.', 'Aus diesen Akkorden lässt sich kein Stück fürs Klavier machen.'));
       const piece = { ...p, id: r.id, title: r.title, custom: true };
       store.pieces.push(piece);
+      // starred like every song the player adds: it is offered when the next one is chosen
+      store.toggleFav('piano', piece.id);
       store.current.piano = piece.id;
       store.save();
       return go(`/piano/${piece.id}`);
     }
     store.songs.push(r);
+    store.toggleFav('guitar', r.id);
     store.current.guitar = r.id;
     store.save();
     go(`/song/${r.id}`);

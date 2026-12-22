@@ -18,9 +18,11 @@
  */
 import { L, lang } from '../core/i18n';
 import { store, type Instrument } from '../core/store';
-import { allPieces, allSongs, barKey, easiestShape, findPiece, findSong, noteTimes, phraseKey, shapeOf, type PianoPiece, type Song } from './content';
+import { allPieces, allSongs, easiestShape, findPiece, findSong, noteTimes, phraseKey, shapeOf, type PianoPiece, type Song } from './content';
+import { inTimeFirst } from './season';
+import { taste } from './songbook';
 import { barreStrings, CHORDS, isBlackKey, keyWeight, pianoChord } from './theory';
-import { findSongToSing, songsToSing, sungPhraseKey, voiceBook, type SongToSing } from './voicebook';
+import { findSongToSing, songsToSing, voiceBook, type SongToSing } from './voicebook';
 
 const LEVELS_DE = ['', 'Leicht', 'Mittel', 'Anspruchsvoll', 'Schwer'];
 /** The names of the levels, in the language shown when they are read. */
@@ -215,16 +217,17 @@ export function pieceProfile(piece: PianoPiece): Profile {
 
 /**
  * Easiest first: by level, within a level songs with chords before melodies, because chords are what the
- * session trains, and among those the ones that ask for less.
+ * session trains, and among those the ones that ask for less. Of songs that ask for the same, the ones an adult
+ * is more likely to know come first (`taste`).
  */
 export function songsByDifficulty(): Song[] {
-  const rank = (s: Song): number => {
-    const p = songProfile(s);
-    return p.level * 100 + (p.kind === 'melody' ? 50 : 0) + p.points;
-  };
   return allSongs()
-    .map((s, i) => ({ s, i, r: rank(s) }))
-    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((s, i) => {
+      const p = songProfile(s);
+      const tune = p.kind === 'melody';
+      return { s, i, r: p.level * 100 + (tune ? 50 : 0) + p.points, t: taste(s, tune) };
+    })
+    .sort((a, b) => a.r - b.r || a.t - b.t || a.i - b.i)
     .map((x) => x.s);
 }
 
@@ -238,52 +241,41 @@ export function piecesByDifficulty(): PianoPiece[] {
   const rated = all.filter((p) => !p.of).map((p, i) => ({ p, i, prof: pieceProfile(p) }));
   const out: PianoPiece[] = [];
   for (const level of [1, 2, 3, 4]) {
-    const kinds = (['melody', 'chords', 'broken'] as const).map((k) => rated.filter((x) => x.prof.level === level && x.prof.kind === k).sort((a, b) => a.prof.points - b.prof.points || a.i - b.i));
+    const kinds = (['melody', 'chords', 'broken'] as const).map((k) => rated.filter((x) => x.prof.level === level && x.prof.kind === k).sort((a, b) => a.prof.points - b.prof.points || taste(a.p, k === 'melody') - taste(b.p, k === 'melody') || a.i - b.i));
     for (let n = 0; kinds.some((k) => n < k.length); n++) for (const k of kinds) if (n < k.length) out.push(k[n].p);
   }
   // a basic version comes right after the piece it is the basic version of
   return out.flatMap((p) => [p, ...all.filter((b) => b.of === p.id)]);
 }
 
-/** A song or piece is finished when every part of it has been played clean at full speed. */
-export function finished(inst: Instrument, id: string): boolean {
-  if (inst === 'voice') {
-    const s = findSongToSing(id);
-    return s.phrases.every((_, i) => store.skills.level(sungPhraseKey(s, i)) >= 4);
-  }
-  if (inst === 'piano') {
-    const piece = findPiece(id);
-    return piece.phrases.every((_, i) => store.skills.level(phraseKey(piece, i)) >= 4);
-  }
-  const song = findSong(id);
-  return song.bars.every((_, i) => store.skills.level(barKey(song, i)) >= 4);
-}
+/** A song or piece is finished when it is on the shelf: played from start to end at full speed (music/lines.ts). */
+export const finished = (inst: Instrument, id: string): boolean => !!store.reviews[`${inst}:${id}`];
+
+/** The easiest that is not finished; a winter song only in its season (season.ts). */
+const easiestOpen = <T extends { id: string }>(inst: Instrument, order: T[], now: number): T => inTimeFirst(order, now).find((s) => !finished(inst, s.id)) ?? order[0];
 
 /**
  * The song the session works on: the song of the week, otherwise the one the player opened, otherwise the
  * easiest that is not finished.
  */
-export function currentSong(): Song {
+export function currentSong(now = Date.now()): Song {
   const chosen = store.weeks.guitar?.id ?? store.current.guitar;
   if (chosen && allSongs().some((s) => s.id === chosen)) return findSong(chosen);
   // the session's song is a song: exercises are chosen by the player, or come with their own stages
-  const order = songsByDifficulty().filter((s) => !s.exercise);
-  return order.find((s) => !finished('guitar', s.id)) ?? order[0];
+  return easiestOpen('guitar', songsByDifficulty().filter((s) => !s.exercise && !s.of), now);
 }
 
 /** The song the voice works on: the one the singer opened, otherwise the easiest that is not finished. */
-export function currentSongToSing(): SongToSing {
+export function currentSongToSing(now = Date.now()): SongToSing {
   const chosen = store.current.voice;
   if (chosen && voiceBook().some((s) => s.id === chosen)) return findSongToSing(chosen);
-  const order = songsToSing();
-  return order.find((s) => !finished('voice', s.id)) ?? order[0];
+  return easiestOpen('voice', songsToSing(), now);
 }
 
-export function currentPiece(): PianoPiece {
+export function currentPiece(now = Date.now()): PianoPiece {
   const chosen = store.weeks.piano?.id ?? store.current.piano;
   if (chosen && allPieces().some((p) => p.id === chosen)) return findPiece(chosen);
-  const order = piecesByDifficulty().filter((p) => !p.of);
-  return order.find((p) => !finished('piano', p.id)) ?? order[0];
+  return easiestOpen('piano', piecesByDifficulty().filter((p) => !p.of), now);
 }
 
 /** The skill of a chord: the guitar's shape, or (with "p." before its name) the keys of the piano. */

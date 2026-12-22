@@ -3,7 +3,7 @@ import { L } from '../core/i18n';
 import { store } from '../core/store';
 import { skillLabel } from '../music/labels';
 import { guitarSetup } from '../music/tuning';
-import { icon, micMeter, toolsButton, type SessionCtx } from '../ui/dom';
+import { $, icon, micMeter, toolsButton, type SessionCtx } from '../ui/dom';
 import { practiceBar } from '../ui/practice';
 
 /**
@@ -20,7 +20,22 @@ export const frame = (where: string, stage: string, bar: string, ctx?: SessionCt
   ${band}<div class="stage">${stage}${hint}</div>${practiceBar()}<footer class="bar">${dock}</footer>`;
 };
 
-export const nextStep = (ctx?: SessionCtx): string => (ctx ? `<button class="btn" id="nextstep">${ctx.after === L('the summary', 'die Zusammenfassung') ? L('Finish', 'Abschließen') : L('Next step', 'Nächster Schritt')}${icon('right')}</button>` : '');
+/**
+ * The button that plays and pauses a lesson: a take runs, it is over, or the next one waits for the player. Then
+ * the button stands out, and on a phone it comes into the row's view: there is no Space there. `de`: its German name,
+ * a song is played on the instruments and only started for the voice.
+ */
+export function playButton(root: HTMLElement, is: 'runs' | 'idle' | 'waits', de = 'Spielen'): void {
+  const b = $('#pause', root);
+  b.classList.toggle('primary', is === 'waits');
+  $('span', b).textContent = is === 'runs' ? L('Pause', 'Pause') : L('Play', de);
+  if (is === 'waits') b.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+
+/** What the way on is called in a session: "Finish" when the end of the day comes next, otherwise "Next step". */
+export const onLabel = (ctx: SessionCtx): string => (ctx.after === L('the summary', 'die Zusammenfassung') ? L('Finish', 'Abschließen') : L('Next step', 'Nächster Schritt'));
+
+export const nextStep = (ctx?: SessionCtx): string => (ctx ? `<button class="btn" id="nextstep">${onLabel(ctx)}${icon('right')}</button>` : '');
 
 /** " Am bar and C bar: level 2." for the levels that went up. */
 export function levelNews(changes: { key: string; before: number; after: number }[]): string {

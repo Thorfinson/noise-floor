@@ -8,7 +8,8 @@ import { allPieces, findPiece, findSong } from '../music/content';
 import { chordName, CHORDS, noteName } from '../music/theory';
 import { $, $$, applyScale, cap, esc, go, hear, icon, keys, micMeter, type Screen } from '../ui/dom';
 import { chordBox, LEARN } from '../ui/draw';
-import { describe, pieceMaterial } from '../music/material';
+import { pieceMaterial } from '../music/material';
+import { describe } from '../music/week';
 import { currentPiece, currentSong, currentSongToSing, pieceProfile, songProfile } from '../music/difficulty';
 import { rangeMeasured, voiceRange } from './sing';
 import { begun, bindChoose, chooseRow, currentId, dayOf, describeSung, doneToday, focusChord, fullPlan, instrumentOf, plan, resumeAt, setPlanned, songChoices, todaysKeyChords, type Step } from './session';
@@ -16,7 +17,7 @@ import { begun, bindChoose, chooseRow, currentId, dayOf, describeSung, doneToday
 import { cleanStrings, skillLabel } from '../music/labels';
 import { bindPlan, planCard, weekLine } from './habit';
 import { trendsPage, weekStats } from './trends';
-import { relDay } from '../music/review';
+import { relDay, shelfSaid } from '../music/review';
 import { askAgain, chooseFile, fileState, forgetFile, takeNewer } from '../core/progressfile';
 import { clearTakes } from '../core/takes';
 import { TUNINGS } from '../music/tuning';
@@ -183,6 +184,9 @@ const PIC = {
   keys: '<svg viewBox="0 0 140 70" width="120"><rect x="10" y="10" width="120" height="50" rx="4" fill="#fffdf8" stroke="#b9ab99" stroke-width="1.5"/><path d="M27 10v50M44 10v50M61 10v50M78 10v50M95 10v50M112 10v50" stroke="#b9ab99" stroke-width="1.2"/><path d="M22 10h10v30H22zM39 10h10v30H39zM73 10h10v30H73zM90 10h10v30H90zM107 10h10v30h-10z" fill="#26262e"/><rect x="11" y="44" width="15" height="15" fill="#1e6aa8"/></svg>',
   stones: '<svg viewBox="0 0 140 70" width="120"><path d="M6 44h128" stroke="#9fc4bd" stroke-width="2"/><ellipse cx="26" cy="50" rx="14" ry="5" fill="#26262e"/><ellipse cx="62" cy="50" rx="14" ry="5" fill="#26262e"/><ellipse cx="98" cy="50" rx="14" ry="5" fill="#26262e" opacity=".55"/><circle cx="26" cy="24" r="6" fill="#26262e"/><path d="M26 30v12M20 34l-6 4" stroke="#26262e" stroke-width="3" stroke-linecap="round"/><circle cx="36" cy="22" r="3" fill="#f2b24a"/></svg>',
   strum: '<svg viewBox="0 0 140 70" width="120"><path d="M24 12v40m-9-12 9 13 9-13M60 12v40m-9-12 9 13 9-13M96 56V18m-9 11 9-13 9 13" fill="none" stroke="#26262e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  grow: '<svg viewBox="0 0 140 70" width="120"><path d="M8 60h124" stroke="#b9ab99" stroke-width="2"/><path d="M28 60V46M64 60V32M104 60V14" stroke="#26262e" stroke-width="3" stroke-linecap="round"/><path d="M64 44c10 0 14-5 15-12-9 0-14 4-15 12M104 44c-11 0-16-6-17-14 11 0 16 5 17 14M104 30c11 0 16-6 17-14-11 0-16 5-17 14" fill="#8fa68a"/><circle cx="28" cy="43" r="4" fill="#26262e"/><circle cx="64" cy="29" r="4" fill="#26262e"/><circle cx="104" cy="11" r="4" fill="#26262e"/></svg>',
+  free: '<svg viewBox="0 0 140 70" width="120"><path d="M8 52c18 0 22-30 40-30s20 20 38 20 24-24 44-30" fill="none" stroke="#f2b24a" stroke-width="5" stroke-linecap="round"/><circle cx="48" cy="22" r="5" fill="#26262e"/><circle cx="86" cy="42" r="5" fill="#26262e"/><circle cx="130" cy="12" r="5" fill="#26262e"/></svg>',
+  dares: '<svg viewBox="0 0 140 70" width="120"><g stroke="#26262e" stroke-width="1.5"><rect x="9" y="12" width="28" height="46" rx="4" fill="#fffdf8"/><rect x="41" y="12" width="28" height="46" rx="4" fill="#d9cdbc"/><rect x="73" y="12" width="28" height="46" rx="4" fill="#8d8791"/><rect x="105" y="12" width="28" height="46" rx="4" fill="#26262e"/></g><path d="M23 24v20m-6-8 6 9 6-9M55 24v20m-6-8 6 9 6-9" fill="none" stroke="#26262e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   game: '<svg viewBox="0 0 140 70" width="120"><path d="M58 64l4-46h10l4 46zM60 18v-8h14v8M67 10V4" fill="none" stroke="#26262e" stroke-width="2.5" stroke-linejoin="round"/><path d="M74 14 132 4M60 14 8 4" stroke="#f2b24a" stroke-width="3" opacity=".7"/></svg>',
 };
 /** The picture of a step of the session: its chords, its song, or what it trains. */
@@ -197,12 +201,16 @@ export function stepPicture(st: Step): string {
         return ids.length ? chordChips(ids) : PIC.tune;
       }
       case 'focus':
+        if (st.variant === 'chord' && st.params.length > 1) return `<span class="boxes">${st.params.map((c) => miniBox(c, 48)).join('')}</span>`;
         if (st.params.length === 2 && CHORDS[st.params[0]] && CHORDS[st.params[1]]) return pair(st.params[0], st.params[1]);
         if (CHORDS[st.params[0]]) return miniBox(st.params[0], 58);
-        return PIC.strum;
+        return st.variant === 'ear' ? PIC.ear : st.variant === 'grow' ? PIC.grow : PIC.strum;
       case 'new':
       case 'encore': {
-        const ids = st.params[0] === 'changes' ? [] : songChords(st.params[0] ?? '');
+        if (st.variant === 'free') return PIC.free;
+        if (st.variant === 'dares') return PIC.dares;
+        if (st.variant === 'night') return PIC.game;
+        const ids = songChords(st.params[0] ?? '');
         return ids.length ? chordChips(ids) : PIC.game;
       }
     }
@@ -263,8 +271,8 @@ function bindFileBanner(root: HTMLElement): void {
 /** The week in a line under the start: minutes, new best values, the repertoire; and where to see more. */
 function weekNote(inst: Instrument, now: number): string {
   const w = weekStats(inst, now);
-  const rep = Object.keys(store.reviews).filter((k) => k.startsWith(inst + ':')).length;
-  const parts = [L(`${w.minutes} minutes played this week`, `${w.minutes} Minuten gespielt diese Woche`), ...(w.bests ? [L(`${w.bests} new best ${w.bests === 1 ? 'value' : 'values'}`, `${w.bests} neue Bestwerte`)] : []), ...(rep ? [L(`${rep} in your repertoire`, `${rep} im Repertoire`)] : [])];
+  const rep = shelfSaid(inst);
+  const parts = [L(`${w.minutes} minutes played this week`, `${w.minutes} Minuten gespielt diese Woche`), ...(w.bests ? [L(`${w.bests} new best ${w.bests === 1 ? 'value' : 'values'}`, `${w.bests} neue Bestwerte`)] : []), ...(rep ? [rep] : [])];
   return `<p class="note weeknote">${esc(parts.join(' · '))} · <a href="#/trends">${L('over the weeks', 'über die Wochen')}</a></p>`;
 }
 
@@ -398,6 +406,7 @@ export const settings: Screen = (root) => {
         .map((t) => `<option value="${t.id}"${t.id === s.tuning ? ' selected' : ''}>${esc(t.name)}</option>`)
         .join('')}</select>`)}
       ${field('lefty', L('Left-handed guitar', 'Linkshänder-Gitarre'), L('Chord pictures and the fretboard mirrored, the high e string on the left, as you see your guitar.', 'Griffbilder und Griffbrett gespiegelt, die hohe e-Saite links, so wie du deine Gitarre siehst.'), check('lefty', s.leftHanded))}
+      ${field('hands', L('Moving pictures of the hand', 'Bewegte Bilder der Hand'), L('How a chord is built, a change, the thumb at the piano. The dots with their finger numbers are in the picture either way.', 'Wie ein Griff entsteht, ein Wechsel, der Daumen am Klavier. Die Punkte mit den Fingernummern sind in beiden Fällen im Bild.'), `<select id="hands"><option value="hand"${s.hands === 'hand' ? ' selected' : ''}>${L('With the hand', 'Mit der Hand')}</option><option value="dots"${s.hands === 'dots' ? ' selected' : ''}>${L('Dots only', 'Nur die Punkte')}</option></select>`)}
       </section><section class="setgroup" id="set-mic"><h2>${L('Microphone', 'Mikrofon')}</h2>
       ${field('mic', L('Use the microphone', 'Mikrofon benutzen'), L('Off: the app only hears the built-in practice instrument.', 'Aus: Die App hört nur das eingebaute Übungsinstrument.'), check('mic', s.mic))}
       ${field('dev', L('Which microphone', 'Welches Mikrofon'), L('The names appear once the microphone has been allowed.', 'Die Namen erscheinen, sobald das Mikrofon erlaubt ist.'), `<select id="dev"><option value="">${L('System default', 'Systemstandard')}</option></select>`)}
@@ -423,7 +432,7 @@ export const settings: Screen = (root) => {
       ${field('mute', L('Pause a run by muting the strings', 'Eine Runde durch Abdämpfen pausieren'), L('Hit the muted strings twice in a row and then stop: that pauses a Noise Floor run. The same again goes on.', 'Schlag die abgedämpften Saiten zweimal hintereinander an und hör dann auf: Das pausiert eine Noise-Floor-Runde. Dasselbe noch einmal, und es geht weiter.'), check('mute', s.mutePause))}
       ${field('strum', L('Choose menu cards from the instrument', 'Menükarten mit dem Instrument wählen'), L('Strum Em, Am or C, or play C, D or E on the piano, for the first, second or third card. With the voice the number keys choose.', 'Schlag Em, Am oder C an oder spiel C, D oder E am Klavier, für die erste, zweite oder dritte Karte. Bei der Stimme wählen die Zifferntasten.'), check('strum', s.strumSelect))}
       ${field('prac', L('Show the practice instrument', 'Übungsinstrument zeigen'), L('Buttons and keys (N, W, M, B, X) that play notes for you, to try things without an instrument.', 'Knöpfe und Tasten (N, W, M, B, X), die Töne für dich spielen, um ohne Instrument etwas auszuprobieren.'), check('prac', s.practiceInstrument))}
-      ${field('rectakes', L('Record takes at full speed', 'Durchgänge im vollen Tempo aufnehmen'), L('To listen back, bar by bar, and to hear weeks of practice: the first recording of each song and the latest stay in this browser, nowhere else.', 'Zum Anhören, Takt für Takt, und um Wochen des Übens zu hören: Die erste Aufnahme jedes Songs und die neueste bleiben in diesem Browser, nirgends sonst.'), check('rectakes', s.recordTakes))}
+      ${field('rectakes', L('Record your takes', 'Deine Durchgänge aufnehmen'), L('To listen back, bar by bar, and to hear weeks of practice: the first recording of each song and the latest stay in this browser, nowhere else.', 'Zum Anhören, Takt für Takt, und um Wochen des Übens zu hören: Die erste Aufnahme jedes Songs und die neueste bleiben in diesem Browser, nirgends sonst.'), check('rectakes', s.recordTakes))}
       ${field('autotempo', L('In a loop, the tempo rises by itself', 'In der Schleife steigt das Tempo von selbst'), L('After three clean runs in a row, 5% faster, up to 125%.', 'Nach drei sauberen Durchläufen in Folge 5 % schneller, bis 125 %.'), check('autotempo', s.autoTempo))}
       ${field('weekgoal', L('Days a week to play', 'Tage pro Woche zum Spielen'), L('The week counts, not an unbroken chain: missed days do not undo anything.', 'Die Woche zählt, nicht eine ununterbrochene Kette: Verpasste Tage machen nichts zunichte.'), `<select id="weekgoal">${[2, 3, 4, 5, 6, 7].map((n) => `<option value="${n}"${s.weekGoal === n ? ' selected' : ''}>${L(`${n} days`, `${n} Tage`)}</option>`).join('')}</select>`)}
       </section><section class="setgroup" id="set-tuning"><h2>${L('Tuning', 'Stimmung')}</h2>
@@ -469,6 +478,10 @@ export const settings: Screen = (root) => {
   bind('small', (el) => (s.smallShapes = el.checked));
   bind('mute', (el) => (s.mutePause = el.checked));
   bind('lefty', (el) => (s.leftHanded = el.checked));
+  $<HTMLSelectElement>('#hands', root).onchange = (e) => {
+    s.hands = (e.target as HTMLSelectElement).value === 'dots' ? 'dots' : 'hand';
+    store.save();
+  };
   bind('rectakes', (el) => (s.recordTakes = el.checked));
   bind('autotempo', (el) => (s.autoTempo = el.checked));
   $<HTMLSelectElement>('#capo', root).onchange = (e) => {
@@ -738,6 +751,7 @@ export const settings: Screen = (root) => {
     store.sessions = [];
     store.progress = {};
     store.reviews = {};
+    store.lines = {};
     store.practice = {};
     store.ratings = [];
     store.takes = {};

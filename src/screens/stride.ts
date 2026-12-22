@@ -13,7 +13,7 @@ import { CHORD_PAIRS, KEY_PAIRS, shapeOf } from '../music/content';
 import { pairKey } from '../music/difficulty';
 import { changeTip, chordName, CHORDS, keyTip, noteName } from '../music/theory';
 import { $, esc, hear, keys, micMeter, pianoEars, type Screen } from '../ui/dom';
-import { chordBox, keyboard, keyChord, keyRange, NF, NFX } from '../ui/draw';
+import { chordBox, keyboard, keyChord, keyRange, NF, NFX, tipLines } from '../ui/draw';
 import { centsOff, median, type Frame } from '../core/singing';
 import { voiceKeys } from '../game/run';
 import { voiceEars, voiceRange } from './sing';
@@ -71,7 +71,7 @@ export const stride: Screen = (root, [pid, again]) => {
   const strum = piano ? 'play' : 'strum';
   const nameOf = (c: string): string => (voice ? noteName(sungMidi(c)).replace(/\d+$/, '') : chordName(c, piano));
   const tipFor = (a: string, b: string): string => {
-    if (!voice) return piano ? keyTip(a, b) : changeTip(CHORDS[a], CHORDS[b]);
+    if (!voice) return piano ? keyTip(a, b, true) : changeTip(CHORDS[a], CHORDS[b]);
     const d = sungMidi(b) - sungMidi(a);
     return L(`${d > 0 ? 'Up' : 'Down'} a third to ${nameOf(b)}: hear the new note in your head on the last beat of the bar.`, `Eine Terz ${d > 0 ? 'hinauf' : 'hinab'} zum ${nameOf(b)}: Hör den neuen Ton auf dem letzten Schlag des Takts schon im Kopf.`);
   };
@@ -163,7 +163,7 @@ export const stride: Screen = (root, [pid, again]) => {
     mid.innerHTML = `<div class="arena walk" id="arena">
         <div class="banner" id="banner" hidden></div>
       </div>
-      <div class="console"><svg id="con" viewBox="0 0 1200 190" role="img" aria-label="${voice ? L('The note to sing now, the bar with its count, and the note that comes next', 'Der Ton, den du jetzt singst, der Takt mit seiner Zählung und der Ton, der danach kommt') : L('The chord to hold now, the bar with its count, and the chord that comes next', 'Der Akkord, den du jetzt greifst, der Takt mit seiner Zählung und der Akkord, der danach kommt')}"></svg></div>`;
+      <div class="console"><svg id="con" viewBox="0 0 1200 204" role="img" aria-label="${voice ? L('The note to sing now, the bar with its count, and the note that comes next', 'Der Ton, den du jetzt singst, der Takt mit seiner Zählung und der Ton, der danach kommt') : L('The chord to hold now, the bar with its count, and the chord that comes next', 'Der Akkord, den du jetzt greifst, der Takt mit seiner Zählung und der Akkord, der danach kommt')}"></svg></div>`;
     $('#hints', root).innerHTML = `<span><b>${voice ? L('Sing “ta”', 'Sing „ta“') : piano ? L('Play the chord', 'Spiel den Akkord') : L('Strum', 'Schlag an')}</b>${L('as the wanderer lands on a stone', 'wenn der Wanderer auf einem Stein landet')}</span><span><b>${L('Stop', 'Stopp')}</b>${L('Space ends the walk', 'Leertaste beendet die Überquerung')}</span><span><b>${voice ? L('Voice', 'Stimme') : L('Fingers', 'Finger')}</b>${fingers}</span>`;
     trail = new Trail(canvas, landIndex);
     trail.over = $('#arena', root);
@@ -188,7 +188,7 @@ export const stride: Screen = (root, [pid, again]) => {
         h += `<path d="M${sx - 9} 142l18 -62" stroke="${on ? NF.now : NF.text}" stroke-width="7" stroke-linecap="round"/>`;
       }
     }
-    if (after && after !== now) h += `<text x="900" y="26" class="ck">${L('NEXT BAR', 'NÄCHSTER TAKT')}</text><text x="900" y="70" class="cn" fill="${NF.muted}">${nameOf(after)}</text>${voice ? noteFig(after, { x: 978, y: 40, w: 214, h: 124 }, false) : piano ? keyChord(after, NF, { x: 978, y: 40, w: 214, h: 124 }, false, pair) : chordBox(CHORDS[after], 1010, 40, 120, NF, false, undefined, 28)}<text x="330" y="184" class="ct" fill="${NF.now}">${esc(tipFor(now, after))}</text>`;
+    if (after && after !== now) h += `<text x="900" y="26" class="ck">${L('NEXT BAR', 'NÄCHSTER TAKT')}</text><text x="900" y="70" class="cn" fill="${NF.muted}">${nameOf(after)}</text>${voice ? noteFig(after, { x: 978, y: 40, w: 214, h: 124 }, false) : piano ? keyChord(after, NF, { x: 978, y: 40, w: 214, h: 124 }, false, pair) : chordBox(CHORDS[after], 1010, 40, 120, NF, false, undefined, 28)}${tipLines(tipFor(now, after), 330, 186, 860, NF.now, 6)}`;
     return h;
   }
 

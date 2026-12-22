@@ -2,7 +2,13 @@
  * The lighthouse on a groove: the rules of a run of chord changes played over a band, with no drawing and
  * no audio in here. Pieces of noise drift in over the sea toward the lamp, each wearing one chord. Strumming
  * a chord strikes the piece that wears it, so which piece goes first is the player's choice (as in a typing
- * game, where the word typed picks the target). Two pieces never wear the same chord at once.
+ * game, where the word typed picks the target). Of two that wear the same chord it strikes the nearer one.
+ *
+ * The player conducts. From the beat a strike falls on, the band plays the chord that was struck, and stays on it
+ * until the next strike (`led`, and the event 'lead'). The pieces come in the order of the song's changes, and the
+ * ringed one is always the oldest: whoever takes it each time plays the song, and whoever takes another leads the
+ * band elsewhere. Before the first strike the band has no chord, only its drums; a miss or a piece at the lamp costs
+ * a layer and leaves the chord as it is.
  *
  * Everything keeps to the beat. Pieces appear on the grid of the band. The listener names a strum about a
  * fifth of a second after it was played, so a hit is not shown when it is heard: the bolt sets off then and
@@ -20,8 +26,10 @@
 import type { StringResult } from '../audio/listener';
 import { L } from '../core/i18n';
 import type { RunRow } from '../core/store';
-import { noteTimes, partsOf, type Bar, type Song, type TabNote } from '../music/content';
+import { barKey, noteTimes, partsOf, wholeSong, type Bar, type Song, type TabNote } from '../music/content';
+import { keyOf } from '../music/harmony';
 import { strumPatternOf } from '../music/strums';
+import { CHORDS, chordsAlike, pianoChord } from '../music/theory';
 import type { Boss, BossSpec, Measurement } from './run';
 import { HEARD_AFTER } from './stride';
 
@@ -85,9 +93,19 @@ export interface Piece {
   inTime: boolean;
 }
 
+/** Where the player led the band: the chord, the beat of the wave it began on (0 is the first), and when that was. */
+export interface Led {
+  chord: string;
+  beat: number;
+  at: number;
+  /** not struck in this wave: the band came into it on this chord */
+  held?: boolean;
+}
+
 export type GrooveEvent =
   | { type: 'spawn'; id: number }
   | { type: 'strike'; id: number; at: number; inTime: boolean; gain: number }
+  | { type: 'lead'; to: Led; change: boolean }
   | { type: 'miss' }
   | { type: 'land'; id: number }
   | { type: 'layers'; level: number; before: number }
@@ -97,8 +115,10 @@ export type GrooveEvent =
   | { type: 'tempo'; bpm: number; before: number; settled: boolean };
 
 export interface GrooveOptions {
-  /** the chords of the groove the pieces wear, chord ids */
+  /** the chords of the groove the pieces wear, chord ids, each once */
   chords: string[];
+  /** the order they come in, round and round: the changes of the song (wayOf). Left out: the chords one after another */
+  order?: string[];
   /** chords from outside the song, for the night whose rule mixes them in */
   extra?: string[];
   /** the skill of the change between two chords */
@@ -132,6 +152,8 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 
 /** Clean changes of one pair that make one measurement, as a piece of the old changes run did. */
 const PER_MEASURE = 4;
+/** A change this much weaker than the song's strongest one is sent more often in a changes run. */
+const WEAK = 1.25;
 /** A gap longer than this many beats was a wait, not a change. */
 const LONGEST_GAP_BEATS = 8;
 
@@ -180,10 +202,17 @@ export class Groove {
   /** the tempo stopped moving between two waves */
   settled = false;
   readonly pairs = new Map<string, PairStat>();
-  /** the order the night's pieces come in: drawn once, so that a retry meets the same tide */
+  /** the order the pieces come in: laid out once, so that a retry meets the same tide */
   readonly queue: string[];
+  /** where the player led the band in this wave, the chord it came in with first */
+  led: Led[] = [];
+  /** every chord struck in the run, in the order they were struck */
+  readonly way: string[] = [];
 
   private readonly lat0: number;
+  /** how far through the order the queue has been laid out, and the last chord from outside the song in it */
+  private laid = 0;
+  private visitor = '';
   private uid = 1;
   private nextGrid = 0;
   private lastBell = 0;
@@ -207,37 +236,34 @@ export class Groove {
     this.bossSpec = opts.boss ?? null;
     if (opts.rule === 'spring') this.integrity = this.maxIntegrity = 4;
     if (opts.rule === 'full') {
+      // the whole band stands ready and comes in with the first strike; it has played only once there was one
       this.chain = LAYER_AT[LAYER_AT.length - 1];
-      this.level = this.bestLevel = layerOf(this.chain);
+      this.level = layerOf(this.chain);
     }
-    this.queue = this.draw(240);
+    this.queue = this.lay(240);
   }
 
-  /** The chords of the pieces to come, drawn ahead: weak changes more often, never the same twice in a row. */
-  private draw(n: number): string[] {
-    const { chords, extra = [], rule } = this.opts;
-    const weightOf = (c: string, among: string[]): number => {
-      const others = among.filter((d) => d !== c);
-      return others.length ? mean(others.map((d) => this.opts.weight(this.opts.pairKey(c, d)))) : 1;
-    };
+  /**
+   * The chords of the next `n` pieces, or a few more: the song's changes in their order, round and round. Where one
+   * change is clearly weaker than the others (a changes run weighs them, the night does not) it is played there and
+   * back once more each time the song comes to it. On the mixed night a chord from outside the song follows each.
+   */
+  private lay(n: number): string[] {
+    const { extra = [], rule, rng, weight, pairKey } = this.opts;
+    const order = this.opts.order?.length ? this.opts.order : this.opts.chords;
+    const after = (i: number): string => order[(i + 1) % order.length];
+    const keys = order.map((c, i) => pairKey(c, after(i)));
+    const ws = keys.map(weight);
+    const most = ws.indexOf(Math.max(...ws));
+    const weak = new Set(keys).size > 1 && ws[most] >= WEAK * Math.min(...ws) ? most : -1;
+    const round = order.flatMap((c, i) => (i === weak ? [c, after(i), c] : [c]));
     const out: string[] = [];
-    for (let i = 0; i < n; i++) {
-      // the mixed night: every second piece wears a chord from outside the song
-      const from = rule === 'mixed' && extra.length && i % 2 === 1 ? extra : chords;
-      const all = rule === 'mixed' ? [...chords, ...extra] : chords;
-      const options = from.filter((c) => c !== out[out.length - 1]);
-      const pick = options.length ? options : from;
-      const ws = pick.map((c) => weightOf(c, all));
-      let r = this.opts.rng() * ws.reduce((a, b) => a + b, 0);
-      let chosen = pick[pick.length - 1];
-      for (let k = 0; k < pick.length; k++) {
-        r -= ws[k];
-        if (r <= 0) {
-          chosen = pick[k];
-          break;
-        }
-      }
-      out.push(chosen);
+    while (out.length < n) {
+      out.push(round[this.laid++ % round.length]);
+      if (rule !== 'mixed' || !extra.length) continue;
+      const others = extra.filter((c) => c !== this.visitor);
+      const from = others.length ? others : extra;
+      out.push((this.visitor = from[Math.floor(rng() * from.length)]));
     }
     return out;
   }
@@ -283,10 +309,10 @@ export class Groove {
     return d.length ? d.reduce((a, b) => (this.progress(b, now) > this.progress(a, now) ? b : a)) : null;
   }
 
-  /** How many pieces drift at once: two in the first wave, then three, then four, never more than there are chords. */
+  /** How many pieces drift at once: two in the first wave, then three, then four where there are so many chords. */
   crowd(): number {
     const want = this.wave <= 1 ? 2 : this.wave === 2 ? 3 : 4;
-    return Math.min(want, this.chords.length);
+    return Math.min(want, Math.max(3, this.chords.length));
   }
 
   /** Seconds a piece takes to the lamp in this wave: twenty beats in the first, fewer after. */
@@ -318,6 +344,9 @@ export class Groove {
     this.t0 = T0;
     this.beat = 60 / this.bpm;
     this.nextGrid = 0;
+    // the band comes in on the chord the player left it on
+    const on = this.led[this.led.length - 1]?.chord;
+    this.led = on ? [{ chord: on, beat: 0, at: T0, held: true }] : [];
     this.lastBell = 0;
     this.kept = false;
     this.last = null;
@@ -332,12 +361,8 @@ export class Groove {
   }
 
   private spawn(born: number): void {
-    const busy = new Set(this.pieces.filter((p) => p.state !== 'landed').map((p) => p.chord));
-    const k = this.queue.findIndex((c) => !busy.has(c));
-    // no chord left that is not on the water already: wait for the next beat
-    if (k < 0) return;
-    const [chord] = this.queue.splice(k, 1);
-    if (this.queue.length < 40) this.queue.push(...this.draw(120));
+    const chord = this.queue.shift()!;
+    if (this.queue.length < 40) this.queue.push(...this.lay(120));
     const used = new Set(this.drifting().map((p) => p.lane));
     const lanes = [0, 1, 2, 3].filter((l) => !used.has(l));
     const lane = lanes.length ? lanes[(this.uid * 3) % lanes.length] : this.uid % 4;
@@ -358,14 +383,19 @@ export class Groove {
       if (this.opts.rule === 'pairs' && this.drifting().length < this.crowd()) this.spawn(at);
       this.nextGrid += this.spawnStep;
     }
-    // the bell: every four bars the piece nearest the lamp is pushed back
+    // the bell: every four bars the piece nearest the lamp is pushed back; those it would fall behind make way, or the
+    // ring would no longer go through the song in its order
     if (this.perks.has('bell')) {
       const bar4 = Math.floor(wb / (4 * this.beatsPerBar));
       if (bar4 > this.lastBell) {
         this.lastBell = bar4;
         const n = this.next(now);
         if (n) {
+          const behind = this.drifting().filter((p) => p !== n).sort((a, b) => a.born - b.born);
+          // as far behind the one before it as it was, a beat at most
+          const gaps = behind.map((p, i) => Math.min(this.beat, p.born - (behind[i - 1] ?? n).born));
           n.born = Math.min(now, n.born + 0.15 * n.travel);
+          behind.forEach((p, i) => (p.born = Math.min(now, Math.max(p.born, (behind[i - 1] ?? n).born + gaps[i]))));
           this.events.push({ type: 'bell', id: n.id });
         }
       }
@@ -405,14 +435,17 @@ export class Groove {
 
   /**
    * A strummed chord was heard: t is when it was played, now when it was heard. Returns true when it struck a
-   * piece. The chord just played, or one already on its way to its piece, is neither a hit nor a miss: a
-   * player strumming on through the bar is not punished for it.
+   * piece: the nearest that wears it. The chord just played, or one already on its way to its piece, is neither a
+   * hit nor a miss: a player strumming on through the bar is not punished for it, and does not take the next piece
+   * of that chord out of its turn either (only when that one is ringed).
    */
   chord(id: string, t: number, now: number): boolean {
     if (this.state !== 'playing') return false;
     // played while the wave was being counted in: not yet part of it
     if (t - this.lat < this.t0 - this.window) return false;
-    const piece = this.drifting().find((p) => p.chord === id);
+    const wearing = this.drifting().filter((p) => p.chord === id);
+    const piece = wearing.length ? wearing.reduce((a, b) => (this.progress(b, now) > this.progress(a, now) ? b : a)) : null;
+    if (piece && id === this.last?.chord && piece !== this.next(now)) return false;
     if (!piece) {
       if (id === this.last?.chord || this.pieces.some((p) => p.state === 'struck' && p.chord === id)) return false;
       if (this.drifting().length) this.miss();
@@ -463,7 +496,30 @@ export class Groove {
     const gain = 50 * this.mult * (inTime ? (this.perks.has('beat') ? 3 : 2) : 1) * (quick && this.perks.has('change') ? 2 : 1);
     this.score += gain;
     this.events.push({ type: 'strike', id: piece.id, at: piece.strikeAt, inTime, gain });
+    this.lead(id, piece.strikeAt);
     return true;
+  }
+
+  /** The band goes to the chord that was struck, on the beat of the strike. Of two strikes on one beat the later one counts. */
+  private lead(chord: string, at: number): void {
+    const to: Led = { chord, beat: Math.round((at - this.t0) / this.beat), at };
+    const change = this.led[this.led.length - 1]?.chord !== chord;
+    if (this.led[this.led.length - 1]?.beat === to.beat) this.led.pop();
+    this.led.push(to);
+    this.way.push(chord);
+    this.events.push({ type: 'lead', to, change });
+  }
+
+  /** The chord the band plays at a moment of this wave; null before the first strike. */
+  playing(now: number): string | null {
+    let on: string | null = null;
+    for (const l of this.led) if (l.at <= now + 1e-6) on = l.chord;
+    return on;
+  }
+
+  /** The chord struck last in this wave: strumming on with it asks for nothing. */
+  get holding(): string | null {
+    return this.last?.chord ?? null;
   }
 
   /** Score per hit grows with the band: one for the drums, up to four with the whole band. */
@@ -557,6 +613,7 @@ export class Groove {
       p.born += shift;
       if (p.state === 'struck') p.strikeAt += shift;
     }
+    for (const l of this.led) l.at += shift;
     this.clean = false;
   }
 
@@ -687,4 +744,121 @@ export function grooveOf(song: Song): GrooveMusic | null {
 export function vamp(a: string, b: string): GrooveMusic {
   const bar = (c: string): { chord: string; notes: TabNote[] } => ({ chord: c, notes: Array.from({ length: 4 }, () => ({ s: 0, f: 0, strum: c })) });
   return { bars: [bar(a), bar(b), bar(a), bar(b)], band: [0, 4, 8, 12].map((u, i) => ({ u, id: i % 2 ? b : a })), units: 16, unitsPerBeat: 1, beatsPerBar: 4, chords: [a, b], feel: 'beat' };
+}
+
+// ───────────────────────── the way through a song: which chord comes after which
+
+/** The same chord twice running once, also from the end of the round to its beginning. */
+const changesOnly = (cs: string[]): string[] => {
+  const out = cs.filter((c, i) => c !== cs[i - 1]);
+  while (out.length > 1 && out[0] === out[out.length - 1]) out.pop();
+  return out;
+};
+
+/**
+ * The changes of a whole song, its parts in the order they are sung, and where in them a part begins (every eighth
+ * bar, in a song without parts): the places a night can begin at. No changes for a melody.
+ */
+export function changesOf(song: Song): { changes: string[]; starts: number[] } {
+  const whole = wholeSong(song);
+  const named = partsOf(song).length > 0;
+  const changes: string[] = [];
+  const starts: number[] = [];
+  whole.forEach((x, i) => {
+    const begins = named ? i === 0 || x.part !== whole[i - 1].part || x.rep !== whole[i - 1].rep : i % 8 === 0;
+    chordsIn(x.bar).forEach((c, k) => {
+      if (c !== changes[changes.length - 1]) changes.push(c);
+      if (k === 0 && begins && !starts.includes(changes.length - 1)) starts.push(changes.length - 1);
+    });
+  });
+  return { changes, starts };
+}
+
+/** Two chords the ear cannot tell apart (D and Dsus4): only one of them is ever on the water. */
+export const alike = (a: string, b: string): boolean => a === b || (!!CHORDS[a] && !!CHORDS[b] && chordsAlike(CHORDS[a], CHORDS[b]) >= 0.8);
+
+/** At most so many different chords on the water in one run. */
+export const MOST_CHORDS = 5;
+
+/**
+ * The way over the water: the song's changes from one of its beginnings on, round and round, by the chords the
+ * hand knows. A chord it does not know yet is passed over, one the ear cannot tell from another is played as that.
+ */
+export function wayOf(changes: string[], from: number, knows: (chord: string) => boolean): string[] {
+  const on: string[] = [];
+  const out: string[] = [];
+  for (const c of [...changes.slice(from), ...changes.slice(0, from)]) {
+    let x = on.find((d) => alike(c, d));
+    if (!x && on.length < MOST_CHORDS && knows(c)) on.push((x = c));
+    if (x) out.push(x);
+  }
+  return changesOnly(out);
+}
+
+/**
+ * The chords of a song the hand has played in it: a bar over the chord has been clean at least once. One that never
+ * begins a bar counts when the bars it comes in have been.
+ */
+export function playedIn(song: Song, level: (key: string) => number): Set<string> {
+  const out = new Set<string>();
+  const clean = (i: number): boolean => level(barKey(song, i)) >= 1;
+  for (const c of new Set(song.bars.flatMap((b) => chordsIn(b)))) {
+    const own = song.bars.flatMap((b, i) => (b.chord === c ? [i] : []));
+    const bars = own.length ? own : song.bars.flatMap((b, i) => (chordsIn(b).includes(c) ? [i] : []));
+    if (own.length ? bars.some(clean) : bars.every(clean)) out.add(c);
+  }
+  return out;
+}
+
+/**
+ * Where the hand knows one chord of a song and no other: the song's own next one, if its shape is one to be met in a
+ * game (`open`). Null where it knows two or more, or none, or where every other is too much for a first meeting.
+ */
+export function nextNew(changes: string[], knows: (chord: string) => boolean, open: (chord: string) => boolean): string | null {
+  const one = changes.findIndex(knows);
+  if (one < 0) return null;
+  const others = [...changes.slice(one), ...changes.slice(0, one)].filter((c) => !alike(c, changes[one]));
+  return others.some(knows) ? null : (others.find((c) => !!CHORDS[c] && open(c)) ?? null);
+}
+
+/** Whether every note of a chord lies in the key of these chords (the first of them is taken for its home). */
+export function fitsKey(chord: string, song: string[]): boolean {
+  const notes = song.filter((c) => CHORDS[c]).flatMap((c) => pianoChord(c).midis);
+  if (!notes.length) return true;
+  const { scale } = keyOf([...notes, notes[0]]);
+  return pianoChord(chord).midis.every((m) => scale.includes(m % 12));
+}
+
+/**
+ * Two chords to go back and forth between where the song has not two for this hand (nextNew found none either): the
+ * one it knows and a neighbour from the same key, or, where there is none, a pair of its own. Only then does a piece
+ * wear a chord from outside the song without being announced.
+ */
+export function pairFor(changes: string[], knows: (chord: string) => boolean, neighbours: [string, string][], spare: [string, string]): [string, string] {
+  const one = changes.find(knows);
+  if (!one) return spare;
+  const near = [...neighbours.filter((p) => p.includes(one)).map(([a, b]) => (a === one ? b : a)), ...neighbours.flat()];
+  const other = near.find((c) => knows(c) && !alike(c, one) && fitsKey(c, changes));
+  return other ? [one, other] : spare;
+}
+
+// ───────────────────────── the line of tab under the picture
+
+/**
+ * The stretch of a wave the strip shows, read left to right, in whole bars: it stays put while the band plays
+ * through it and moves on when only one bar is left ahead, so that at least the bar before stays in view. For each
+ * beat: the chord the band played or plays on it (null before the first strike and for what is still to come), and
+ * whether the player struck it there.
+ */
+export function ledLine(led: Led[], beat: number, perBar: number, bars: number): { from: number; beats: { chord: string | null; struck: boolean }[] } {
+  const now = Math.max(0, Math.floor(beat / perBar));
+  const step = bars - 2;
+  const from = step < 1 ? Math.max(0, now - 1) : now < bars - 1 ? 0 : step * Math.floor((now - 1) / step);
+  const beats = Array.from({ length: bars * perBar }, (_, i) => {
+    const b = from * perBar + i;
+    let on: Led | null = null;
+    if (b <= beat) for (const l of led) if (l.beat <= b) on = l;
+    return { chord: on?.chord ?? null, struck: !!on && on.beat === b && !on.held };
+  });
+  return { from, beats };
 }

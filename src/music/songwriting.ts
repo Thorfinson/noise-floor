@@ -13,6 +13,7 @@
  */
 import { CHORDS, midiToTab } from './theory';
 import type { Bar, Song, TabNote } from './content';
+import type { Lang } from '../core/i18n';
 
 /**
  * A strumming pattern: one character per half beat of the bar. D is a strum down, U one on the way back
@@ -159,6 +160,22 @@ export function withWords(song: Song, sheet: string | undefined): Song {
     return words ? { ...b, words } : b;
   });
   return { ...song, bars, form, verses, ...(names.some(Boolean) ? { formNames: names } : {}) };
+}
+
+/**
+ * A song whose words there are in German and in English (winter/): the same song, and whoever reads its words gets
+ * those of the language `now` says at that moment, first time round and later verses alike. Both sheets have the same
+ * parts in the same order, so that the form, the bars and the length of the song do not depend on the language.
+ */
+export function withBothWords(song: Song, sheets: Record<Lang, string>, now: () => Lang): Song {
+  const by = { en: withWords(song, sheets.en), de: withWords(song, sheets.de) };
+  const form = (s: Song): string => JSON.stringify([s.form, s.formNames]);
+  if (form(by.en) !== form(by.de)) throw new Error(`${song.id}: the German and the English words do not have the same parts in the same order`);
+  return {
+    ...by.en,
+    bars: song.bars.map((b, i): Bar => (by.en.bars[i].words || by.de.bars[i].words ? { ...b, get words() { return by[now()].bars[i].words; } } : b)),
+    get verses() { return by[now()].verses; },
+  };
 }
 
 /** The shape a picking pattern is written for: the small one where there is one, since its notes are in the full barre too. */

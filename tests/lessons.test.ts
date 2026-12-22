@@ -8,21 +8,22 @@ vi.hoisted(() => {
 
 import { setLang } from '../src/core/i18n';
 import { store } from '../src/core/store';
-import { barKey, type Song } from '../src/music/content';
-import { finished, songsByDifficulty } from '../src/music/difficulty';
+import { songChoices } from '../src/music/choices';
+import { findSong } from '../src/music/content';
+import { songsByDifficulty } from '../src/music/difficulty';
 import { stageConfirmed } from '../src/screens/chordcheck';
 import { nextAfter } from '../src/screens/session';
 
 afterEach(() => {
   setLang('en');
   store.skills.data = {};
+  store.reviews = {};
+  store.lines = {};
   store.current = {};
 });
 
-/** Every bar of a song at full speed, as a song that is finished has them. */
-function finish(song: Song): void {
-  song.bars.forEach((_, i) => (store.skills.data[barKey(song, i)] = { level: 4, best: 100, last: Date.now(), tops: 0 }));
-}
+/** Puts a song on the shelf, as a whole run that held does. */
+const shelve = (id: string): void => void (store.reviews[`guitar:${id}`] = { since: 1, step: 0, due: 9e15, at: 0 });
 
 describe('the check at the end of a stage', () => {
   const OPEN = ['Em', 'Am', 'E', 'A', 'D', 'C', 'G', 'Dm'];
@@ -45,31 +46,25 @@ describe('the check at the end of a stage', () => {
   });
 });
 
-describe('the summary of a session on a finished song', () => {
-  it('goes on with a song, never with a riff or a lick, as the session would choose by itself', () => {
-    const order = songsByDifficulty();
-    const k = order.findIndex((s) => s.exercise);
-    expect(k).toBeGreaterThan(0);
-    // every song before the first exercise is finished: the first one not finished in the plain order is the exercise
-    for (const s of order.slice(0, k)) finish(s);
-    expect(finished('guitar', order[k].id)).toBe(false);
-    const step = nextAfter('guitar', order[0].id);
-    expect(step).not.toBeNull();
-    expect(step!.done.id).toBe(order[0].id);
-    const next = order.find((s) => s.id === step!.next.id)!;
-    expect(next.exercise).toBeFalsy();
-    expect(next.id).toBe(order.find((s) => !s.exercise && !finished('guitar', s.id))!.id);
+describe('the summary of a session on a song that reached the shelf', () => {
+  it('goes on with the first of the songs to choose from, never with a riff or a lick', () => {
+    const id = songsByDifficulty()[0].id;
+    shelve(id);
+    const step = nextAfter('guitar', id);
+    expect(step!.done.id).toBe(id);
+    expect(step!.next.id).toBe(songChoices('guitar')[0].id);
+    expect(findSong(step!.next.id).exercise).toBeFalsy();
   });
 
   it('still says which one was finished when that was an exercise the player chose', () => {
     const riff = songsByDifficulty().find((s) => s.exercise)!;
-    finish(riff);
+    shelve(riff.id);
     const step = nextAfter('guitar', riff.id);
     expect(step!.done.title).toBe(riff.title);
-    expect(songsByDifficulty().find((s) => s.id === step!.next.id)!.exercise).toBeFalsy();
+    expect(findSong(step!.next.id).exercise).toBeFalsy();
   });
 
-  it('moves nothing while the song is not finished', () => {
+  it('moves nothing while the song is not on the shelf', () => {
     expect(nextAfter('guitar', songsByDifficulty()[0].id)).toBeNull();
   });
 });

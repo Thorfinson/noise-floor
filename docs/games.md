@@ -11,7 +11,7 @@ You keep the light. Noise comes in over the sea toward the lamp as blots of ink 
 | | Runs |
 |---|---|
 | Guitar | finger gym (spider, reverse and skip patterns at the fifth fret), chord changes, song run |
-| Piano | finger gym (five-finger patterns in C, G and F position, both hands), chord changes, piece run |
+| Piano | finger gym (five-finger patterns in C, G and F position, both hands; shown as falling notes in the console), chord changes, piece run |
 | Voice | voice gym (sung patterns in keys that suit your voice), song run |
 
 - Every run starts with a page that says what it is and shows what it will ask for. It starts on your signal (Space, or a chord from the instrument), counts to four with the first phrase on show, and only then does anything move.
@@ -19,6 +19,26 @@ You keep the light. Noise comes in over the sea toward the lamp as blots of ink 
 - Six waves, with an upgrade to pick after each (longer chains, heavy air, a spare wick, clean sweep, even timing, ringing notes, quick changes). The evening goes on from wave to wave: rose evening, amber, dusk, night with the moon, a storm, the darkest hour under northern lights.
 - At the end comes **the Mute**, a black disc with a ring of seals: a barre chord string by string on the guitar, a scale key by key on the piano, a scale sung up with the voice, without a clock. A run that was won ends in the dawn. Then a debrief: what the run made you play, and how it went against the run before.
 - Inside the session a run is short: two waves, no Mute.
+
+## Tonight's night, and the changes run
+
+On the guitar the chord changes are played on a groove, and the player leads the band (`src/game/groove.ts`, `src/game/night.ts`, `src/screens/nightrun.ts`, `#/night` and `#/run/changes`). Each piece wears one chord; strum it, and from the beat of the strike on the band plays that chord, until the next strike. Before the first strike there are only the drums.
+
+- **The ring** is on the oldest piece, and the pieces come in the order of the song's changes: take the ringed one each time and the band plays your song of the week, take another and you lead it elsewhere. A chord counts as yours when it rings in the chord check or was clean in this very song. Where you know only one chord of the song, its next one joins it, marked as new and shown with its shape before the start; where that is a barre, or you know none, there are two chords to go back and forth between, and the page says so.
+- **The strip** at the bottom is tab read left to right: one slash a beat, bold and named where you struck, light where the band holds the chord, and a line where the band is now.
+- **The band** grows with a chain of clean hits: bass at 4, organ at 8, fiddle at 16. Bass and organ land on every struck chord for two beats, whatever the chain. A miss, or a piece that reaches the lamp, costs a layer; the chord stays.
+- **The changes run** plays your slowest change of the song there and back once more each time round.
+- **The night** is three waves and a short Mute, the same all day, begins at another place of the song every day and has one rule, never the same two nights running:
+
+| Rule | What it does |
+|---|---|
+| Calm sea | the pieces drift at half speed |
+| Mixed waters | after each chord of the song one from outside it, of those you have played before; where there is none, another rule takes its place |
+| Two beams | the pieces come two at a time, on the bar line |
+| Spring tide | faster pieces, and a fourth light in the lamp |
+| Full band | the whole band from your first chord; a miss costs two layers |
+
+A run in which nothing was struck counts for nothing: no try, no score, no new tempo. Through speakers the band plays only in the gaps between the beats, and the listener is told every turn it takes, so that it is not taken for you. With the click alone the order and the rules are the same, no band comes in, and the strip shows what a hit counts.
 
 ## Stepping stones
 
@@ -36,7 +56,11 @@ Your song of the week, played round after round with the band, under the pressur
 - **Clean:** a wrong chord, a stray note or a strum that dies ends the round at once. Without it a round holds with nine of ten steps right and at most two stray sounds.
 - **One take:** the first round that breaks ends the run, and the whole run is recorded.
 
-A round is the whole song, or one of its parts when the whole would take more than about 80 seconds; a bar is counted in before each. A run ends when it holds in the dark, when it breaks under one take, after three broken rounds in a row, after a set of four rounds when nothing gets harder, or after twelve rounds. The best run on a song is its record, said as a sentence ("in the dark · at 112 % · one take"); with one take its recording is kept beside the song's own, under **Recordings**. On the guitar.
+A round is the whole song, or one of its parts when the whole would take more than about 80 seconds; a bar is counted in before each. A run ends when it holds in the dark, when it breaks under one take, after three broken rounds in a row, after a set of four rounds when nothing gets harder, or after twelve rounds. The best run on a song is its record, said as a sentence ("in the dark · at 112 % · one take"); with one take its recording is kept beside the song's own, under **Recordings**. On the guitar. In the session it is one of the encores; `#/dares/<song>/<part>` opens it on a part of the song, counted from 0.
+
+## Freestyle
+
+Your own solo over the band, scored like a run on a skateboard (`src/game/freestyle.ts`, `src/screens/freestyle.ts`, `#/free`). For ninety seconds you play what you like from a box of five notes; what you do is named as a trick, different tricks in one line multiply, and a line that ends on the root and rings for two beats is banked, one that loses the beat is gone. In the session it is one of the encores: as many runs as you like, nothing moves on by itself, and Space leads on.
 
 ## Five notes
 
@@ -48,7 +72,7 @@ Both games are painted like watercolours on paper, in a few colours each: flat w
 
 The sounds are small glassy chimes for a hit, a cleared phrase, a lit stone. Like the metronome tick they are made only of tones above the band the listener analyses, so the microphone may pick them up from the speakers; a test plays them at the listener as loud as a guitar and expects it to hear nothing.
 
-`?hour=3` in the address of a run starts it at that hour of the evening (0 to 5). The screens you play at fill the window and never scroll, down to about 1280 by 600.
+`?hour=3` in the address of a run starts it at that hour of the evening (0 to 5); `?secs=12` makes a run of Freestyle that short (10 to 90 seconds). The screens you play at fill the window and never scroll, down to about 1280 by 600.
 
 ## From the instrument
 

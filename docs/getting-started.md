@@ -17,7 +17,7 @@ npm start
 
 ## Finding your way
 
-Beside the name at the top left, the instrument: **Guitar**, **Piano** or **Voice**. Then five places, also on the number keys 1 to 5: **Today**, **Learn** (the path as a map, and every skill with its pages of the handbook, what to practise it with and your level), **Songs** (or **Pieces**; your repertoire is a tab there), **Games** and **Progress** (the weeks, and everything measured). At the right: **Tools** (or the key **Q**), a toolbox that opens over any page, even in the middle of a song, with the tuner, a metronome, a drone, the chord library and the hearing check; **Esc** goes back to where you were. Then the gear of the **Settings**, where the language is chosen (at first the app follows the language of your browser). On a phone the five places are at the bottom of the screen.
+Beside the name at the top left, the instrument: **Guitar**, **Piano** or **Voice**. Then five places, also on the number keys 1 to 5: **Today**, **Learn** (the path as a map, and every skill with its pages of the handbook, what to practise it with and your level), **Songs** (or **Pieces**; your repertoire is a tab there), **Games** and **Progress** (the weeks, and everything measured). At the right: **Tools** (or the key **Q**), a toolbox that opens over any page, even in the middle of a song, with the tuner, a metronome, a drone, the chord library, technique to watch (the moving pictures of the hand) and the hearing check; **Esc** goes back to where you were. Then the gear of the **Settings**, where the language is chosen (at first the app follows the language of your browser). On a phone the five places are at the bottom of the screen.
 
 ## The first session
 
@@ -25,7 +25,7 @@ Beside the name at the top left, the instrument: **Guitar**, **Piano** or **Voic
 
 On the start page, **Today** shows the plan for the day: five or six steps, about a quarter of an hour. Press **Start today's session** (or Space) and allow the microphone. The session leads you through it; each step moves on by itself when its goal is reached (a countdown at the bottom says what comes and when; Esc stays), and **Next step** is always there. A session left half-way is not lost: the start page offers to go on at the step where you stopped. **Only 5 minutes** is the first step and the song; it counts as fully as the whole session. When the day's session is done, the start page says so and shows what was measured today.
 
-**Your own plan.** Under the plan, **Change the plan** puts a box before every step: leave out what you do not need, and it stays out every day until you bring it back. Before you begin a new song, the start page offers it with two others to choose from (of another kind, or one whose chords all ring already), each with what it asks; after a song is done the summary does the same.
+**Your own plan.** Under the plan, **Change the plan** puts a box before every step: leave out what you do not need, and it stays out every day until you bring it back. Before you begin a new song, the start page offers it with two others to choose from (one step further, and one you starred or one of another kind), each with what it asks; after a song is done the summary does the same.
 
 The first time a step comes up, a short page of the handbook explains it, with a picture and sometimes something to try while the app listens. All of them are under **Learn** too, with the skill they belong to, and in the whole handbook (`#/basics`).
 
@@ -69,8 +69,9 @@ The start page counts the week (Monday to Sunday) against a goal of days, four u
 | H | Hear it: the app plays or sings the line first, on every rung |
 | − + | Slower, faster: in steps of 5 % in a lesson |
 | L | A loop over the bars on show; **[** **]** take in a bar more. With the voice: less help |
-| A, E, V, P, S | In a lesson: backing, by ear, performance, listen back, the staff (piano) |
-| T | In a lesson by ear: show the notes. With the voice: a second voice |
+| A, E, V, P, S | In a lesson: backing, by ear, performance, listen back, the view of the notes (piano: falling notes, blocks, staff) |
+| G, F | In a lesson on the piano with falling notes: leave gaps, more each time; go on from where the thread was lost |
+| T | In a lesson by ear, or at a gap in the falling notes: show the notes. With the voice: a second voice |
 | I | In a lesson: rest the hands, the app plays the line and shows it, nothing is measured |
 | K | In a lesson of a tune with words: the words under the notes |
 | Esc | Stay: stops a countdown to the next step |

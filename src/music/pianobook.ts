@@ -13,6 +13,8 @@
 import { L } from '../core/i18n';
 import { PRIVATE_NOT_FOR_KEYS } from './songbook';
 import { SONGS, tabMidi, type PianoNote, type PianoPiece, type Song } from './content';
+import { WINTER_KEYS } from './winter';
+import { titled } from './titles';
 import { isBlackKey, keyWeight, pianoChord, transposed, whiteStep } from './theory';
 
 const TRAD = 'Traditional';
@@ -257,7 +259,7 @@ function fromTune(song: Song): PianoPiece {
   const moved = phrases.map((p) => p.map((x) => ({ ...x, midi: x.midi + shift + octave })));
   return {
     id: `${song.id}~keys`,
-    title: song.title,
+    get title() { return song.title; },
     by: song.by,
     kind: 'melody',
     hand: 'right hand',
@@ -422,7 +424,7 @@ export function fromChords(guitar: Song, basic: boolean): PianoPiece | null {
   return {
     id: `${song.id}~keys${basic ? '-basic' : ''}`,
     get title() {
-      return basic ? L(`${song.title} · basic version`, `${song.title} · einfache Fassung`) : song.title;
+      return basic ? L(`${guitar.title} · basic version`, `${guitar.title} · einfache Fassung`) : guitar.title;
     },
     by: song.by,
     kind: block || onClicks ? 'chords' : 'broken',
@@ -442,7 +444,7 @@ export function fromChords(guitar: Song, basic: boolean): PianoPiece | null {
  * Tunes of the songbook that are not taken over: the ones the piano has in a version of its own already,
  * and one that is written for the open strings of the guitar and does not lie under one hand.
  */
-const HAS_OWN = new Set(['fur-elise-guitar', 'ode-guitar', 'amazing-grace', 'romanza']);
+const HAS_OWN = new Set(['fur-elise-guitar', 'ode-guitar', 'amazing-grace', 'romanza', 'silent-night']);
 /**
  * Songs the piano book leaves to the guitar. An exercise for the barre of the guitar; and songs that on the
  * piano ask the same of the hand as another song of the same level (the same chords, struck or broken the
@@ -456,7 +458,7 @@ let book: PianoPiece[] | null = null;
 /** Everything in the piano book. Made when it is first asked for. */
 export function pianoBook(): PianoPiece[] {
   if (book) return book;
-  const made: PianoPiece[] = TUNES.map(tune);
+  const made: PianoPiece[] = [...TUNES, ...WINTER_KEYS].map(tune).map(titled);
   for (const song of SONGS) {
     if (HAS_OWN.has(song.id) || NOT_FOR_KEYS.has(song.id) || song.guitarOnly) continue;
     if (song.bars.every((b) => !b.chord && b.notes.every((x) => !x.strum))) made.push(fromTune(song));

@@ -71,7 +71,8 @@ afterEach(() => {
 describe('a progress file at the start', () => {
   it('a newer file waits to be loaded, though a page saved as it opened; nothing is written over it meanwhile', async () => {
     const then = Date.now() - 2 * HOUR;
-    const file = fakeFile(saveOf(then + HOUR, { sessions: [then + HOUR] }));
+    const lines = { 'guitar:tom-dooley': { n: 2, l: [{ best: 100 }, {}], days: 1 } };
+    const file = fakeFile(saveOf(then + HOUR, { sessions: [then + HOUR], lines }));
     const { store, pf } = await start(then, file);
     // the page that opens first saves at once, before the file has been read: this browser now looks newer
     store.save();
@@ -85,10 +86,13 @@ describe('a progress file at the start', () => {
     // loaded: this browser has the other computer's progress, and the file is then written with it
     await pf.takeNewer(true);
     expect(store.sessions).toEqual([then + HOUR]);
+    // with every song's lines, and the file keeps them
+    expect(store.lines).toEqual(lines);
     expect(pf.fileState().newer).toBe(0);
     await settle();
     expect(file.writes).toBe(1);
     expect(JSON.parse(file.text).sessions).toEqual([then + HOUR]);
+    expect(JSON.parse(file.text).lines).toEqual(lines);
   });
 
   it('declined, the file gets this browser’s progress', async () => {

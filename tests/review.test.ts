@@ -9,18 +9,28 @@ import { DAY_MS, dayOf, dayStart, weekOf } from '../src/core/days';
 import { Skills } from '../src/core/skills';
 import { store } from '../src/core/store';
 import { barKey, findSong, songLines } from '../src/music/content';
-import { dueReviews, enlist, REVIEW_DAYS, repertoire, reviewed, reviewKey, reviewLines, syncReviews } from '../src/music/review';
+import { finished } from '../src/music/difficulty';
+import { setLang } from '../src/core/i18n';
+import { markWhole, playedWhole } from '../src/music/lines';
+import { dueReviews, REVIEW_DAYS, repertoire, reviewed, reviewKey, reviewLines, shelfCount, shelfSaid, shelve, visitWhole } from '../src/music/review';
 import { plan } from '../src/screens/session';
 
 /** Every bar of a song played clean at full speed, on the day given. */
-function master(id: string, at: number): void {
+function measure(id: string, at: number): void {
   const s = findSong(id);
   for (let i = 0; i < s.bars.length; i++) for (let k = 0; k < 3; k++) store.skills.record(barKey(s, i), 100, at + k * 1000);
 }
+/** And the whole song played from start to end: it goes on the shelf. */
+function master(id: string, at: number): void {
+  measure(id, at);
+  shelve('guitar', id, at);
+}
 
 afterEach(() => {
+  setLang('en');
   store.skills.data = {};
   store.reviews = {};
+  store.lines = {};
   store.current = {};
   store.progress = {};
   store.settings.instrument = 'guitar';
@@ -67,20 +77,22 @@ describe('what a skill keeps of its days', () => {
 describe('songs that come back', () => {
   const id = 'tom-dooley';
 
-  it('a song played clean all through joins the list once, and is due three days later', () => {
+  it('a song joins the list once, after a run through the whole of it, and is due three days later', () => {
     const t = Date.UTC(2026, 10, 2, 12);
-    expect(enlist('guitar', id, t)).toBe(false);
-    master(id, t);
-    expect(enlist('guitar', id, t)).toBe(true);
-    expect(enlist('guitar', id, t)).toBe(false);
+    // every chord of it clean at full speed is not the song: only the whole run puts it on the shelf
+    measure(id, t);
+    expect(finished('guitar', id)).toBe(false);
+    expect(repertoire('guitar', t)).toEqual([]);
+    expect(shelve('guitar', id, t)).toBe(true);
+    expect(shelve('guitar', id, t)).toBe(false);
+    expect(finished('guitar', id)).toBe(true);
     expect(dueReviews('guitar', t + 2 * DAY_MS)).toEqual([]);
     expect(dueReviews('guitar', t + 3 * DAY_MS + 5000).map((x) => x.id)).toEqual([id]);
   });
 
-  it('a clean visit pushes the next one further out; one that falls apart brings it back tomorrow, with the click', () => {
+  it('a clean visit pushes the next one further out; one that falls apart brings it back the next day, with the click', () => {
     const t = Date.UTC(2026, 10, 2, 12);
     master(id, t);
-    enlist('guitar', id, t);
     const v1 = t + 3 * DAY_MS;
     reviewed('guitar', id, true, v1);
     // due from the start of the day so many days on
@@ -97,8 +109,7 @@ describe('songs that come back', () => {
     const evening = new Date(2026, 10, 10, 20).getTime();
     const morning = new Date(2026, 10, 11, 8).getTime();
     master(id, evening - 4 * DAY_MS);
-    enlist('guitar', id, evening - 4 * DAY_MS);
-    expect(reviewed('guitar', id, false, evening)).toMatch(/Tomorrow/);
+    expect(reviewed('guitar', id, false, evening)).toMatch(/Next time it comes back with the click/);
     expect(dueReviews('guitar', new Date(2026, 10, 10, 23, 30).getTime())).toEqual([]);
     expect(dueReviews('guitar', morning).map((x) => x.id)).toEqual([id]);
     // a clean visit in the evening: due on the morning of its day, and said as so many days
@@ -121,7 +132,6 @@ describe('songs that come back', () => {
   it('the visits go round the song two lines at a time', () => {
     const t = Date.UTC(2026, 10, 2, 12);
     master(id, t);
-    enlist('guitar', id, t);
     const n = songLines(findSong(id)).length;
     expect(reviewLines('guitar', id)).toEqual(n > 1 ? [0, 1] : [0]);
     reviewed('guitar', id, true, t + 3 * DAY_MS);
@@ -131,7 +141,6 @@ describe('songs that come back', () => {
   it("puts a due song into today's session as its warm-up, after tuning: a visit from cold", () => {
     const t = Date.now() - 4 * DAY_MS;
     master(id, t);
-    syncReviews('guitar', Date.now());
     const steps = plan();
     // the guitar warms up on it (the warm-up tunes first, then plays the visit); another instrument visits after its first step
     if (store.settings.instrument === 'guitar') expect(steps[0].kind).toBe('warm'), expect(steps[0].params).toEqual(['visit', id, '0']);
@@ -145,6 +154,50 @@ describe('songs that come back', () => {
     expect(rep.map((x) => x.id)).toEqual([id]);
     expect(rep[0]).toMatchObject({ best: 100, cold: 100, freshness: 'fresh' });
     expect(repertoire('guitar', t + 4 * DAY_MS)[0].freshness).toBe('due');
+  });
+
+  it('takes a song that slipped before the ones that only wait, however long they have', () => {
+    const t = Date.UTC(2026, 10, 2, 12);
+    master('skip-to-my-lou', t);
+    master(id, t + 5 * DAY_MS);
+    reviewed('guitar', id, false, t + 8 * DAY_MS);
+    expect(dueReviews('guitar', t + 9 * DAY_MS).map((x) => x.id)).toEqual([id, 'skip-to-my-lou']);
+  });
+
+  it('a song from the old shelf is visited whole; when that does not hold nothing has slipped, and the whole song comes again', () => {
+    const t = Date.UTC(2026, 10, 2, 12);
+    store.reviews[reviewKey('guitar', id)] = { since: t, step: 2, due: t, at: 0 };
+    expect(visitWhole('guitar', id)).toBe(true);
+    const said = reviewed('guitar', id, false, t, true);
+    expect(said).toBe('The whole song comes again in 3 days.');
+    expect(store.reviews[reviewKey('guitar', id)]).toMatchObject({ step: 2, due: dayStart(dayOf(t) + 3) });
+    expect(store.reviews[reviewKey('guitar', id)].relearn).toBeFalsy();
+    expect(visitWhole('guitar', id)).toBe(true);
+    // played whole: from then on two lines a visit
+    markWhole('guitar', id, songLines(findSong(id)).length, t + 3 * DAY_MS);
+    expect(reviewed('guitar', id, true, t + 3 * DAY_MS, true)).toMatch(/^All of it, from cold\. It comes back in 90 days\. One of the next evenings/);
+    expect(visitWhole('guitar', id)).toBe(false);
+    expect(playedWhole('guitar', id)).toBe(t + 3 * DAY_MS);
+  });
+
+  it('a visit that slipped is two lines first; once that is passed the whole song is asked for again', () => {
+    const t = Date.UTC(2026, 10, 2, 12);
+    store.reviews[reviewKey('guitar', id)] = { since: t, step: 1, due: t, at: 0, relearn: true };
+    expect(visitWhole('guitar', id)).toBe(false);
+    reviewed('guitar', id, true, t);
+    expect(visitWhole('guitar', id)).toBe(true);
+  });
+
+  it('counts the shelf the same everywhere: songs played whole, and those that wait for their first whole run', () => {
+    expect(shelfSaid('guitar')).toBe('');
+    const t = Date.UTC(2026, 10, 2, 12);
+    store.reviews['guitar:skip-to-my-lou'] = { since: t, step: 0, due: t, at: 0 };
+    expect(shelfSaid('guitar')).toBe('1 song waiting for its first whole run');
+    master(id, t);
+    expect(shelfCount('guitar')).toEqual({ whole: 1, waiting: 1 });
+    expect(shelfSaid('guitar')).toBe('1 song you can play whole, 1 more waiting for its first whole run');
+    setLang('de');
+    expect(shelfSaid('guitar')).toBe('1 Song, den du ganz spielen kannst; 1 weiterer wartet auf seinen ersten ganzen Durchgang');
   });
 });
 

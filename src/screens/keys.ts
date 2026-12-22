@@ -13,6 +13,7 @@ import { chordKey } from '../music/difficulty';
 import { isBlackKey, keyLines, keyName, keysAlike, noteName, pianoChord, strumIs, type KeyChord } from '../music/theory';
 import { $, esc, hear, icon, keys, later, pianoEars, stopTimer, type Screen } from '../ui/dom';
 import { keyboard, keyRange, LEARN, type KeyMark } from '../ui/draw';
+import { handPlace, notLoaded, pianoHand } from '../ui/handplace';
 import { setSimTarget } from '../ui/practice';
 import { frame, levelNews, nextStep } from './frame';
 
@@ -69,13 +70,13 @@ export const keyCheck: Screen = (root, ids, ctx) => {
   root.innerHTML = frame(
     `<b>${L('Chord check', 'Akkord-Check')}</b> · <span id="cname"></span>`,
     `<div class="two">
-       <div><svg class="fit" id="box" viewBox="0 0 520 330" role="img"></svg><p class="legend" style="text-align:center">${L('1 thumb · 2 index · 3 middle · 4 ring · 5 little finger', '1 Daumen · 2 Zeigefinger · 3 Mittelfinger · 4 Ringfinger · 5 kleiner Finger')}</p></div>
+       <div><svg class="fit" id="box" viewBox="0 0 520 330" role="img"></svg><p class="legend" style="text-align:center">${L('1 thumb · 2 index · 3 middle · 4 ring · 5 little finger', '1 Daumen · 2 Zeigefinger · 3 Mittelfinger · 4 Ringfinger · 5 kleiner Finger')}</p><p class="showhand"><button class="btn" id="showhand" type="button"></button></p></div>
        <div>
          <p class="eyebrow" id="eb"></p><h1 id="h1" aria-live="polite"></h1>
          <p class="tip" id="tip"></p>
          <div class="tiles" id="tiles" role="list" aria-label="${L('Result for each key, and for the chord as a whole', 'Ergebnis für jede Taste und für den Akkord als Ganzes')}"></div>
        </div>
-     </div>`,
+     </div><div class="handplace" id="hand" hidden></div>`,
     `<div class="grp"><button class="btn" id="again">${L('Start over', 'Von vorn')} <kbd>R</kbd></button><button class="btn" id="back">${icon('left')}${L('Back a key', 'Eine Taste zurück')} <kbd>←</kbd></button><button class="btn" id="fwd"><span id="fwdl"></span> <kbd>→</kbd></button>${nextStep(ctx)}</div>${
       ctx
         ? `<p class="auto">${L('No clock. A key that will not ring after three tries is left out; then the chord comes again, up to three rounds.', 'Keine Uhr. Eine Taste, die nach drei Versuchen nicht klingt, wird ausgelassen; dann kommt der Akkord noch einmal, bis zu drei Runden.')}</p>`
@@ -100,6 +101,24 @@ export const keyCheck: Screen = (root, ids, ctx) => {
   const nextName = (): string => (q + 1 < queue.length ? queue[q + 1].name : '');
   /** what the chord is told apart from when all its keys are struck: plain chords that have little in common with it */
   const others = (): string[] => [...KEY_CHORDS, 'D', 'A', 'E'].filter((c) => c !== chord.id && keysAlike(c, chord.id) < 0.6).slice(0, 5);
+
+  // the moving picture: the hand on exactly the keys this check asks for. It takes the place of the keyboard while it
+  // is open, and the first key played takes it away again
+  const hand = handPlace($('#hand', root), {
+    // finding the chord is timed; watching it is not
+    onHeld: (s) => startT >= 0 && (startT += s),
+    onShow: () => draw(),
+    ask: () => $('#h1', root).textContent ?? '',
+  });
+  /** the button of the picture: a chord asked for from memory shows its marked keys first */
+  const showHand = (e?: MouseEvent): void => {
+    if (hand.isOpen) return hand.close();
+    stopTimer(timer);
+    const id = chord.id;
+    if (shown) return void hand.open(async () => [{ name: chord.name, clip: (await pianoHand()).keyChordClip(id) }], e);
+    shown = true;
+    draw();
+  };
 
   function draw(): void {
     const done = at >= n;
@@ -152,6 +171,7 @@ export const keyCheck: Screen = (root, ids, ctx) => {
     $('#fwdl', root).textContent = !done ? (all ? L('Skip this', 'Überspringen') : L('Skip this key', 'Taste überspringen')) : again ? L(`${chord.name} once more`, `Noch einmal ${chord.name}`) : nextName() ? L(`Next chord: ${nextName()}`, `Nächster Akkord: ${nextName()}`) : ctx ? L('Next step', 'Nächster Schritt') : L('Once more', 'Noch einmal');
     // a chord that is through stays through: going back into it would let a replay count twice
     $<HTMLButtonElement>('#back', root).disabled = at === 0 || done;
+    $('#showhand', root).innerHTML = hand.failed ? notLoaded() : shown ? `${L(`Show me ${esc(chord.name)}`, `Zeig mir ${esc(chord.name)}`)} <kbd>D</kbd>` : `${L('Show the keys', 'Tasten zeigen')} <kbd>S</kbd>`;
     const l = engine.listener;
     if (done) {
       setSimTarget(null);
@@ -171,6 +191,7 @@ export const keyCheck: Screen = (root, ids, ctx) => {
   /** Starts the check of a chord of the queue. */
   function start(k = q): void {
     stopTimer(timer);
+    hand.close();
     q = k;
     again = false;
     chord = queue[q];
@@ -236,6 +257,7 @@ export const keyCheck: Screen = (root, ids, ctx) => {
   /** One step went well, or did not. */
   function heard(result: Exclude<Result, null>, time: number, why: string): void {
     if (at >= n) return;
+    hand.close();
     const i = at;
     if (startT < 0) startT = time;
     results[i] = result;
@@ -291,12 +313,14 @@ export const keyCheck: Screen = (root, ids, ctx) => {
   );
   const forward = (): void => {
     if (at >= n) return onward();
+    hand.close();
     skip(engine.listener?.time ?? 0);
     draw();
   };
   const back = (): void => {
     if (at === 0 || at >= n) return;
     stopTimer(timer);
+    hand.close();
     at = at - 1;
     results[at] = null;
     tries[at] = 0;
@@ -312,7 +336,9 @@ export const keyCheck: Screen = (root, ids, ctx) => {
       shown = true;
       draw();
     },
+    d: () => showHand(),
   });
+  $('#showhand', root).onclick = showHand;
   $('#again', root).onclick = () => start(q);
   $('#back', root).onclick = back;
   $('#fwd', root).onclick = forward;
@@ -320,6 +346,7 @@ export const keyCheck: Screen = (root, ids, ctx) => {
   start(0);
   return () => {
     stopTimer(timer);
+    hand.destroy();
     stopHear();
     stopKeys();
     setSimTarget(null);

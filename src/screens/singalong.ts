@@ -5,6 +5,10 @@
  * the guitar, the chord of 94% of the stretches was still heard, but a strum here and there was covered by
  * the voice (87% of the strums named right, against 95% without a voice; tests/real/singbench.ts), so a level
  * from it would not be fair.
+ *
+ * It is also the last form of a growing song (#/grow/<id>/sung, music/forms.ts): then it begins at 80%, and is done
+ * when eight of ten bars had their chord and the player says it was sung. The voice over a guitar cannot be told
+ * from it reliably enough to decide that, so the app asks.
  */
 import { renderBand } from '../audio/band';
 import { strumPatternOf } from '../music/strums';
@@ -12,27 +16,33 @@ import { engine } from '../audio/engine';
 import { mixInto, tone } from '../audio/synth';
 import { L } from '../core/i18n';
 import { store } from '../core/store';
-import { barUnits, chordsOf, said, sheet, singAlongSongs } from '../music/accompany';
-import { SING_ALONG } from '../music/lyrics';
+import { barSaid, barUnits, canSing, chordsOf, said, singAlongSongs, tuneOf } from '../music/accompany';
+import { comesThen, formLine, formSung, formViews, practised, skipForm, SUNG_BARS, SUNG_TEMPO, takeUp } from '../music/forms';
 import { guitarA4 } from '../music/tuning';
-import { findSong, noteTimes, shapeOf } from '../music/content';
-import { $, esc, hear, keys, type Screen } from '../ui/dom';
+import { baseId, findSong, noteTimes, shapeOf } from '../music/content';
+import { $, esc, go as open, hear, keys, later, stopTimer, type Screen } from '../ui/dom';
 import { setSimTarget } from '../ui/practice';
-import { frame } from './frame';
+import { frame, nextStep, onLabel } from './frame';
+import { bindWordSwitch, wordSwitch } from './wordswitch';
 
-
-export const singAlong: Screen = (root, [id]) => {
-  // own keys only: #/singalong/constructor would otherwise find Object's constructor and no song
-  if (!id || !Object.hasOwn(SING_ALONG, id)) return chooser(root);
+export const singAlong: Screen = (root, [id, how], ctx) => {
   const song = findSong(id);
-  const sh = sheet(song)!;
+  if (!id || song.id !== id || !canSing(song)) return chooser(root);
+  /** the form of a song of the shelf that is sung (music/forms.ts): the way it is done is said, and asked at the end */
+  const form = how === 'form';
+  const base = findSong(baseId(id));
+  let words = barSaid(song);
+  const tune = tuneOf(song)?.melody ?? [];
   const units = barUnits(song);
   const starts: number[] = [];
   units.reduce((u, n) => (starts.push(u), u + n), 0);
   const total = starts[starts.length - 1] + units[units.length - 1];
   const PER = 4;
-  let tempo = 100;
+  let tempo = form ? SUNG_TEMPO : 100;
   let running = false;
+  /** at the end of the form: asked whether it was sung, then done with it */
+  let asks: '' | 'sung' | 'done' = '';
+  let timer = 0;
   let t0 = 0;
   let unit = 1;
   let raf = 0;
@@ -43,15 +53,17 @@ export const singAlong: Screen = (root, [id]) => {
   const heardBars = new Set<number>();
   const ids = [...new Set(song.bars.flatMap((_, k) => chordsOf(song, k)))];
 
+  const need = Math.ceil(SUNG_BARS * song.bars.length);
+
   root.innerHTML = frame(
-    `<b>${L('Sing and play', 'Singen und spielen')}</b> · ${esc(song.title)}`,
-    `<div class="head"><div class="say"><p class="eyebrow" id="eb"></p><h1 id="h1" aria-live="polite"></h1><p class="sub" id="sub"></p></div></div>
+    `<b>${L('Sing and play', 'Singen und spielen')}</b> · ${esc(base.title)}`,
+    `<div class="head"><div class="say"><p class="eyebrow" id="eb"></p><h1 id="h1" aria-live="polite"></h1><p class="sub" id="sub"></p>${form ? '<div id="grforms"></div>' : ''}</div>${wordSwitch(base.id)}</div>
      <div class="leadsheet" id="sheet"></div>
-     <div class="foot"><p class="fbk info" id="fbk"></p><p class="legend">${L('The app listens to the guitar only: a bar turns green when its chord was heard. Nothing is measured.', 'Die App hört nur auf die Gitarre: Ein Takt wird grün, wenn sein Akkord gehört wurde. Gemessen wird nichts.')}</p></div>`,
-    `<div class="grp"><button class="btn primary" id="go"><span>${L('Start', 'Starten')}</span> <kbd>${L('Space', 'Leertaste')}</kbd></button><button class="btn quiet" id="slower" aria-label="${L('Slower by 5%', 'Um 5 % langsamer')}">−5 % <kbd>−</kbd></button><b id="tempo"></b><button class="btn quiet" id="faster" aria-label="${L('Faster by 5%', 'Um 5 % schneller')}">+5 % <kbd>+</kbd></button></div>
-     <div class="grp"><button class="btn quiet tog" id="melody" aria-pressed="false">${L('The melody (headphones)', 'Die Melodie (Kopfhörer)')} <kbd>H</kbd></button><button class="btn quiet tog" id="backing" aria-pressed="${backingOn}">${L('The band', 'Die Band')} <kbd>A</kbd></button></div>`,
-    undefined,
-    ['#/song/' + encodeURIComponent(song.id), esc(song.title)],
+     <div class="foot"><p class="fbk info" id="fbk"></p><p class="legend">${L('The app listens to the guitar only: a bar turns green when its chord was heard.', 'Die App hört nur auf die Gitarre: Ein Takt wird grün, wenn sein Akkord gehört wurde.')}${form ? '' : L(' Nothing is measured.', ' Gemessen wird nichts.')}</p></div>`,
+    `<div class="grp"><button class="btn primary" id="go"><span>${L('Start', 'Starten')}</span> <kbd>${L('Space', 'Leertaste')}</kbd></button>${form ? `<button class="btn" id="played" hidden>${L('Only played', 'Nur gespielt')}</button>` : ''}${nextStep(ctx)}<button class="btn quiet" id="slower" aria-label="${L('Slower by 5%', 'Um 5 % langsamer')}">−5 % <kbd>−</kbd></button><b id="tempo"></b><button class="btn quiet" id="faster" aria-label="${L('Faster by 5%', 'Um 5 % schneller')}">+5 % <kbd>+</kbd></button></div>
+     <div class="grp">${form ? `<button class="btn quiet" id="grskip">${L('Leave this form out', 'Diese Form auslassen')}</button>` : ''}<button class="btn quiet tog" id="melody"${tune.length ? '' : ' hidden'} aria-pressed="false">${L('The melody (headphones)', 'Die Melodie (Kopfhörer)')} <kbd>H</kbd></button><button class="btn quiet tog" id="backing" aria-pressed="${backingOn}">${L('The band', 'Die Band')} <kbd>A</kbd></button></div>`,
+    ctx,
+    [(form ? '#/songs/' : '#/song/') + encodeURIComponent(base.id), esc(base.title)],
   );
 
   const say = (cls: string, text: string): void => {
@@ -78,14 +90,18 @@ export const singAlong: Screen = (root, [id]) => {
             .slice(r * PER, r * PER + PER)
             .map((_, j) => {
               const k = r * PER + j;
-              return `<div class="sbar${k === cur ? ' cur' : ''}${heardBars.has(k) ? ' heard' : ''}"><b>${chordsOf(song, k).map(name).map(esc).join(' · ')}</b><span>${esc(said(sh.words[k])) || '&nbsp;'}</span></div>`;
+              return `<div class="sbar${k === cur ? ' cur' : ''}${heardBars.has(k) ? ' heard' : ''}"><b>${chordsOf(song, k).map(name).map(esc).join(' · ')}</b><span>${esc(said(words[k] ?? [])) || '&nbsp;'}</span></div>`;
             })
             .join('')}</div>`,
       )
       .join('');
     const lines = Math.ceil(song.bars.length / PER);
-    $('#eb', root).textContent = L(`Line ${line + 1} of ${lines} · ${tempo}%`, `Zeile ${line + 1} von ${lines} · ${tempo} %`);
-    if (!running) {
+    $('#eb', root).textContent = `${ctx ? ctx.label + ' · ' : ''}${form && !running ? L(`${base.title} grows`, `${base.title} wächst`) : L(`Line ${line + 1} of ${lines} · ${tempo}%`, `Zeile ${line + 1} von ${lines} · ${tempo} %`)}`;
+    if (!running && form) {
+      $('#h1', root).textContent = L('Sing it', 'Sing dazu');
+      $('#sub', root).textContent = L(`The words over the chords, from ${SUNG_TEMPO}%. Done when you sang and eight of ten bars had their chord.`, `Der Text über den Akkorden, ab ${SUNG_TEMPO} %. Geschafft, wenn du gesungen hast und acht von zehn Takten ihren Akkord hatten.`);
+      $('#grforms', root).innerHTML = formLine(base.id, 'sung');
+    } else if (!running) {
       $('#h1', root).textContent = L('Play the chords, and sing the words.', 'Spiel die Akkorde, und sing den Text.');
       $('#sub', root).textContent = L('One bar is counted in. Strum on every beat, or the pattern you know; sing over it.', 'Ein Takt wird eingezählt. Schlag auf jeden Schlag an, oder das Muster, das du kennst; sing darüber.');
     } else if (cur < 0) {
@@ -95,7 +111,7 @@ export const singAlong: Screen = (root, [id]) => {
       const now = chordsOf(song, cur);
       const next = cur + 1 < song.bars.length ? chordsOf(song, cur + 1)[0] : '';
       $('#h1', root).innerHTML = `<em>${esc(now.map(name).join(' · '))}</em>${next && next !== now[now.length - 1] ? ` <small>→ ${esc(name(next))}</small>` : ''}`;
-      $('#sub', root).textContent = said(sh.words[cur]);
+      $('#sub', root).textContent = said(words[cur] ?? []);
     }
   }
 
@@ -105,10 +121,50 @@ export const singAlong: Screen = (root, [id]) => {
     engine.clearTicks();
     setSimTarget(null);
     $('#go span', root).textContent = L('Start', 'Starten');
+    delete root.dataset.bar;
+  }
+
+  /** The form has been sung through: were the chords there, and was it sung? */
+  function finishForm(): void {
+    draw(song.bars.length - 1);
+    const n = heardBars.size;
+    const all = song.bars.length;
+    if (tempo < SUNG_TEMPO || n < need) {
+      $('#h1', root).textContent = L(`${n} of ${all} bars.`, `${n} von ${all} Takten.`);
+      $('#sub', root).textContent = n < need ? L(`They had their chord. It takes ${need}.`, `Sie hatten ihren Akkord. Es braucht ${need}.`) : L(`The chords are there. It counts from ${SUNG_TEMPO}%.`, `Die Akkorde sitzen. Es zählt ab ${SUNG_TEMPO} %.`);
+      say('info', '');
+      return;
+    }
+    asks = 'sung';
+    $('#h1', root).textContent = L('Did you sing it?', 'Hast du gesungen?');
+    $('#sub', root).textContent = L(`${n} of ${all} bars had their chord.`, `${n} von ${all} Takten hatten ihren Akkord.`);
+    $('#go span', root).textContent = L('Yes, sung', 'Ja, gesungen');
+    $('#played', root).hidden = false;
+    say('info', '');
+  }
+  /** The answer: sung, and the song has its form; or only played, and it is there to be sung. */
+  function answer(sung: boolean): void {
+    $('#played', root).hidden = true;
+    if (!sung) {
+      asks = '';
+      draw(-1);
+      $('#h1', root).textContent = L('The chords are there. Now sing over them.', 'Die Akkorde sitzen. Jetzt sing darüber.');
+      $('#go span', root).textContent = L('Start', 'Starten');
+      return;
+    }
+    asks = 'done';
+    formSung(base.id);
+    $('#h1', root).textContent = L('Sung and played.', 'Gesungen und gespielt.');
+    $('#sub', root).textContent = `${base.title}. ${comesThen(base.id)}`;
+    $('#grforms', root).innerHTML = formLine(base.id, 'sung');
+    $('#go span', root).textContent = ctx ? onLabel(ctx) : L('To the song', 'Zum Song');
+    if (ctx) $('#nextstep', root).hidden = true;
+    $('#grskip', root).hidden = true;
   }
 
   function finish(): void {
     stop();
+    if (form) return finishForm();
     const withChord = song.bars.length;
     say(heardBars.size >= withChord * 0.9 ? 'good' : 'info', L(`${heardBars.size} of ${withChord} bars: their chord was heard. A voice can cover a strum now and then; that is why nothing here is measured.`, `${heardBars.size} von ${withChord} Takten: Ihr Akkord wurde gehört. Eine Stimme kann hin und wieder einen Anschlag überdecken; darum wird hier nichts gemessen.`));
     draw(song.bars.length - 1);
@@ -116,6 +172,10 @@ export const singAlong: Screen = (root, [id]) => {
 
   function start(): void {
     if (!engine.ctx) return;
+    // playing it takes the form up; in a session it is the day's practice of it
+    if (form && ctx) practised(base.id, 'sung');
+    else if (form && !formViews(base.id).some((v) => v.id === 'sung' && (v.state === 'open' || v.state === 'reached'))) takeUp(base.id, 'sung');
+    if (form) $('#grforms', root).innerHTML = '';
     heardBars.clear();
     unit = (song.noteDur * 100) / tempo;
     const beat = song.beat * unit;
@@ -139,7 +199,7 @@ export const singAlong: Screen = (root, [id]) => {
     }
     if (melodyOn) {
       // the melody as a soft line to sing to; under headphones only, or the microphone hears it as notes
-      const notes = sh.melody;
+      const notes = tune;
       const from = Math.min(0, ...notes.map((n) => n.u));
       const out = new Float32Array(Math.ceil(((total - from) * unit + 2) * sr));
       notes.forEach((n, i) => mixInto(out, tone({ sr, midi: n.midi, dur: Math.max(0.25, n.len * unit), a4: guitarA4(), seed: i + 3, amp: 0.25 }), (n.u - from) * unit * sr));
@@ -153,6 +213,7 @@ export const singAlong: Screen = (root, [id]) => {
       if (cur >= song.bars.length) return finish();
       if (cur !== shownBar) {
         shownBar = cur;
+        root.dataset.bar = String(cur);
         draw(cur);
         setSimTarget({ kind: 'chord', id: chordsOf(song, Math.max(0, cur))[0] });
       }
@@ -183,12 +244,13 @@ export const singAlong: Screen = (root, [id]) => {
   );
 
   const setTempo = (d: number): void => {
-    if (running) return;
+    if (running || asks) return;
     tempo = Math.max(50, Math.min(125, tempo + 5 * d));
     $('#tempo', root).textContent = `${tempo}%`;
     draw(-1);
   };
   const toggleMelody = (): void => {
+    if (!tune.length) return;
     melodyOn = !melodyOn;
     $('#melody', root).setAttribute('aria-pressed', String(melodyOn));
   };
@@ -198,7 +260,40 @@ export const singAlong: Screen = (root, [id]) => {
     store.save();
     $('#backing', root).setAttribute('aria-pressed', String(backingOn));
   };
-  const go = (): void => (running ? (stop(), draw(-1), say('info', L('Stopped.', 'Angehalten.'))) : start());
+  const go = (): void => {
+    if (asks === 'sung') answer(true);
+    else if (asks === 'done') ctx ? ctx.next() : open(`/songs/${encodeURIComponent(base.id)}`);
+    else if (!running) start();
+    else {
+      stop();
+      draw(-1);
+      say('info', L('Stopped.', 'Angehalten.'));
+    }
+  };
+  if (form) {
+    $('#played', root).onclick = () => answer(false);
+    $('#grskip', root).onclick = () => {
+      if (running) stop();
+      skipForm(base.id, 'sung');
+      if (!ctx) return open(`/songs/${encodeURIComponent(base.id)}`);
+      asks = 'done';
+      draw(-1);
+      $('#h1', root).textContent = L('Left out.', 'Ausgelassen.');
+      $('#sub', root).textContent = L('You find it on the page of the song, if you want it back.', 'Auf der Seite des Songs findest du sie wieder, wenn du sie doch willst.');
+      $('#go span', root).textContent = onLabel(ctx);
+      $('#nextstep', root).hidden = true;
+      $('#played', root).hidden = true;
+      $('#grskip', root).hidden = true;
+      timer = later(2500, ctx.next, ctx.after);
+    };
+  }
+  bindWordSwitch(root, base.id, () => {
+    words = barSaid(song);
+    // while it runs the next look at the clock draws them
+    if (running) shownBar = -2;
+    else if (!asks) draw(-1);
+  });
+  if (ctx) $('#nextstep', root).onclick = ctx.next;
   $('#go', root).onclick = go;
   $('#slower', root).onclick = () => setTempo(-1);
   $('#faster', root).onclick = () => setTempo(1);
@@ -207,9 +302,11 @@ export const singAlong: Screen = (root, [id]) => {
   $('#tempo', root).textContent = `${tempo}%`;
   const stopKeys = keys({ ' ': go, '-': () => setTempo(-1), '+': () => setTempo(1), '=': () => setTempo(1), h: toggleMelody, a: toggleBacking });
   draw(-1);
-  say('info', L('The melody is for headphones: through speakers the microphone would hear it as your playing. The band plays as the start page set it.', 'Die Melodie ist für Kopfhörer: Über Lautsprecher würde das Mikrofon sie als dein Spiel hören. Die Band spielt, wie auf der Startseite eingestellt.'));
+  // without a melody there is nothing to say about it
+  say('info', tune.length ? L('The melody is for headphones: through speakers the microphone would hear it as your playing. The band plays as the start page set it.', 'Die Melodie ist für Kopfhörer: Über Lautsprecher würde das Mikrofon sie als dein Spiel hören. Die Band spielt, wie auf der Startseite eingestellt.') : '');
   return () => {
     stop();
+    stopTimer(timer);
     stopEars();
     stopKeys();
   };

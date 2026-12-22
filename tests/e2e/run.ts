@@ -10,15 +10,29 @@ import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, type Browser, type Page } from 'playwright-core';
+import { chromium as edge, type Browser, type LaunchOptions, type Page } from 'playwright-core';
 import { createServer } from 'vite';
 import { addNoise, mixInto, strum, tone } from '../../src/audio/synth';
 import { decodeWav } from '../../src/audio/wav';
 import { songLines, SONGS, tabMidi } from '../../src/music/content';
 import { EXERCISES } from '../../src/music/exercises';
 import { chordNotes, CHORDS, OPEN_STRINGS, pianoChord } from '../../src/music/theory';
+import { WINTER_SUNG, WINTER_WORDS } from '../../src/music/winter';
 import { guitar, haveGuitar, havePiano, haveSteel, mix, piano } from '../real/clips';
 import { guitarCheckSet } from '../real/checkset';
+
+/**
+ * Edge, closed with a time limit. On a busy Windows machine a browser that has ended can stay in the process list;
+ * playwright then waits for it for ever, and with it the whole run, after every check has been made.
+ */
+const chromium = {
+  async launch(options: LaunchOptions): Promise<Browser> {
+    const browser = await edge.launch(options);
+    const close = browser.close.bind(browser);
+    browser.close = (o) => Promise.race([close(o), new Promise<void>((done) => setTimeout(done, 8000))]);
+    return browser;
+  },
+};
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = resolve(here, 'out');
@@ -501,7 +515,9 @@ const sections: [string, () => Promise<void>][] = [
       await page.goto(base + '?autostart#/');
       // without a song of the week the start page asks for one: three that suit, and one's own
       await page.waitForSelector('[data-week]');
-      check('home: without a song of the week it asks for one, three that suit and a way to bring your own', (await page.locator('[data-week]').count()) === 3 && (await page.locator('a[href="#/import"]').count()) >= 1 && (await text(page, 'h1')).includes('by Sunday'), await text(page, 'h1'));
+      check('home: without a song of the week it asks for one, three that suit and a way to bring your own', (await page.locator('[data-week]').count()) === 3 && (await page.locator('a[href="#/import/sheet/next"]').count()) === 1 && (await text(page, 'h1')) === 'Which song next?', await text(page, 'h1'));
+      const roles = await page.locator('.wsong-pick .kick').allInnerTexts();
+      check('home: each of the three says what it is for, and how a star gets a song there', /easiest from here/i.test(roles[0]) && /something else/i.test(roles[2]) && (await page.locator('.wsong-pick .note a[href="#/songs"]').count()) === 1, roles.join(' | '));
       await page.screenshot({ path: resolve(out, 'home-choose.png') });
       // the first of the three is the app's proposal: take it
       const weekTitle = await text(page, '.wsong-pick.first h3');
@@ -509,7 +525,7 @@ const sections: [string, () => Promise<void>][] = [
       await page.locator('.wsong-pick.first [data-week]').click();
       await page.waitForSelector('.plan');
       check('home: the song of the week is the title, with its parts, one button to play and the band as a switch', (await text(page, 'h1')).includes(weekTitle) && (await page.locator('.wsong-form li').count()) >= 2 && (await text(page, '#go')).includes('Play') && (await page.locator('[data-band]').count()) === 3, `${await text(page, 'h1')} · ${await page.locator('.wsong-form li').count()} parts`);
-      check('home: today is four steps around the song: warm up, focus, new, encore', (await page.locator('.plan li').count()) === 4 && (await text(page, '.plan')).includes('Warm up') && /New chord: [A-G]/.test(await text(page, '.plan')) && (await text(page, '.plan')).includes(weekTitle) && (await text(page, '.plan')).includes('Encore'), (await text(page, '.plan')).replace(/\s+/g, ' '));
+      check('home: today is four steps around the song: warm up, focus, new, encore', (await page.locator('.plan li').count()) === 4 && (await text(page, '.plan')).includes('Warm up') && /New chords?: [A-G]/.test(await text(page, '.plan')) && (await text(page, '.plan')).includes(weekTitle) && (await text(page, '.plan')).includes('Encore'), (await text(page, '.plan')).replace(/\s+/g, ' '));
       await page.screenshot({ path: resolve(out, 'home.png') });
 
       // the guided session from start to finish
@@ -565,8 +581,16 @@ const sections: [string, () => Promise<void>][] = [
       await page.keyboard.press('ArrowRight');
       await page.waitForFunction(() => document.querySelectorAll('#tiles .tile.clean').length === 0, null, { timeout: 4000 }).catch(() => undefined);
       await playChord();
-      check('session: rung clean in the second round, the chord is done and the session goes on', /All \d strings clean/.test(await text(page, '#tip')) && /^Next step$/.test(await text(page, '#fwdl')), `${await text(page, '#tip')} | ${await text(page, '#fwdl')}`);
+      const onward = await text(page, '#fwdl');
+      check('session: rung clean in the second round, the chord is done and the session goes on', /All \d strings clean/.test(await text(page, '#tip')) && /^(Next step|Next chord: [A-G]\S*)$/.test(onward), `${await text(page, '#tip')} | ${onward}`);
       await page.keyboard.press('ArrowRight');
+      // a part with two chords the hand has never tried shows both in the same step
+      if (onward.startsWith('Next chord')) {
+        const second = onward.replace('Next chord: ', '');
+        await page.waitForFunction((c) => document.querySelector('#tip')?.textContent?.includes('How to hold ' + c), second, { timeout: 4000 }).catch(() => undefined);
+        check('session: the second new chord of tonight is shown in the same step, and can be left for another day', (await text(page, '#tip')).includes('How to hold ' + second) && (await text(page, '#eb')).includes('Step 2 of 4'), `${await text(page, '#eb')} | ${(await text(page, '#tip')).slice(0, 60)}`);
+        await page.click('#nextstep');
+      }
       // a song not begun yet is heard first: its words and chords on show, the lesson one press away
       const heardFirst = await page.waitForSelector('.sp-pre', { timeout: 6000 }).then(() => true).catch(() => false);
       check('session: a song not begun yet is heard first, then started on the player\'s word', heardFirst && (await page.locator('#sp-play').count()) === 1 && (await page.locator('.sp-sheet .sp-line').count()) >= 2 && (await page.locator('#sp-go').count()) === 1, await text(page, '.sp-pre h1'));
@@ -662,7 +686,7 @@ const sections: [string, () => Promise<void>][] = [
       check('change: first made without a clock, with both shapes on show', (await text(page, '#eb')).includes('first without a clock') && (await text(page, '#h1')).startsWith('Strum ') && (await page.locator('#boxa circle').count()) >= 2 && (await page.locator('#boxb circle').count()) >= 2, `${await text(page, '#eb')} | ${await text(page, '#h1')}`);
       await page.keyboard.press('n');
       await page.waitForFunction(() => document.querySelector('#h1')?.textContent?.startsWith('Change to'), null, { timeout: 4000 }).catch(() => undefined);
-      check('change: at the change it says how it is made', /(stay|keep their shape|No finger stays)/.test(await text(page, '#tip')), (await text(page, '#tip')).replace(/\s+/g, ' '));
+      check('change: at the change it says how it is made', /(stay|keep their shape|move as one|No finger stays)/.test(await text(page, '#tip')), (await text(page, '#tip')).replace(/\s+/g, ' '));
       await page.screenshot({ path: resolve(out, 'session-change.png') });
       for (let i = 0; i < 8 && !(await text(page, '#eb')).includes('one calm minute'); i++) {
         await page.keyboard.press('n');
@@ -759,6 +783,267 @@ const sections: [string, () => Promise<void>][] = [
       check('session: played clean, the line sits and the next line of the part follows', sits, await text(page, '#fbk'));
       check('practice instrument: no script errors', errors.length === 0, errors.join(' | '));
       await browser.close();
+    }
+  }],
+  ['2t', async () => {
+    // 2t. the moving hand in the practice screens: asked for, shown in the place of the screen, closed, played on
+    {
+      const settings = { a4: 440, buzz: 0.5, mic: false, practiceInstrument: true };
+      const small = async (more: Record<string, unknown> = {}): ReturnType<typeof guitarPage> => {
+        const x = await guitarPage({ settings: { ...settings, ...more } });
+        await x.page.setViewportSize({ width: 1280, height: 600 });
+        return x;
+      };
+      const state = (page: Page): Promise<string> => page.evaluate(() => document.querySelector<HTMLElement>('.hstage')?.dataset.state ?? 'none');
+      const until = (page: Page, s: string, ms: number): Promise<boolean> => page.waitForFunction((want) => (document.querySelector<HTMLElement>('.hstage')?.dataset.state ?? 'none') === want, s, { timeout: ms }).then(() => true, () => false);
+      /** what the picture shows, as a number: another one when anything in it has moved. 0 for an empty sheet */
+      const looks = (page: Page): Promise<number> =>
+        page.evaluate(() => {
+          const c = document.querySelector<HTMLCanvasElement>('.hs-pic canvas');
+          if (!c?.width || !c.height) return 0;
+          const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+          let h = 0;
+          for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) % 1000000007;
+          return h;
+        });
+      /** a picture that stands is painted once more a moment after it opened; from then on it is the same */
+      const settled = async (page: Page): Promise<number> => {
+        let last = -1;
+        for (let i = 0; i < 20; i++) {
+          const h = await looks(page);
+          if (h !== 0 && h === last) break;
+          last = h;
+          await page.waitForTimeout(250);
+        }
+        return last;
+      };
+      /** everything on the stage lies inside it, the picture is large, and what it took the place of is out of sight */
+      const placed = (page: Page): Promise<string> =>
+        page.evaluate(() => {
+          const s = document.querySelector('.stage')!.getBoundingClientRect();
+          const out = [...document.querySelectorAll<HTMLElement>('.stage button, .stage p, .stage canvas')].filter((e) => e.offsetParent && (e.getBoundingClientRect().bottom > s.bottom + 1 || e.getBoundingClientRect().top < s.top - 1 || e.getBoundingClientRect().right > innerWidth + 1)).map((e) => e.id || e.className || e.tagName);
+          const pic = document.querySelector('.hs-pic')?.getBoundingClientRect();
+          const still = [...document.querySelectorAll<HTMLElement>('.stage .two, .stage .pairbox, .stage #tab, .stage #pat')].some((e) => e.getClientRects().length);
+          return [...out, !pic || pic.height < 240 || pic.width < 1000 ? `picture ${pic?.width} x ${pic?.height}` : '', still ? 'the still picture shows too' : ''].filter(Boolean).join(', ');
+        });
+      const loaded = (page: Page): Promise<number> => page.evaluate(() => performance.getEntriesByType('resource').filter((e) => /\/hand\/(clips|body|pianoclips)/.test(e.name)).length);
+
+      // the chord check: the chord being built, its clock standing meanwhile, and why a string stays silent
+      const chords = async (): Promise<void> => {
+        const { browser, page, errors } = await small();
+        await page.goto(base + '?autostart#/chord/C');
+        await page.waitForSelector('#showhand');
+        await page.waitForTimeout(400);
+        const began = Date.now();
+        check('hand, chord check: a chord that does not ring yet offers its picture, and nothing of it is loaded before', (await text(page, '#showhand')).startsWith('Show me C') && (await loaded(page)) === 0 && (await page.locator('#why').isHidden()), `${await text(page, '#showhand')} · ${await loaded(page)} files`);
+        await page.click('#showhand');
+        const runs = await until(page, 'play', 8000);
+        const first = await looks(page);
+        await page.waitForTimeout(4500);
+        const second = await looks(page);
+        const where = await placed(page);
+        await page.screenshot({ path: resolve(out, 'hand-chord.png') });
+        check('hand, chord check: the picture moves in the place of the diagram and the lines, and all of it fits a small window', runs && first !== 0 && second !== 0 && first !== second && where === '', `${await state(page)} · ${where}`);
+        // what is played while the picture sounds is not judged, and does not close it
+        await page.keyboard.press('n');
+        // until that string has died away: still ringing when the listening begins again it would be a new sound
+        await page.waitForTimeout(2600);
+        const kept = (await state(page)) === 'play';
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(200);
+        check('hand, chord check: nothing is judged while it runs, and Esc gives the screen back as it was', kept && (await state(page)) === 'none' && (await page.locator('#tiles .tile.clean').count()) === 0 && (await page.locator('#box').isVisible()) && (await text(page, '#eb')).includes('string 1 of 5'), await text(page, '#eb'));
+        await pressUntil(page, 'n', '#tiles .tile.clean', 1);
+        await pressUntil(page, 'm', '#tiles .tile.muted', 1);
+        check('hand, chord check: a string that stays silent offers why', (await text(page, '#why')) === 'Why does that happen?', await text(page, '#tip'));
+        // a string struck twice on a busy machine still sounds: heard after the click it would close the picture
+        await page.waitForTimeout(1200);
+        await page.click('#why');
+        await until(page, 'play', 6000);
+        const cause = (await page.locator('.hs-pic canvas').getAttribute('aria-label')) ?? '';
+        const over = await until(page, 'done', 25000);
+        const asks = await text(page, '.hp-ask');
+        await page.waitForTimeout(700);
+        await page.keyboard.press('n');
+        const counted = await page.waitForFunction(() => document.querySelectorAll('#tiles .tile.clean').length === 2, null, { timeout: 2500 }).then(() => true, () => false);
+        check('hand, chord check: after "Now you" the first pluck counts and takes the picture away', over && /Pluck the D string/.test(asks) && counted && (await state(page)) === 'none', `${cause} · ${asks} · ${await text(page, '#eb')}`);
+        for (let i = 3; i <= 5; i++) await pressUntil(page, 'n', '#tiles .tile.clean', i);
+        await page.waitForFunction(() => /rings clean/.test(document.querySelector('#h1')?.textContent ?? ''), null, { timeout: 4000 }).catch(() => undefined);
+        const said = await text(page, '#tip');
+        const took = Number(/(\d+) seconds after/.exec(said)?.[1] ?? 999);
+        const wall = (Date.now() - began) / 1000;
+        // two pictures ran, more than twelve seconds of them: the time to find the chord does not contain them
+        check('hand, chord check: the time the pictures ran is not counted as time to find the chord', took < wall - 10, `${took} s of ${wall.toFixed(0)}`);
+        check('hand, chord check: no script errors', errors.length === 0, errors.join(' | '));
+        await browser.close();
+      };
+
+      // chord changes: in the direction asked for, only without a clock; and slurs, where the picture waits beside the tab
+      const changes = async (): Promise<void> => {
+        const { browser, page, errors } = await small();
+        await page.goto(base + '?autostart#/change/C/G');
+        await page.waitForSelector('#boxa');
+        await page.waitForTimeout(500);
+        const early = await page.locator('#showhand').isVisible();
+        await pressUntilText(page, 'n', '#h1', 'Change to G');
+        const offered = (await text(page, '#showhand')).startsWith('Show me the change');
+        await page.keyboard.press('d');
+        await until(page, 'play', 8000);
+        const there = (await page.locator('.hs-pic canvas').getAttribute('aria-label')) ?? '';
+        await page.waitForTimeout(2500);
+        const where = await placed(page);
+        await page.screenshot({ path: resolve(out, 'hand-change.png') });
+        await page.keyboard.press('d');
+        await page.waitForTimeout(200);
+        check('hand, changes: offered after the first strum, and in the place of the diagrams while it runs', !early && offered && where === '' && (await page.locator('#boxa').isVisible()), `${there} · ${where}`);
+        await pressUntilText(page, 'n', '#h1', 'Change to C');
+        await page.keyboard.press('d');
+        await until(page, 'play', 8000);
+        const back = (await page.locator('.hs-pic canvas').getAttribute('aria-label')) ?? '';
+        check('hand, changes: the picture is of the change asked for now, there and back', there !== '' && back !== '' && there !== back, `${there} | ${back}`);
+        // Space is the picture's while it runs, and the screen's once it is closed
+        await page.keyboard.press('Space');
+        const paused = await until(page, 'pause', 2000);
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(150);
+        await page.keyboard.press('Space');
+        await page.waitForTimeout(200);
+        await pressUntilText(page, 'n', '#big', '0 changes');
+        await page.keyboard.press('d');
+        await page.waitForTimeout(600);
+        check('hand, changes: in the minute there is no picture', paused && (await page.locator('#showhand').isHidden()) && (await state(page)) === 'none' && (await text(page, '#eb')).includes('one calm minute'), `${await text(page, '#eb')} · ${await state(page)}`);
+
+        await page.goto(base + '?autostart#/slur/1');
+        await until(page, 'wait', 8000);
+        const before = await settled(page);
+        await page.waitForTimeout(700);
+        const still = before !== 0 && before === (await looks(page));
+        check('hand, slurs: the picture of the pattern waits beside the tab and does not move', still && (await page.locator('#tab').isVisible()) && (await text(page, '.slurhead .btn')).startsWith('Show me the hammer-on'), `${before}`);
+        await page.keyboard.press('d');
+        await until(page, 'play', 3000);
+        await page.waitForTimeout(600);
+        const big = await placed(page);
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(200);
+        await pressUntilText(page, 'n', '#h1', 'Hammer on');
+        const gone = await state(page);
+        // the second note does not come: the usual fault can be looked at, and the round goes on afterwards
+        await page.waitForTimeout(1500);
+        await page.keyboard.press('w');
+        await page.waitForFunction(() => /did not sound/.test(document.querySelector('#fbk')?.textContent ?? ''), null, { timeout: 4000 }).catch(() => undefined);
+        const why = await text(page, '#why');
+        await page.click('#why');
+        const shows = await until(page, 'play', 6000);
+        await page.screenshot({ path: resolve(out, 'hand-slur.png') });
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(200);
+        check('hand, slurs: large while it runs, gone with the first note, and after a miss there is what usually goes wrong', big === '' && gone === 'none' && why === 'What usually goes wrong' && shows && (await page.locator('#tab').isVisible()), `${big} · ${gone} · ${why} · ${await text(page, '#fbk')}`);
+        check('hand, changes and slurs: no script errors', errors.length === 0, errors.join(' | '));
+        await browser.close();
+      };
+
+      // strumming, a phone, and the ways it can go differently: no network, reduced motion
+      const others = async (): Promise<void> => {
+        const { browser, page, errors } = await small();
+        await page.goto(base + '?autostart#/strum/folk');
+        await page.waitForSelector('#showhand');
+        const about = await text(page, '#rungnote');
+        await page.click('#showhand');
+        await until(page, 'play', 8000);
+        await page.waitForTimeout(1500);
+        const where = await placed(page);
+        await page.screenshot({ path: resolve(out, 'hand-strum.png') });
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(150);
+        await page.keyboard.press('Space');
+        await page.waitForTimeout(400);
+        await page.keyboard.press('d');
+        await page.waitForTimeout(500);
+        check('hand, strumming: the hand on this pattern, and never while the click runs', where === '' && about.startsWith('The fretting hand') && (await state(page)) === 'none' && (await page.locator('#showhand').isHidden()) && (await text(page, '#go')).startsWith('Stop'), `${where} · ${about}`);
+
+        await page.route('**/hand/clips*', (r) => r.abort());
+        await page.goto(base + '?autostart#/chord/G');
+        await page.waitForSelector('#showhand');
+        await page.click('#showhand');
+        await page.waitForFunction(() => /did not load/.test(document.querySelector('#showhand')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => undefined);
+        await page.waitForTimeout(300);
+        const said = await text(page, '#showhand');
+        await pressUntil(page, 'n', '#tiles .tile.clean', 1);
+        check('hand: if it cannot be loaded, the still picture stays and the check goes on', /did not load/.test(said) && (await page.locator('#box').isVisible()) && (await page.locator('#tiles .tile.clean').count()) === 1, said);
+        await page.unroute('**/hand/clips*');
+
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        // another address, so that the page is really loaded anew: a browser may keep in mind that an import failed
+        await page.goto(base + '?autostart&anew#/change/Em/Am');
+        await page.waitForSelector('#boxa');
+        await page.waitForTimeout(700);
+        await pressUntilText(page, 'n', '#h1', 'Change to Am');
+        await page.click('#showhand');
+        await until(page, 'pause', 8000);
+        const stands = await settled(page);
+        await page.waitForTimeout(500);
+        const same = stands !== 0 && stands === (await looks(page));
+        const steps = await text(page, '.hs-do .btn');
+        for (let i = 0; i < 12 && (await state(page)) === 'pause'; i++) await page.keyboard.press('ArrowRight');
+        check('hand, reduced motion: still pictures to step through, then "Now you"', same && /^Next \(1 of \d\)/.test(steps) && (await state(page)) === 'done' && (await text(page, '.hs-say')) === 'Now you.', `${steps} · ${await state(page)}`);
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+        // a phone: the picture and its buttons fit, and the result stands above the advice
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(base + '?autostart&anew#/chord/D');
+        await page.waitForSelector('#tiles');
+        await page.click('#showhand');
+        await until(page, 'play', 8000);
+        await page.waitForTimeout(800);
+        const phone = await page.evaluate(() => {
+          const s = document.querySelector('.stage')!.getBoundingClientRect();
+          const pic = document.querySelector('.hs-pic')!.getBoundingClientRect();
+          return [...document.querySelectorAll<HTMLElement>('.handplace button, .hs-say, .hs-pic')].every((e) => e.getBoundingClientRect().bottom <= s.bottom + 1 && e.getBoundingClientRect().right <= innerWidth + 1) && pic.height > 300 && document.documentElement.scrollWidth <= innerWidth;
+        });
+        await page.screenshot({ path: resolve(out, 'hand-phone.png') });
+        await page.click('.hp-close');
+        await page.waitForTimeout(200);
+        const tiles = await page.evaluate(() => document.querySelector('#tiles')!.getBoundingClientRect().bottom <= document.querySelector('.stage')!.getBoundingClientRect().bottom + 1);
+        check('hand, on a phone: the picture and its buttons fit, and closed the result of every string is in sight', phone && tiles, `${phone} ${tiles}`);
+        check('hand, strumming and the rest: no script errors', errors.length === 0, errors.join(' | '));
+        await browser.close();
+      };
+
+      // the piano, in German: the hand on the keys that are marked, never on others
+      const keysHand = async (): Promise<void> => {
+        const { browser, page, errors } = await small({ instrument: 'piano', lang: 'de' });
+        await page.goto(base + '?autostart#/keys/C');
+        await page.waitForSelector('#showhand');
+        await page.waitForTimeout(500);
+        const offer = await text(page, '#showhand');
+        await page.click('#showhand');
+        await until(page, 'play', 10000);
+        await page.waitForTimeout(2500);
+        const where = await placed(page);
+        const keysSaid = (await page.locator('.hs-pic canvas').getAttribute('aria-label')) ?? '';
+        await page.screenshot({ path: resolve(out, 'hand-keys.png') });
+        const over = await until(page, 'done', 25000);
+        await page.waitForTimeout(700);
+        await page.keyboard.press('n');
+        const counted = await page.waitForFunction(() => document.querySelectorAll('#tiles .tile.clean').length === 1, null, { timeout: 2500 }).then(() => true, () => false);
+        check('hand, piano chord check: the hand on its keys, and after "Jetzt du" the first key counts', offer.startsWith('Zeig mir C') && where === '' && /Daumen auf C/.test(keysSaid) && over && counted && (await state(page)) === 'none', `${offer} · ${where} · ${keysSaid} · ${counted}`);
+        await page.goto(base + '?autostart#/change/C/Dm');
+        await page.waitForSelector('#boxa rect');
+        await page.waitForTimeout(300);
+        await pressUntilText(page, 'n', '#h1', 'Dm');
+        const near = await text(page, '#showhand');
+        await page.goto(base + '?autostart#/change/C/G');
+        await page.waitForFunction(() => /Spiel C/.test(document.querySelector('#h1')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => undefined);
+        await pressUntilText(page, 'n', '#h1', 'G');
+        const far = await text(page, '#showhand');
+        await page.keyboard.press('d');
+        await until(page, 'play', 10000);
+        const alt = (await page.locator('.hs-pic canvas').getAttribute('aria-label')) ?? '';
+        check('hand, piano changes: the change where its keys are the marked ones, elsewhere the next chord on the marked keys', near.startsWith('Zeig mir den Wechsel') && far.startsWith('Zeig mir G') && /Daumen auf G, 3 auf H und 5 auf D/.test(alt), `${near} | ${far} | ${alt}`);
+        check('hand, piano: no script errors', errors.length === 0, errors.join(' | '));
+        await browser.close();
+      };
+      // two browsers at a time: the pictures cost more than a page that only waits for sound
+      await Promise.all([chords().then(others), changes().then(keysHand)]);
     }
   }],
   ['2a', async () => {
@@ -929,6 +1214,7 @@ const sections: [string, () => Promise<void>][] = [
       await page.goto(base + '?autostart#/songs');
       await page.waitForSelector('.lib');
       await page.fill('#q', 'sheet check');
+      check('chord sheet: a pasted song has a star, so it is offered when the next song is chosen', (await page.locator('.lib li', { hasText: 'Sheet check' }).locator('[data-fav]').getAttribute('aria-pressed')) === 'true', 'star');
       await page.click('[data-del]');
       await page.click('[data-del]');
       await page.waitForFunction(() => !document.querySelector('[data-del]'), null, { timeout: 4000 }).catch(() => undefined);
@@ -943,7 +1229,7 @@ const sections: [string, () => Promise<void>][] = [
       check('songs: a search also finds songs by who made them and by a chord', spirituals >= 8 && withChord >= 8 && withChord < 60, `${spirituals} spirituals, ${withChord} with D7`);
       await page.fill('#q', '');
       await page.selectOption('#kindsel', 'melody');
-      check('songs: the list can be narrowed to tunes on single strings, the riffs and the pentatonic among them', (await rows()) >= 28 && (await rows()) <= 40 && (await text(page, '.lib')).includes('Greensleeves') && (await text(page, '.lib')).includes('Riff 1') && !(await text(page, '.lib')).includes('Skip to My Lou'), `${await rows()} tunes`);
+      check('songs: the list can be narrowed to tunes on single strings, the riffs and the pentatonic among them', (await rows()) >= 28 && (await rows()) <= 60 && (await text(page, '.lib')).includes('Greensleeves') && (await text(page, '.lib')).includes('Riff 1') && !(await text(page, '.lib')).includes('Skip to My Lou'), `${await rows()} tunes`);
       await page.selectOption('#kindsel', '');
       await page.fill('#q', 'check song');
       await page.click('[data-del]');
@@ -1003,13 +1289,13 @@ const sections: [string, () => Promise<void>][] = [
       const toc = (): Promise<string[]> => page.locator('#toc [data-page] b').allInnerTexts();
       check(
         'basics: the handbook has every introduction of the guitar, in chapters and in the order to read them',
-        (await toc()).length === 18 && (await toc())[0] === 'The guitar, and how to hold it' && (await toc()).includes('Hammer-on and pull-off') && (await toc()).includes('Sore fingertips, and practice in the head') && (await toc()).includes('Strumming patterns') && (await toc()).includes('Power chords') && (await toc()).includes('Playing by ear') && !(await toc()).includes('Finding the keys') && (await page.locator('#toc .chap').count()) === 8 && (await text(page, '#toc .chap >> nth=1')).includes('Chords'),
+        (await toc()).length === 19 && (await toc())[0] === 'The guitar, and how to hold it' && (await toc()).includes('Hammer-on and pull-off') && (await toc()).includes('Slides, bends and vibrato') && (await toc()).includes('Sore fingertips, and practice in the head') && (await toc()).includes('Strumming patterns') && (await toc()).includes('Power chords') && (await toc()).includes('Playing by ear') && !(await toc()).includes('Finding the keys') && (await page.locator('#toc .chap').count()) === 8 && (await text(page, '#toc .chap >> nth=1')).includes('Chords'),
         `${(await toc()).length} pages in ${await page.locator('#toc .chap').count()} chapters`,
       );
       // it opens on a page, not on a list: the first one that has not been read, with its picture
       const opened = await text(page, '#ttl');
       const readBefore = await page.locator('#toc a.read').count();
-      check('basics: the handbook opens on the first page that has not been read, with its picture and the way on', (await toc()).includes(opened) && (await page.locator('#leaf .pic svg *').count()) > 5 && (await page.locator('#leaf .points li').count()) >= 3 && /^next/i.test(await text(page, '#next')) && /\d+ of 18 read/.test(await text(page, '#meter')) && /comes up/i.test(await text(page, '#leaf .used')), `${opened} | ${await text(page, '#meter')} | ${await text(page, '#next')}`);
+      check('basics: the handbook opens on the first page that has not been read, with its picture and the way on', (await toc()).includes(opened) && (await page.locator('#leaf .pic svg *').count()) > 5 && (await page.locator('#leaf .points li').count()) >= 3 && /^next/i.test(await text(page, '#next')) && /\d+ of 19 read/.test(await text(page, '#meter')) && /comes up/i.test(await text(page, '#leaf .used')), `${opened} | ${await text(page, '#meter')} | ${await text(page, '#next')}`);
       const nextBox = await page.locator('#next').boundingBox();
       check('basics: the way on to the next page is in view without scrolling', !!nextBox && nextBox.y + nextBox.height <= 900, `Next ends at ${Math.round((nextBox?.y ?? 0) + (nextBox?.height ?? 0))} of 900`);
       await page.keyboard.press('ArrowRight');
@@ -1023,8 +1309,8 @@ const sections: [string, () => Promise<void>][] = [
       await page.goto(base + '?autostart#/basics');
       await page.waitForSelector('#leaf h2');
       await pickInstrument(page, 'piano');
-      await page.waitForFunction(() => document.querySelectorAll('#toc [data-page]').length === 14, null, { timeout: 3000 }).catch(() => undefined);
-      check('basics: the piano has a handbook of its own, with chapters on chords and on what lies beyond five fingers', (await toc()).length === 16 && (await toc()).includes('Finding the keys') && (await toc()).includes('Both hands together: a bass under the melody') && (await toc()).includes('What a chord is, on the piano') && (await toc()).includes('Passing the thumb under') && (await toc()).includes('Broken chords') && !(await toc()).includes('How to strum') && (await page.locator('#toc .chap').count()) === 7 && (await page.locator('#toc .thumb').count()) === 16, `${(await toc()).length} pages in ${await page.locator('#toc .chap').count()} chapters`);
+      await page.waitForFunction(() => document.querySelectorAll('#toc [data-page]').length === 18, null, { timeout: 3000 }).catch(() => undefined);
+      check('basics: the piano has a handbook of its own, with chapters on chords and on what lies beyond five fingers', (await toc()).length === 18 && (await toc()).includes('Falling notes') && (await toc()).includes('Finding the keys') && (await toc()).includes('Joined notes') && (await toc()).includes('Both hands together: a bass under the melody') && (await toc()).includes('What a chord is, on the piano') && (await toc()).includes('Passing the thumb under') && (await toc()).includes('Broken chords') && !(await toc()).includes('How to strum') && (await page.locator('#toc .chap').count()) === 7 && (await page.locator('#toc .thumb').count()) === 18, `${(await toc()).length} pages in ${await page.locator('#toc .chap').count()} chapters`);
       await page.click('#toc [data-page="p-move"]');
       await page.waitForFunction(() => document.querySelector('#ttl')?.textContent === 'From chord to chord', null, { timeout: 3000 }).catch(() => undefined);
       check('basics: a page of the piano has its picture and says where it comes up', (await page.locator('#leaf .pic svg rect').count()) >= 15 && /chord changes on the piano/.test(await text(page, '#leaf .used')), await text(page, '#leaf .used'));
@@ -1150,6 +1436,116 @@ const sections: [string, () => Promise<void>][] = [
 
       check('practice instrument: hardly any string had to be played twice to be heard', repeated() <= 2, `${repeated()} repeated`);
       check('practice instrument: no script errors', errors.length === 0, errors.join(' | '));
+      await browser.close();
+    }
+  }],
+  ['2k', async () => {
+    // 2k. the band follows the player: tonight's night with the chords of the week's song
+    const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+    const ringing = (c: string): [string, unknown] => ['chord:' + c, { level: 2, best: 10, last: Date.now(), tops: 0, strings: 6 }];
+    const { browser, page, errors } = await guitarPage({ weeks: { guitar: { id: 'amazing-grace-chords', start: today } }, skills: Object.fromEntries(['G', 'C', 'D', 'Em'].map(ringing)) });
+    const scene = (key: string): Promise<string> => page.evaluate((k) => (document.querySelector('#scene') as HTMLElement | null)?.dataset[k] ?? '', key);
+    const way = async (): Promise<string[]> => (await scene('way')).split(' ').filter(Boolean);
+
+    await page.goto(base + '?autostart#/night');
+    await page.waitForSelector('#brief', { timeout: 8000 });
+    const lead = await text(page, '.night-lead');
+    check('night: the start page says that the band follows, and what the ring means', lead.startsWith('The band plays the chord you strike.') && lead.includes('Amazing Grace') && (await page.locator('.night-chords small').count()) === 0, lead);
+    await startRun(page);
+    check('night: before the first strike the band has no chord', (await scene('band')) === '' && (await way()).length === 0, await scene('band'));
+    const seen: string[] = [];
+    let struck = 0;
+    let ringed = 0;
+    let followed = 0;
+    for (let i = 0; i < 8; i++) {
+      const before = await way();
+      const want = await scene('next');
+      if (!want) break;
+      await page.keyboard.press('n');
+      await page.waitForFunction((n) => ((document.querySelector('#scene') as HTMLElement).dataset.way ?? '').split(' ').filter(Boolean).length > n, before.length, { timeout: 2500 }).catch(() => undefined);
+      const after = await way();
+      if (after.length <= before.length) continue;
+      struck++;
+      if (after[before.length] === want) ringed++;
+      // at 120 beats a minute the strike beat is at most 0.62 s after the report
+      await page.waitForTimeout(900);
+      const on = await scene('band');
+      if (on === after[after.length - 1]) followed++;
+      seen.push(`${want}>${after[before.length]}>${on}`);
+    }
+    check('night: the ringed piece is struck, and from its beat on the band is on that chord', struck >= 5 && ringed === struck && followed === struck, seen.join(' '));
+    await page.screenshot({ path: resolve(out, 'night-led.png') });
+
+    // a run in which nothing is played: no praise, no try, no tempo
+    await page.goto(base + '?autostart#/run/changes/1');
+    await startRun(page);
+    await page.waitForSelector('#rerun', { timeout: 60000 }).catch(() => undefined);
+    const idle = await text(page, '.night-gains');
+    check('changes run: with nothing played it praises nothing and says what to look at', idle.includes('No strum was heard.') && !/whole band|Next time/.test(idle), idle.replace(/\s+/g, ' '));
+
+    // small windows: the start page and the strip fit
+    const cut: string[] = [];
+    for (const [width, height] of [[1280, 600], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(base + '?autostart#/nf');
+      await page.waitForSelector('.night-card');
+      await page.goto(base + '?autostart#/night');
+      await page.waitForSelector('#begin', { timeout: 8000 });
+      const fits = (sel: string): Promise<boolean> => page.evaluate((s) => { const r = document.querySelector(s)!.getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1; }, sel);
+      if (!(await fits('#begin'))) cut.push(`start at ${width}x${height}`);
+      await startRun(page);
+      if (!(await fits('#tab'))) cut.push(`strip at ${width}x${height}`);
+      await page.screenshot({ path: resolve(out, `night-${width}.png`) });
+    }
+    check('night: the start page and the strip fit a small window and a phone', cut.length === 0, cut.join('; '));
+    check('night, led: no script errors', errors.length === 0, errors.join(' | '));
+    await browser.close();
+
+    // paused between a strum and the beat it strikes on: the strike is still heard when the band comes back, though the
+    // chain has brought in nothing but the drums yet
+    {
+      const { browser, page, errors } = await guitarPage({ weeks: { guitar: { id: 'amazing-grace-chords', start: today } }, skills: Object.fromEntries(['G', 'C', 'D', 'Em'].map(ringing)), speeds: { groove: 56 } });
+      await page.goto(base + '?autostart#/night');
+      await page.waitForSelector('#brief', { timeout: 8000 });
+      // every turn of the band is written down: as text, or the import would be the runner's and not the page's
+      await page.evaluate(`import('/src/audio/engine.ts').then(({ engine }) => {
+        const play = engine.playBand.bind(engine);
+        window.turns = [];
+        engine.playBand = (...a) => {
+          const h = play(...a);
+          return { ...h, turn: (at, bar, o) => { window.turns.push({ ahead: at - engine.now(), bass: o?.stab?.bass ?? 0 }); h.turn(at, bar, o); } };
+        };
+      })`);
+      await startRun(page);
+      await page.keyboard.press('n');
+      await page.waitForFunction(() => !!(document.querySelector('#scene') as HTMLElement).dataset.way, null, { timeout: 4000 }).catch(() => undefined);
+      await page.keyboard.press('Space');
+      await page.waitForFunction(() => document.querySelector('#pause')?.getAttribute('aria-pressed') === 'true', null, { timeout: 2000 }).catch(() => undefined);
+      await page.keyboard.press('Space');
+      const turned = await page.waitForFunction(() => { const t = (window as unknown as { turns: { ahead: number; bass: number }[] }).turns; return t.length >= 2 ? t : null; }, null, { timeout: 3000 }).then((h) => h.jsonValue()).catch(() => null);
+      check('night: a strike a pause fell on is heard when the band comes back', !!turned && turned[1]!.ahead > 0 && turned[1]!.bass > 0 && turned[1]!.bass === turned[0]!.bass, JSON.stringify(turned));
+      check('night, paused on a strike: no script errors', errors.length === 0, errors.join(' | '));
+      await browser.close();
+    }
+
+    // one chord of the song known: its next one is there, named as new with its shape before anything moves
+    {
+      const { browser, page, errors } = await guitarPage({ weeks: { guitar: { id: 'clementine', start: today } }, skills: Object.fromEntries([ringing('G')]) });
+      await page.goto(base + '?autostart#/night');
+      await page.waitForSelector('#brief', { timeout: 8000 });
+      const shapes = (await page.locator('.night-chords figcaption').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
+      check('night: with one chord of the song known its next one joins it, shown as new', shapes.length === 2 && shapes.filter((x) => x.endsWith(' new')).length === 1 && (await page.locator('.night-chords svg').count()) === 2 && (await text(page, '.night-lead')).includes('Clementine'), `${shapes.join(', ')} · ${await text(page, '.night-lead')}`);
+      check('night, a new chord: no script errors', errors.length === 0, errors.join(' | '));
+      await browser.close();
+    }
+    // none of them known: two chords, and the page does not call them the song's
+    {
+      const { browser, page, errors } = await guitarPage({ weeks: { guitar: { id: 'clementine', start: today } }, skills: Object.fromEntries(['Em', 'Am'].map(ringing)) });
+      await page.goto(base + '?autostart#/night');
+      await page.waitForSelector('#brief', { timeout: 8000 });
+      const lead = await text(page, '.night-lead');
+      check('night: two chords that are not the song\'s are called that', lead === 'The band plays the chord you strike. Two chords, back and forth.' && (await page.locator('.night-chords figure').count()) === 2, lead);
+      check('night, two chords: no script errors', errors.length === 0, errors.join(' | '));
       await browser.close();
     }
   }],
@@ -1339,12 +1735,16 @@ const sections: [string, () => Promise<void>][] = [
 
       // piano
       await page.goto(base + '?autostart#/piano/ode-to-joy');
-      await page.waitForSelector('#rowA');
+      await page.waitForSelector('#fall .fb');
       await page.waitForTimeout(600);
-      await press(page, 'n', 2, 500);
-      await page.keyboard.press('w');
-      await page.waitForTimeout(500);
-      check('piano: a wrong key is named', (await text(page, '#fbk')).startsWith('Heard'), await text(page, '#fbk'));
+      // on a busy machine the listener may not be up yet when the first key is played: played again, as a player would
+      await pressUntilText(page, 'n', '#eb', 'key 2 of');
+      await page.waitForTimeout(350);
+      await pressUntilText(page, 'n', '#eb', 'key 3 of');
+      await page.waitForTimeout(350);
+      await pressUntilText(page, 'w', '#fbk', 'That was');
+      await page.waitForTimeout(350);
+      check('piano: a wrong key is named', /^That was [A-G]/.test(await text(page, '#fbk')), await text(page, '#fbk'));
       await page.screenshot({ path: resolve(out, 'piano.png') });
       await press(page, 'n', 6, 500);
       // the last key is reported a moment after it is struck: wait for the verdict rather than for a fixed time
@@ -1352,7 +1752,7 @@ const sections: [string, () => Promise<void>][] = [
       check('piano: the phrase is finished', (await text(page, '#fbk')).includes('of full speed'), await text(page, '#fbk'));
 
       await page.goto(base + '?autostart#/piano/twinkle/2');
-      await page.waitForSelector('#rowA');
+      await page.waitForSelector('#fall .fb');
       await playAlong(7);
       await page.waitForFunction(() => document.querySelector('#fbk')?.textContent?.includes('on the click'), null, { timeout: 8000 }).catch(() => undefined);
       check('piano: a phrase played with the click is on the click', (await hits()) >= 6, await text(page, '#fbk'));
@@ -1384,18 +1784,22 @@ const sections: [string, () => Promise<void>][] = [
       await page.screenshot({ path: resolve(out, 'brief-keys.png') });
       await startRun(page);
       await press(page, 'n', 12, 380);
-      check('piano session: keys played in the run score', (await points()) >= 100 && (await page.locator('#con rect').count()) > 10, `score ${await points()}`);
+      check('piano session: keys played in the run score', (await points()) >= 100 && (await page.locator('#confall .fb, #confall .fk').count()) > 10, `score ${await points()}`);
       await page.screenshot({ path: resolve(out, 'run-keys.png') });
       await page.click('#skipstep');
       await page.waitForFunction(() => /Step 3 of 4/.test(document.querySelector('#eb')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => undefined);
       check('piano session: by ear before the piece: motifs from it to play back', /Step 3 of 4 · Play it back/.test(await text(page, '#eb')), await text(page, '#eb'));
       await page.click('#nextstep');
-      await page.waitForSelector('#rowA');
+      await page.waitForSelector('#fall .fb');
       check('piano session: then the piece', (await text(page, '#eb')).includes('Step 4 of 4'), await text(page, '#eb'));
       await page.waitForTimeout(600);
       await press(page, 'n', 8, 450);
       await page.waitForTimeout(3200);
       await press(page, 'n', 8, 450);
+      // the half sat quickly, and there is time left: the same step goes on with the click, and waits for the first key
+      await page.waitForFunction(() => /with the click/.test(document.querySelector('#eb')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => undefined);
+      check('piano session: a half that sat quickly goes on with the click in the same step', /Step 4 of 4 .* Phrase 1 of 6 · with the click at \d+%/.test(await text(page, '#eb')) && (await page.waitForSelector('#app[data-armed]', { timeout: 4000 }).then(() => true).catch(() => false)), await text(page, '#eb'));
+      await page.click('#nextstep');
       const pianoDone = await page
         .waitForFunction(() => document.querySelector('h1')?.textContent?.startsWith('Done.'), null, { timeout: 8000 })
         .then(() => true)
@@ -1426,12 +1830,12 @@ const sections: [string, () => Promise<void>][] = [
     }
   }],
   ['2q', async () => {
-    // 2q. practice instrument path, piano: its chords: the book of pieces, the chord check, changes, pieces of chords, the games, the path
+    // 2q. practice instrument path, piano, with the music shown as blocks (the falling notes have 2k): its chords: the book of pieces, the chord check, changes, pieces of chords, the games, the path
     {
       const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--lang=en-US'] });
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       await ctx.addInitScript(() => {
-        if (!localStorage.getItem('noise-floor/v1')) localStorage.setItem('noise-floor/v1', JSON.stringify({ settings: { a4: 440, buzz: 0.5, mic: false, practiceInstrument: true, strumSelect: true, instrument: 'piano' }, current: { guitar: 'scarborough-fair' } }));
+        if (!localStorage.getItem('noise-floor/v1')) localStorage.setItem('noise-floor/v1', JSON.stringify({ settings: { a4: 440, buzz: 0.5, mic: false, practiceInstrument: true, strumSelect: true, instrument: 'piano', pianoView: 'strip' }, current: { guitar: 'scarborough-fair' } }));
       });
       const page = await ctx.newPage();
       const errors: string[] = [];
@@ -1495,7 +1899,7 @@ const sections: [string, () => Promise<void>][] = [
       await page.waitForSelector('#boxa rect');
       check('piano chord change: the two chords as keys, and the first one asked for', (await text(page, '#h1')) === 'Play C.' && (await page.locator('#boxa rect').count()) >= 15 && (await page.locator('#boxb rect').count()) >= 15 && (await text(page, '.auto')).includes('1 thumb'), await text(page, '#h1'));
       await pressUntilText(page, 'n', '#h1', 'Change to G');
-      check('piano chord change: it says how the hand gets there', /moves 4 keys up, to the right: the thumb lands on G/.test(await text(page, '#tip')), await text(page, '#tip'));
+      check('piano chord change: it says how the hand gets there', /moves four keys right: the thumb lands on G/.test(await text(page, '#tip')), await text(page, '#tip'));
       await page.screenshot({ path: resolve(out, 'keys-change.png') });
       for (const next of ['Change to C', 'Change to G', 'Change to C', 'Change to G']) await pressUntilText(page, 'n', '#h1', next);
       await pressUntilText(page, 'n', '#h1', 'one minute');
@@ -1648,7 +2052,7 @@ const sections: [string, () => Promise<void>][] = [
         for (const k of ['bar:tom-dooley:D', 'bar:tom-dooley:A7']) skills[k] = { level: 5, best: 100, last: ago, tops: 3, days: 3, cold: [day(ago), 100], h: [[day(ago) - 6, 85], [day(ago) - 3, 100], [day(ago), 100]] };
         for (const c of ['Em', 'Am', 'C', 'G', 'D', 'A']) skills['chord:' + c] = { level: 2, best: 10, last: now - DAY, tops: 0, strings: 6, days: 3, cold: [day(now - DAY), 12], h: [[day(now) - 9, 20], [day(now) - 5, 14], [day(now) - 1, 10]] };
         const reviews = { 'guitar:tom-dooley': { since: ago, step: 0, due: ago + 3 * DAY, at: 0 } };
-        localStorage.setItem('noise-floor/v1', JSON.stringify({ settings: { a4: 440, mic: false, practiceInstrument: true, strumSelect: false }, skills, reviews, sessions: [now - 2 * DAY, now - 3 * DAY], current: { guitar: 'amazing-grace-chords' }, weeks: { guitar: { id: 'amazing-grace-chords', start: day(now) - 1 } }, practice: { [day(now - 2 * DAY)]: 900 } }));
+        localStorage.setItem('noise-floor/v1', JSON.stringify({ settings: { a4: 440, mic: false, practiceInstrument: true, strumSelect: false }, skills, reviews, lines: { 'guitar:tom-dooley': { n: 8, l: Array.from({ length: 8 }, () => ({ learned: ago, best: 100 })), whole: ago } }, sessions: [now - 2 * DAY, now - 3 * DAY], current: { guitar: 'amazing-grace-chords' }, weeks: { guitar: { id: 'amazing-grace-chords', start: day(now) - 1 } }, practice: { [day(now - 2 * DAY)]: 900 } }));
       });
       const page = await ctx.newPage();
       const errors: string[] = [];
@@ -1665,7 +2069,7 @@ const sections: [string, () => Promise<void>][] = [
       // the repertoire: what can be played, and a song due to come back
       await page.goto(base + '?autostart#/repertoire');
       await page.waitForSelector('.rep');
-      check('repertoire: a song played clean all through is in it, with its best, its last cold try and that it is due', (await text(page, 'h1')) === 'You can play 1 song.' && (await text(page, '.rep')).includes('Tom Dooley') && (await text(page, '.rep .fresh')).includes('DUE') && (await text(page, '.duebox')).includes('Due today: Tom Dooley'), `${await text(page, 'h1')} | ${(await text(page, '.rep')).replace(/\s+/g, ' ').slice(0, 120)}`);
+      check('repertoire: a song played clean all through is in it, with its best, its last cold try and that it is due', (await text(page, 'h1')) === '1 song you can play whole.' && (await text(page, '.rep')).includes('Tom Dooley') && (await text(page, '.rep .fresh')).includes('DUE') && (await text(page, '.duebox')).includes('Due today: Tom Dooley'), `${await text(page, 'h1')} | ${(await text(page, '.rep')).replace(/\s+/g, ' ').slice(0, 120)}`);
       await page.screenshot({ path: resolve(out, 'repertoire.png') });
       // the session takes it, right after tuning
       await page.goto(base + '?autostart#/');
@@ -1681,6 +2085,7 @@ const sections: [string, () => Promise<void>][] = [
       await page.waitForFunction(() => /Still there, from cold|slipped a little/.test(document.querySelector('#fbk')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => undefined);
       const visited = await page.evaluate(() => JSON.parse(localStorage.getItem('noise-floor/v1')!).reviews['guitar:tom-dooley']);
       check('visit: a clean visit pushes the next one out to ten days', (await text(page, '#fbk')).includes('Still there, from cold. It comes back in 10 days.') && visited.step === 1, `${await text(page, '#fbk')} | step ${visited.step}`);
+      check('visit: one that held opens the next form of the song, and says so', (await text(page, '#fbk')).includes('One of the next evenings it gets upstrokes.') && !!visited.forms?.strum?.opened, JSON.stringify(visited.forms));
 
       // the loop: the bars on show go round, one bar counted in; [ and ] take in more
       await page.goto(base + '?autostart#/song/amazing-grace-chords/2');
@@ -1754,7 +2159,7 @@ const sections: [string, () => Promise<void>][] = [
       const boxTab = await page.locator('.toolbox #beats').count();
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => location.hash === '#/songs' && !document.querySelector('.toolbox'), null, { timeout: 4000 }).catch(() => undefined);
-      check('toolbox: Q opens the tools over the page, its tabs switch tool, Esc goes back to the page', boxOpen.tabs === 5 && boxOpen.behind >= 1 && boxOpen.at.startsWith('#/tuner') && boxTab === 1 && (await page.evaluate(() => location.hash)) === '#/songs' && (await page.locator('.toolbox').count()) === 0, JSON.stringify({ ...boxOpen, boxTab }));
+      check('toolbox: Q opens the tools over the page, its tabs switch tool, Esc goes back to the page', boxOpen.tabs === 6 && boxOpen.behind >= 1 && boxOpen.at.startsWith('#/tuner') && boxTab === 1 && (await page.evaluate(() => location.hash)) === '#/songs' && (await page.locator('.toolbox').count()) === 0, JSON.stringify({ ...boxOpen, boxTab }));
       await page.goto(base + '?autostart#/metronome');
       await page.waitForSelector('#beats');
       for (let i = 0; i < 4; i++) {
@@ -1801,12 +2206,12 @@ const sections: [string, () => Promise<void>][] = [
         localStorage.setItem('noise-floor/v1', JSON.stringify(s));
       });
       await page.goto(base + '?autostart#/piano/swing-low~keys~hands/1');
-      await page.waitForSelector('#rowA');
+      await page.waitForSelector('#fall .fb');
       check('both hands: the left hand strikes the root first, with the little finger', (await text(page, '#h1')).startsWith('Left hand: ') && (await text(page, '#h1')).includes('little finger'), await text(page, '#h1'));
       await pressUntilText(page, 'n', '#h1', 'right hand');
       check('both hands: then the right hand strikes the chord', (await text(page, '#h1')).startsWith('Now the right hand: '), await text(page, '#h1'));
-      await page.keyboard.press('s');
-      await page.waitForTimeout(300);
+      // from the falling notes to the blocks, and on to the staff
+      await press(page, 's', 2, 300);
       const staffText = await page.evaluate(() => document.querySelector('#rowA')?.textContent ?? '');
       check('the staff: S shows the piece on two staffs, the names under the notes while it is learned', staffText.includes('𝄞') && staffText.includes('𝄢') && /C3/.test(staffText), staffText.slice(0, 40));
       await page.screenshot({ path: resolve(out, 'both-hands.png') });
@@ -1829,6 +2234,245 @@ const sections: [string, () => Promise<void>][] = [
       check('short session: five minutes are the first step and the song', /Step 1 of 2/.test(await text(page, '#eb')), await text(page, '#eb'));
 
       check('new pages: no script errors', errors.length === 0, errors.join(' | '));
+      await browser.close();
+    }
+  }],
+  ['2w', async () => {
+    // 2w. the whole song: what puts it on the shelf, the way up to full speed, and what an older save gets
+    {
+      const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--lang=en-US'] });
+      const errors: string[] = [];
+      /** a page of its own on a save of its own; `lines` are the best tempos of the lines of a song, by its id */
+      const visit = async <T>(route: string, wait: string, save: (now: number, day: (t: number) => number) => Record<string, unknown>, fn: (p: Page) => Promise<T>): Promise<T> => {
+        const now = Date.now();
+        const day = (t: number): number => Math.floor((t - new Date(t).getTimezoneOffset() * 60000) / 86400000);
+        const state = { settings: { mic: false, practiceInstrument: true, instrument: 'guitar', lang: 'en', band: 'click', strumSelect: false, lessonHowOff: { guitar: true } }, ...save(now, day) };
+        const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+        await ctx.addInitScript((s) => {
+          if (!localStorage.getItem('noise-floor/v1')) localStorage.setItem('noise-floor/v1', s);
+        }, JSON.stringify(state));
+        const page = await ctx.newPage();
+        page.on('pageerror', (e) => errors.push(e.message));
+        await page.goto(base + '?autostart#/' + route);
+        await page.waitForSelector(wait, { timeout: 8000 }).catch(() => undefined);
+        try {
+          return await fn(page);
+        } finally {
+          await ctx.close();
+        }
+      };
+      const raw = async (p: Page, sel: string): Promise<string> => ((await p.locator(sel).first().textContent({ timeout: 4000 }).catch(() => '')) ?? '').replace(/\s+/g, ' ');
+      const saved = (p: Page): Promise<{ reviews: Record<string, { due: number }>; lines: Record<string, { n: number; whole?: number; go?: number; l: { best?: number }[] }>; progress: Record<string, number> }> => p.evaluate(() => JSON.parse(localStorage.getItem('noise-floor/v1')!));
+      /** the song played from the count to the last step, every step when the marker is on it */
+      const run = async (p: Page, steps: number): Promise<void> => {
+        if (await p.waitForSelector('#app[data-armed]', { timeout: 6000 }).then(() => true).catch(() => false)) await p.keyboard.press('Space');
+        await along(p, steps);
+      };
+      const along = async (p: Page, steps: number): Promise<void> => {
+        for (let i = 0; i < steps; i++) {
+          await p.waitForFunction((n) => Number((document.querySelector('#app') as HTMLElement).dataset.step ?? -1) >= n, i, { timeout: 15000 });
+          await p.keyboard.press('n');
+        }
+      };
+      const says = (p: Page, re: string): Promise<unknown> => p.waitForFunction((r) => new RegExp(r).test(document.querySelector('#fbk')?.textContent ?? ''), re, { timeout: 10000 }).catch(() => undefined);
+      const lined = (now: number, id: string, n: number, best: number): Record<string, unknown> => ({ ['guitar:' + id]: { n, l: Array.from({ length: n }, () => ({ learned: now - 2 * 86400000, best })) } });
+
+      // the finale: every line was in time before, the shelf waits for the whole run
+      const finale = await visit('song/skip-to-my-lou/3', '#rowA', (now) => ({ lines: lined(now, 'skip-to-my-lou', 4, 100) }), async (p) => {
+        const before = Object.keys((await saved(p)).reviews ?? {});
+        await run(p, 32);
+        await says(p, 'start to end\\. New in your repertoire|not yet|broke|slip');
+        const s = await saved(p);
+        return { before, fbk: await raw(p, '#fbk'), shelf: Object.keys(s.reviews ?? {}), whole: !!s.lines['guitar:skip-to-my-lou'].whole };
+      });
+      check('whole song: every line in time is not the song yet; one run from start to end at full speed that holds puts it on the shelf', finale.before.length === 0 && finale.fbk.includes('That was the whole song, start to end. New in your repertoire') && finale.shelf.join() === 'guitar:skip-to-my-lou' && finale.whole, JSON.stringify(finale));
+
+      // a run that breaks: nothing goes on the shelf, and the bars that broke are named
+      const broken = await visit('song/skip-to-my-lou/3', '#rowA', (now) => ({ lines: lined(now, 'skip-to-my-lou', 4, 100) }), async (p) => {
+        await run(p, 16);
+        await says(p, '\\d+ of 32');
+        const s = await saved(p);
+        return { fbk: await raw(p, '#fbk'), shelf: Object.keys(s.reviews ?? {}).length, whole: !!s.lines['guitar:skip-to-my-lou'].whole };
+      });
+      check('whole song: half of it played does not count as the song', /16 of 32|1[5-7] of 32/.test(broken.fbk) && broken.shelf === 0 && !broken.whole, JSON.stringify(broken));
+
+      // a song on the shelf from before, never played whole: its page says so, its next visit is all of it, first a little slower
+      const old = (lang: string) => (now: number): Record<string, unknown> => ({ settings: { mic: false, practiceInstrument: true, instrument: 'guitar', lang, band: 'click', strumSelect: false, lessonHowOff: { guitar: true } }, lines: null, reviews: { 'guitar:tom-dooley': { since: now - 20 * 86400000, step: 1, due: now - 86400000, at: 0 } } });
+      const page1 = await visit('songs/tom-dooley', '#app h1', old('en'), (p) => raw(p, '#app'));
+      check('whole song: an older song of the shelf that was never played through says so on its page', page1.includes('never played from start to end here'), page1.slice(0, 200));
+      const page2 = await visit('songs/tom-dooley', '#app h1', old('de'), (p) => raw(p, '#app'));
+      check('whole song, German: the same on its page', page2.includes('noch nie von Anfang bis Ende gespielt'), page2.slice(0, 200));
+      const cold = await visit('song/tom-dooley/review', '#rowA', old('en'), async (p) => {
+        await p.waitForFunction(() => /Played again from cold/.test(document.querySelector('#eb')?.textContent ?? ''), null, { timeout: 6000 }).catch(() => undefined);
+        return { eb: await raw(p, '#eb'), kept: Object.keys((await saved(p)).reviews ?? {}).join() };
+      });
+      check('whole song: its next visit is all of it, first at 85%, and it stays on the shelf meanwhile', /Played again from cold · all of it · 85%/i.test(cold.eb) && cold.kept === 'guitar:tom-dooley', JSON.stringify(cold));
+
+      // the way up in a session: the whole song at the tempo every line goes at, a step faster once it holds
+      const week = (best: number) => (now: number, day: (t: number) => number): Record<string, unknown> => ({ lines: { 'guitar:skip-to-my-lou': { ...(lined(now, 'skip-to-my-lou', 4, best)['guitar:skip-to-my-lou'] as object), days: 2, day: day(now) - 1 } }, sessions: [now - 86400000], weeks: { guitar: { id: 'skip-to-my-lou', start: day(now) - 2 } }, current: { guitar: 'skip-to-my-lou' }, plan: { when: 'dinner', minutes: 10 }, progress: { 'session:guitar:day': day(now), 'session:guitar:step': 2 } });
+      const slow = await visit('session', '#sp-go, #rowA', week(70), async (p) => {
+        if (await p.locator('#sp-go').count()) await p.click('#sp-go');
+        await p.waitForSelector('#app[data-armed]', { timeout: 6000 }).catch(() => undefined);
+        const cue = await raw(p, '#eb');
+        await p.keyboard.press('+');
+        await p.waitForTimeout(400);
+        return { cue, tempo: await raw(p, '#tempo') };
+      });
+      check('whole song: a session takes it at the tempo every line of it goes at, and + makes it faster', slow.cue.includes('Start to end at 70%') && slow.tempo === '75%', JSON.stringify(slow));
+
+      // R between the two goes of such a visit: the second go is still the visit, and counts as one
+      const visitR = await visit('song/skip-to-my-lou/review', '#rowA', (now) => ({ lines: null, reviews: { 'guitar:skip-to-my-lou': { since: now - 20 * 86400000, step: 1, due: now - 86400000, at: 0 } } }), async (p) => {
+        await run(p, 32);
+        await says(p, '\\d+ of 32');
+        const first = await raw(p, '#fbk');
+        await p.keyboard.press('r');
+        await along(p, 32);
+        await says(p, 'comes back in');
+        const s = await saved(p);
+        return { first, fbk: await raw(p, '#fbk'), days: Math.round((s.reviews['guitar:skip-to-my-lou'].due - Date.now()) / 86400000), whole: !!s.lines['guitar:skip-to-my-lou'].whole };
+      });
+      check('whole song: R between the two goes of a visit stays in the visit, and the song is counted as visited', visitR.fbk.includes('It comes back in 30 days') && visitR.days >= 29 && visitR.whole, JSON.stringify(visitR));
+
+      // the next line is announced and the player takes this one once more instead: it counts for this line alone
+      for (const key of ['Space', 'r']) {
+        const twice = await visit('session', '#sp-go, #rowA', (now, day) => ({ ...week(85)(now, day), lines: { 'guitar:skip-to-my-lou': { n: 4, l: [{ learned: now - 86400000, best: 85 }, { learned: now - 86400000 }, {}, {}], days: 1, day: day(now) } } }), async (p) => {
+          if (await p.locator('#sp-go').count()) await p.click('#sp-go');
+          await p.waitForSelector('#app[data-armed]', { timeout: 6000 }).catch(() => undefined);
+          for (let i = 0; i < 12 && (await raw(p, '#tempo')) !== '100%'; i++) await p.keyboard.press('+');
+          await run(p, 8);
+          await p.waitForSelector('.later', { timeout: 6000 }).catch(() => undefined);
+          const next = await raw(p, '#fbk');
+          await p.keyboard.press(key);
+          await along(p, 8);
+          await p.waitForSelector('.later', { timeout: 6000 }).catch(() => undefined);
+          const l = (await saved(p)).lines['guitar:skip-to-my-lou'].l;
+          return { next, eb: await raw(p, '#eb'), first: l[0].best, second: l[1].best };
+        });
+        check(`whole song: a line played once more with ${key} after the next one was announced counts for itself, not for the next`, twice.first === 100 && twice.second === undefined && twice.next.includes('line 2'), JSON.stringify(twice));
+      }
+
+      // the evening it lands on the shelf: nothing moves on by itself, and Space is the way to the next step
+      const rest = await visit('session', '#sp-go, #rowA', week(100), async (p) => {
+        if (await p.locator('#sp-go').count()) await p.click('#sp-go');
+        await run(p, 32);
+        await says(p, 'New in your repertoire');
+        const fbk = await raw(p, '#fbk');
+        await p.waitForTimeout(6500);
+        const still = (await raw(p, '#fbk')) === fbk;
+        const later = await p.locator('.later').count();
+        await p.keyboard.press('Space');
+        await p.waitForTimeout(1200);
+        return { fbk, still, later, step: (await saved(p)).progress['session:guitar:step'] };
+      });
+      check('whole song: after the run that puts it on the shelf a session waits, and Space goes to the next step', rest.fbk.includes('New in your repertoire') && rest.still && rest.later === 0 && rest.step === 3, JSON.stringify(rest));
+      check('whole song: no script errors', errors.length === 0, errors.join(' | '));
+      await browser.close();
+    }
+  }],
+  ['2y', async () => {
+    // 2y. winter: the shelf over the songs in its season and only then, a winter song among those to choose from, and
+    // the switch between the German and the English words of a song. The clock is set, so the day of the run does not matter.
+    {
+      const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--lang=en-US'] });
+      const errors: string[] = [];
+      const DECEMBER = new Date(2026, 11, 10, 18);
+      const JUNE = new Date(2027, 5, 10, 18);
+      const visit = async <T>(route: string, wait: string, settings: Record<string, unknown>, day: Date, fn: (p: Page) => Promise<T>, size: [number, number] = [1280, 600]): Promise<T> => {
+        const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] } });
+        await ctx.clock.setFixedTime(day);
+        await ctx.addInitScript((s) => {
+          if (!localStorage.getItem('noise-floor/v1')) localStorage.setItem('noise-floor/v1', JSON.stringify({ settings: { mic: false, practiceInstrument: true, instrument: 'guitar', lang: 'en', band: 'click', ...s } }));
+        }, settings);
+        const page = await ctx.newPage();
+        page.on('pageerror', (e) => errors.push(e.message));
+        await page.goto(base + '?autostart#/' + route);
+        await page.waitForSelector(wait, { timeout: 8000 }).catch(() => undefined);
+        try {
+          return await fn(page);
+        } finally {
+          await ctx.close();
+        }
+      };
+      /** what the shelf shows: its songs, where it stands, and how many colours its picture has (a blank one has one) */
+      const shelf = async (p: Page): Promise<{ links: string[]; over: boolean; inSight: boolean; colours: number; wide: number }> => {
+        await p.waitForTimeout(500);
+        return p.evaluate(() => {
+          const el = document.querySelector('.wintershelf');
+          const canvas = el?.querySelector('canvas');
+          const seen = new Set<string>();
+          if (canvas) {
+            const d = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+            for (let i = 0; i < d.length; i += 4 * 997) seen.add([d[i] >> 4, d[i + 1] >> 4, d[i + 2] >> 4].join());
+          }
+          const list = document.querySelector('#list')!.getBoundingClientRect();
+          const box = el?.getBoundingClientRect();
+          return { links: [...(el?.querySelectorAll('li a') ?? [])].map((a) => a.getAttribute('href')!), over: !!box && box.bottom <= list.top, inSight: !!box && box.top >= 0 && box.bottom <= innerHeight, colours: seen.size, wide: document.documentElement.scrollWidth - innerWidth };
+        });
+      };
+      for (const [inst, to] of [['guitar', '#/songs/'], ['piano', '#/songs/'], ['voice', '#/sing/']]) {
+        const w = await visit('songs', '#list li', { instrument: inst }, DECEMBER, async (p) => {
+          const s = await shelf(p);
+          await p.click('#allwinter');
+          await p.waitForTimeout(200);
+          const said = await p.evaluate(() => {
+            const pick = document.querySelector<HTMLSelectElement>('#picksel');
+            return pick ? (pick.value === 'winter' ? pick.selectedOptions[0].textContent! : '') : (document.querySelector('[data-pick="winter"][aria-pressed="true"]')?.textContent ?? '');
+          });
+          const rows = await p.locator('#list li:not(.sep)').count();
+          await p.locator('.wintershelf li a').first().click();
+          return { ...s, rows, said, at: await p.evaluate(() => location.hash) };
+        });
+        check(`winter: in December a shelf with a painted picture stands over the ${inst} songs, with three songs and the way to all of them`, w.links.length === 3 && w.links.every((h) => h.startsWith(to)) && w.over && w.inSight && w.colours > 40 && w.wide <= 0 && w.rows >= 4 && w.said.includes(String(w.rows)) && w.at === w.links[0], JSON.stringify(w));
+        const s = await visit('songs', '#list li', { instrument: inst }, JUNE, async (p) => ({ ...(await shelf(p)), pick: await p.locator('#picksel option[value="winter"], [data-pick="winter"]').count() }));
+        check(`winter: in June there is no shelf over the ${inst} songs, and the list can still show them`, s.links.length === 0 && s.colours === 0 && s.pick === 1, JSON.stringify(s));
+      }
+      const phone = await visit('songs', '#list li', { lang: 'de' }, DECEMBER, shelf, [390, 844]);
+      check('winter: on a phone, in German, the shelf fits the window', phone.links.length === 3 && phone.inSight && phone.wide <= 0 && phone.colours > 15, JSON.stringify(phone));
+
+      const kicks = (p: Page): Promise<string[]> => p.locator('.wsong-pick .kick').allInnerTexts();
+      const offered = await visit('week', '[data-week]', {}, DECEMBER, kicks);
+      const summer = await visit('week', '[data-week]', {}, JUNE, kicks);
+      check('winter: in December one of the songs to choose from is a winter song and says so, in June none is', offered.some((k) => /winter song/i.test(k)) && summer.length === 3 && !summer.some((k) => /winter song/i.test(k)), `${offered.join(' | ')} / ${summer.join(' | ')}`);
+
+      // the words of a song in both languages: the app's own first, the others at the switch, kept for that song
+      const words = async (p: Page, sel: string): Promise<string> => (await p.locator(sel).allInnerTexts()).join(' ').replace(/\s+/g, ' ');
+      const chords = Object.entries(WINTER_WORDS).find(([, by]) => by.en && by.de)?.[0];
+      check('winter: there is a song with its words in German and in English', !!chords, chords ?? 'none');
+      if (chords) {
+        const line = '.sp-line';
+        const two = await visit('songs/' + chords, '.wordsw', {}, DECEMBER, async (p) => {
+          const en = await words(p, line);
+          await p.click('[data-words="de"]');
+          await p.waitForTimeout(400);
+          const de = await words(p, line);
+          await p.reload();
+          await p.waitForSelector('.wordsw');
+          return { en, de, kept: await words(p, line), on: await p.locator('.wordsw [aria-pressed="true"]').innerText(), more: await p.locator('.wordsw').count() };
+        });
+        check('winter: the song page shows the words in the language of the app, the others at the switch, and remembers that', two.en !== two.de && two.kept === two.de && two.on === 'Deutsch' && two.more === 1, JSON.stringify(two).slice(0, 400));
+        const along = await visit('singalong/' + chords, '#sheet', { lang: 'de' }, DECEMBER, async (p) => {
+          const de = await words(p, '#sheet');
+          await p.click('[data-words="en"]');
+          await p.waitForTimeout(200);
+          return { de, en: await words(p, '#sheet'), wide: await p.evaluate(() => document.documentElement.scrollWidth - innerWidth) };
+        }, [390, 844]);
+        check('winter: Sing and play has the switch too, and fits a phone', along.de !== along.en && along.wide <= 0, JSON.stringify(along).slice(0, 400));
+      }
+      // one whose first syllables differ: "O Tannenbaum" and "O evergreen" begin alike
+      const sung = Object.entries(WINTER_SUNG).find(([, by]) => by.en && by.de && by.en[0].split(' ')[0] !== by.de[0].split(' ')[0])?.[0];
+      if (sung) {
+        const lesson = await visit('sing/' + encodeURIComponent(sung), '.wordsw', { instrument: 'voice' }, DECEMBER, async (p) => {
+          const en = await p.locator('h1').innerText();
+          await p.click('[data-words="de"]');
+          await p.waitForTimeout(200);
+          const switchIn = await p.locator('.wordsw').evaluate((el) => el.getBoundingClientRect().bottom <= (document.querySelector('.bar')?.getBoundingClientRect().top ?? innerHeight));
+          return { en, de: await p.locator('h1').innerText(), switchIn };
+        });
+        check('winter: the song to sing changes its words at the switch, which stands over the bar on a low window', lesson.en !== lesson.de && lesson.switchIn, JSON.stringify(lesson));
+      }
+      const plain = await visit('sing/' + encodeURIComponent('amazing-grace~voice'), '#lane', { instrument: 'voice' }, DECEMBER, (p) => p.locator('.wordsw').count());
+      check('winter: a song in one language has no switch', plain === 0, String(plain));
+      check('winter: no script errors', errors.length === 0, errors.join(' | '));
       await browser.close();
     }
   }],
@@ -1866,8 +2510,8 @@ const sections: [string, () => Promise<void>][] = [
       // 20 minutes of arc of display guidelines at a metre; the names of the keys at 20, read from the bench
       const tune = await look('song/ode-guitar/1', { instrument: 'guitar' }, '#rowA text.tn', async (p) => ({ fret: await drawn(p, '#rowA text.tn'), h1: await drawn(p, 'h1'), btn: await drawn(p, '.bar .btn') }));
       const strummed = await look('song/amazing-grace-chords/2', { instrument: 'guitar' }, '#rowA text.chn', async (p) => ({ chord: await drawn(p, '#rowA text.chn'), open: await open(p, '#cbox circle[fill="none"]') }));
-      const keysPx = await look('piano/ode-to-joy/1', { instrument: 'piano' }, '#rowA text.rn', (p) => drawn(p, '#rowA text.rn'));
-      check('reading from a metre: fret numbers and chord names are drawn 30 pixels high or near it, the instruction over 40, the names of the keys 19 or more', tune.fret >= 30 && strummed.chord >= 29 && tune.h1 >= 40 && keysPx >= 19, `frets ${tune.fret.toFixed(1)}, chords ${strummed.chord.toFixed(1)}, instruction ${tune.h1.toFixed(1)}, keys ${keysPx.toFixed(1)}`);
+      const keysPx = await look('piano/ode-to-joy/1', { instrument: 'piano' }, '#fall .fb', (p) => p.evaluate(() => Math.min(Number(document.querySelector<HTMLElement>('#fall')!.dataset.name), Number(document.querySelector<HTMLElement>('#fall')!.dataset.number))));
+      check('reading from a metre: fret numbers and chord names are drawn 30 pixels high or near it, the instruction over 40, the names of the keys and the finger numbers of the falling notes 19 or more', tune.fret >= 30 && strummed.chord >= 29 && tune.h1 >= 40 && keysPx >= 19, `frets ${tune.fret.toFixed(1)}, chords ${strummed.chord.toFixed(1)}, instruction ${tune.h1.toFixed(1)}, keys ${keysPx.toFixed(1)}`);
       // the largest type: a page to read grows as a whole; on a play screen what is read grows and the buttons stay
       const big = await look('song/ode-guitar/1', { instrument: 'guitar', uiScale: 1.3 }, '#rowA text.tn', async (p) => ({ fret: await drawn(p, '#rowA text.tn'), h1: await drawn(p, 'h1'), btn: await drawn(p, '.bar .btn'), root: await p.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)) }));
       const readRoot = await look('songs', { instrument: 'guitar', uiScale: 1.3 }, '#list li', (p) => p.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)));
@@ -1883,7 +2527,7 @@ const sections: [string, () => Promise<void>][] = [
       // tablets, lying and standing: every play screen fits, nothing to scroll sideways, the music not squeezed
       const misfits: string[] = [];
       for (const [w, h] of [[1024, 768], [1180, 820], [768, 1024]])
-        for (const [route, instrument, wait] of [['', 'guitar', '.plan'], ['song/amazing-grace-chords/2', 'guitar', '#rowA text'], ['piano/ode-to-joy/1', 'piano', '#rowA text'], ['sing/ode-to-joy~voice', 'voice', '#lane']]) {
+        for (const [route, instrument, wait] of [['', 'guitar', '.plan'], ['song/amazing-grace-chords/2', 'guitar', '#rowA text'], ['piano/ode-to-joy/1', 'piano', '#fall .fb'], ['sing/ode-to-joy~voice', 'voice', '#lane']]) {
           const f = await look(route, { instrument }, wait, (p) =>
             p.evaluate(() => {
               const bar = document.querySelector('.bar');
@@ -2065,8 +2709,9 @@ const sections: [string, () => Promise<void>][] = [
         }
         await p.waitForFunction(() => /sits|of 12/.test(document.querySelector('#h1')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => undefined);
         await p.waitForTimeout(3200);
-        return { tempo, h1: await txt(p, '#h1'), main: await txt(p, '#slacts .btn.primary'), other: await txt(p, '#sitwhole'), where: await txt(p, '#where'), eb: await txt(p, '#eb') };
+        return { tempo, h1: await txt(p, '#h1'), main: await txt(p, '#slacts .btn.primary'), other: await txt(p, '#sitwhole'), where: await txt(p, '#where'), eb: await txt(p, '#eb'), kept: await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('noise-floor/v1')!); const l = s.lines?.['guitar:amazing-grace-chords']?.l ?? []; return { first: l[0]?.best, second: l[1]?.best, shelf: Object.keys(s.reviews ?? {}).length }; }) };
       });
+      check('song lesson: a line clean at full speed counts for that line alone, and puts no song on the shelf', full.kept.first === 100 && full.kept.second === undefined && full.kept.shelf === 0, JSON.stringify(full.kept));
       check('song lesson: a line clean with the click at full speed sits too, and the next line or the whole song is offered', full.tempo === '100%' && full.h1 === 'Line 1 sits at full speed.' && full.main.startsWith('Line 2 with the click') && full.other.startsWith('The whole song') && full.where.startsWith('Line 1 of 4'), JSON.stringify(full));
       const how = await visit('songs', { instrument: 'guitar' }, '#list li', async (p) => {
         await p.goto(base + '?autostart&how#/song/amazing-grace-chords/1');
@@ -2119,6 +2764,121 @@ const sections: [string, () => Promise<void>][] = [
         return { picks, second, title: await txt(p, '.wsong-hero h1') };
       }, undefined, weekState);
       check('song of the week: another is chosen among three, and the start page takes it', chosen.picks === 3 && chosen.title === chosen.second, `${chosen.picks} picks, chose ${chosen.second}, title ${chosen.title}`);
+      // three others, a star, a song for tomorrow, one that is under way. The save is written anew on every load: moved by hash
+      const three = await visit('week', { instrument: 'guitar' }, '[data-week]', async (p) => {
+        const ids = (): Promise<string[]> => p.locator('[data-week]').evaluateAll((bs) => bs.map((b) => (b as HTMLElement).dataset.week!));
+        const before = await ids();
+        await p.click('#others');
+        const after = await ids();
+        await p.keyboard.press('Space');
+        await p.waitForSelector('.wsong-hero h1');
+        const took = await p.evaluate(() => JSON.parse(localStorage.getItem('noise-floor/v1')!).weeks.guitar.id as string);
+        return { before, after, took };
+      }, undefined, weekState);
+      check('song of the week: three others are three others, and Space takes the first of them', three.after.length === 3 && !three.after.some((x) => three.before.includes(x)) && three.took === three.after[0], JSON.stringify(three));
+      // one of the three others is listened to: coming back, the same three stand there, not the first ones
+      const heard = await visit('week', { instrument: 'guitar' }, '[data-week]', async (p) => {
+        const ids = (): Promise<string[]> => p.locator('[data-week]').evaluateAll((bs) => bs.map((b) => (b as HTMLElement).dataset.week!));
+        await p.click('#others');
+        await p.click('#others');
+        const before = await ids();
+        await p.locator('[data-hear]').nth(1).click();
+        await p.waitForSelector('.songp');
+        await p.goBack();
+        await p.waitForSelector('[data-week]');
+        const back = await ids();
+        await p.keyboard.press('Space');
+        await p.waitForSelector('.wsong-hero h1');
+        await p.evaluate(() => (location.hash = '#/week'));
+        await p.waitForSelector('[data-week]');
+        return { before, back, next: await ids() };
+      }, undefined, weekState);
+      check('song of the week: back from listening to one of three others, the same three stand there; once one is taken it begins anew', heard.before.join() === heard.back.join() && heard.next.join() !== heard.before.join(), JSON.stringify(heard));
+      const starred = await visit('week', { instrument: 'guitar' }, '[data-week]', async (p) => {
+        const star = p.locator('.wsong-pick [data-fav]').nth(2);
+        const id = await star.getAttribute('data-fav');
+        await star.click();
+        const on = await star.getAttribute('aria-pressed');
+        await p.evaluate(() => (location.hash = '#/songs'));
+        await p.waitForSelector('.lib');
+        await p.evaluate(() => (location.hash = '#/week'));
+        await p.waitForSelector('[data-week]');
+        return { id, on, third: await p.locator('.wsong-pick [data-fav]').nth(2).getAttribute('data-fav'), kick: await p.locator('.wsong-pick .kick').nth(2).innerText(), hints: await p.locator('.wsong-pick .note').count() };
+      }, undefined, weekState);
+      check('song of the week: a starred song is offered the next time', starred.on === 'true' && starred.third === starred.id && /your star/i.test(starred.kick) && starred.hints === 0, JSON.stringify(starred));
+      const today = weekState.weeks.guitar.start;
+      // the evening is through, its song on the shelf, another begun long ago: the question comes, and what is chosen is for tomorrow
+      const line = (tempo: number): object => ({ learned: Date.now() - 9e8, best: tempo });
+      const through = {
+        weeks: { guitar: { id: 'tom-dooley', start: today - 4 } },
+        reviews: { 'guitar:tom-dooley': { since: Date.now(), step: 0, due: Date.now() + 3 * 86400000, at: 0 } },
+        progress: { 'session:guitar:done': today },
+        sessions: [Date.now()],
+        lines: { 'guitar:amazing-grace-chords': { n: 4, l: [line(100), line(100), line(100), line(100)], days: 3, day: today - 9 } },
+      };
+      const later = await visit('', { instrument: 'guitar' }, '.wsong-choose h1', async (p) => {
+        const way = await txt(p, '.wsong-way');
+        const said = await txt(p, '.wsong-choose .kick');
+        await p.keyboard.press('Space');
+        await p.waitForSelector('.wsong-hero h1');
+        const hero = await txt(p, '.wsong-hero');
+        const ticks = await p.locator('.plan li.done, .plan li.cur').count();
+        const plan = await txt(p, '#seth');
+        await p.evaluate(() => (location.hash = '#/songs'));
+        await p.waitForSelector('.shelfcard');
+        const list = await txt(p, '.shelf');
+        await p.evaluate(() => (location.hash = '#/'));
+        await p.waitForSelector('#startnow');
+        await p.click('#startnow');
+        await p.waitForSelector('#strings');
+        return { way, said, hero, ticks, plan, list, eb: await txt(p, '#eb'), start: await p.evaluate(() => JSON.parse(localStorage.getItem('noise-floor/v1')!).weeks.guitar.start as number) };
+      }, undefined, through);
+      check('song of the week: the one under way is named with how far it is', /Under way: .*Amazing Grace.*every line in time/i.test(later.way) && /^Tom Dooley is on your shelf$/i.test(later.said), `${later.way} | ${later.said}`);
+      check('song of the week: chosen for tomorrow, the song list says tomorrow too', /in tomorrow's session/i.test(later.list) && !/today's session/i.test(later.list), later.list.slice(0, 200));
+      check('song of the week: chosen on a day that is done it is tomorrow\'s, without ticks, and can be started now', /It begins tomorrow/.test(later.hero) && later.ticks === 0 && /^Tomorrow/.test(later.plan) && later.eb.includes('Step 1') && later.start === today, JSON.stringify(later));
+      // a title of two lines, on a low window: the button Space presses is still in sight
+      const rings = Object.fromEntries(['Am', 'G', 'C', 'D'].map((c) => ['chord:' + c, { level: 2, best: 25, last: Date.now(), tops: 0 }]));
+      const low = await visit('', { instrument: 'guitar', lang: 'de' }, '[data-week]', async (p) => ({
+        title: await txt(p, '.wsong-pick.first h3'),
+        below: await p.locator('.wsong-pick.first .btn.primary').evaluate((b) => Math.round(b.getBoundingClientRect().bottom - innerHeight)),
+      }), { width: 1280, height: 600 }, { ...through, skills: rings, favs: ['guitar:scarborough-fair'] });
+      check('song of the week: on a low window the button of the first song is in sight, under a long title too', /einfache Fassung/.test(low.title) && low.below <= 0, JSON.stringify(low));
+      // a song that is on the shelf is not offered as the next one on its page: Today would ask again at once
+      const kept = await visit('songs/tom-dooley', { instrument: 'guitar' }, '.songp h1', async (p) => {
+        const there = await p.locator('#sp-weekbtn').count();
+        await p.evaluate(() => (location.hash = '#/songs/amazing-grace-chords'));
+        await p.waitForFunction(() => document.querySelector('.songp h1')?.textContent?.startsWith('Amazing Grace'));
+        return { there, other: await p.locator('#sp-weekbtn').count() };
+      }, undefined, { ...through, weeks: {} });
+      check('song page: only a song that is not on the shelf can be taken as the song of the week', kept.there === 0 && kept.other === 1, JSON.stringify(kept));
+      const goon = await visit('', { instrument: 'guitar' }, '.wsong-way', async (p) => {
+        await p.click('[data-goon]');
+        await p.waitForSelector('.wsong-hero h1');
+        return { title: await txt(p, '.wsong-hero h1'), form: await txt(p, '.wsong-form') };
+      }, undefined, through);
+      check('song of the week: the one under way goes on where it stands, with the whole song', /Amazing Grace/.test(goon.title) && /Whole song\s*tomorrow/i.test(goon.form), JSON.stringify(goon));
+      // on the shelf in step 3 of 4: the encore comes first, the question after it
+      const open = await visit('', { instrument: 'guitar' }, '.wsong-hero h1', async (p) => ({ go: await txt(p, '#go'), lede: await txt(p, '.wsong-hero .lede'), asks: await p.locator('.wsong-choose').count() }), undefined, { ...through, progress: { 'session:guitar:day': today, 'session:guitar:step': 3 } });
+      check('song of the week: while tonight\'s session is open the question waits, and Today goes on with the encore', open.asks === 0 && /Go on: the encore/.test(open.go) && /on your shelf/.test(open.lede), JSON.stringify(open));
+      // one's own song, pasted from there: saved and taken in one go
+      const pasted = await visit('week', { instrument: 'guitar' }, '[data-week]', async (p) => {
+        await p.click('a[href="#/import/sheet/next"]');
+        await p.waitForSelector('#sheet');
+        const back = await p.locator('a[href="#/week"]').count();
+        await p.click('#example');
+        await p.fill('#title', 'Mine next');
+        const save = await txt(p, '#save');
+        await p.click('#save');
+        await p.waitForSelector('.wsong-hero h1');
+        const kept = await p.evaluate(() => JSON.parse(localStorage.getItem('noise-floor/v1')!) as { weeks: { guitar: { id: string } }; favs: string[]; songs: { id: string }[] });
+        return { back, save, title: await txt(p, '.wsong-hero h1'), week: kept.weeks.guitar.id === kept.songs[0].id, star: kept.favs.includes(`guitar:${kept.songs[0].id}`) };
+      }, undefined, weekState);
+      check('song of the week: a chord sheet pasted from the choice is saved and taken next', pasted.back === 1 && pasted.save === 'Save and take it next' && pasted.title === 'Mine next' && pasted.week && pasted.star, JSON.stringify(pasted));
+      const upright = await visit('week', { instrument: 'guitar', lang: 'de' }, '[data-week]', (p) => p.evaluate(() => {
+        const cards = [...document.querySelectorAll('.wsong-pick')].map((c) => c.getBoundingClientRect());
+        return { wide: document.documentElement.scrollWidth - innerWidth, stacked: cards[0].bottom <= cards[1].top && cards[1].bottom <= cards[2].top, kick: document.querySelector('.wsong-pick .kick')?.textContent };
+      }), { width: 390, height: 844, mobile: true }, weekState);
+      check('song of the week: on a phone upright the three stand under each other, in German', upright.wide <= 0 && upright.stacked && upright.kick === 'Am leichtesten', JSON.stringify(upright));
 
       // words: under the notes of a tune (K), and over the chords on the sing-along page
       const words = await visit('song/oh-susanna/1', { instrument: 'guitar' }, '#rowA text', async (p) => {
@@ -2164,7 +2924,7 @@ const sections: [string, () => Promise<void>][] = [
       check('hammer-on and pull-off: an arc with h in the tab; the app waits for each note to sound', slur.arc && /Hammer on: fret 7/.test(slur.second) && /Round 1/.test(slur.fbk), JSON.stringify(slur));
 
       // both hands together on the piano
-      const together = await visit('piano/mary-lamb~together/1', { instrument: 'piano' }, '#rowA text', async (p) => {
+      const together = await visit('piano/mary-lamb~together/1', { instrument: 'piano' }, '#fall .fb', async (p) => {
         const h1 = await txt(p, '#h1');
         await p.keyboard.press('n');
         await p.waitForTimeout(1200);
@@ -2193,7 +2953,7 @@ const sections: [string, () => Promise<void>][] = [
       // phones, standing and lying: nothing to scroll sideways, the bar in the window, lying the music with room
       const misfits: string[] = [];
       for (const size of [{ width: 390, height: 844, mobile: true }, { width: 844, height: 390, mobile: true }])
-        for (const [route, instrument, wait] of [['', 'guitar', '.plan'], ['songs', 'guitar', '#list li'], ['song/amazing-grace-chords/2', 'guitar', '#rowA text'], ['piano/twinkle/1', 'piano', '#rowA text'], ['singalong/oh-susanna-chords', 'guitar', '.sbar'], ['tuner', 'guitar', '#strings']]) {
+        for (const [route, instrument, wait] of [['', 'guitar', '.plan'], ['songs', 'guitar', '#list li'], ['song/amazing-grace-chords/2', 'guitar', '#rowA text'], ['piano/twinkle/1', 'piano', '#fall .fb'], ['singalong/oh-susanna-chords', 'guitar', '.sbar'], ['tuner', 'guitar', '#strings']]) {
           const f = await visit(route, { instrument }, wait, (p) =>
             p.evaluate(() => {
               const bar = document.querySelector('.bar');
@@ -2262,6 +3022,1071 @@ const sections: [string, () => Promise<void>][] = [
 
       check('what was still missing: no script errors', errors.length === 0, errors.join(' | '));
       await browser.close();
+    }
+  }],
+  ['2u', async () => {
+    // 2u. the moving pictures of the hand where something is read or learned: the handbook, the introductions, the
+    // chord pictures of a song and of the library, and a bar of a lesson, which stands still meanwhile
+    {
+      const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--lang=en-US'] });
+      const errors: string[] = [];
+      /** the drawing code that was fetched, in the order it came */
+      const fetched: string[] = [];
+      const visitor = async (settings: Record<string, unknown>, size: [number, number]): Promise<Page> => {
+        const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] } });
+        await ctx.addInitScript((s) => {
+          if (!localStorage.getItem('noise-floor/v1')) localStorage.setItem('noise-floor/v1', JSON.stringify({ settings: { mic: false, practiceInstrument: true, lang: 'en', lessonHowOff: { guitar: true, piano: true }, ...s } }));
+        }, settings);
+        const p = await ctx.newPage();
+        p.on('pageerror', (e) => errors.push(e.message));
+        p.on('request', (r) => /\/src\/hand\//.test(r.url()) && fetched.push(new URL(r.url()).pathname));
+        return p;
+      };
+      const page = await visitor({}, [1280, 600]);
+      const state = (p = page): Promise<string> => p.evaluate(() => document.querySelector<HTMLElement>('.hstage')?.dataset.state ?? 'none');
+      const plays = (p = page): Promise<boolean> => p.waitForFunction(() => document.querySelector<HTMLElement>('.hstage')?.dataset.state === 'play', null, { timeout: 15000 }).then(() => true, () => false);
+      const frame = (p = page): Promise<string> => p.evaluate(() => document.querySelector<HTMLCanvasElement>('.hstage canvas')?.toDataURL() ?? '');
+      /** the picture and its buttons are in the window, and nothing pushes the page wider */
+      const inView = (p = page): Promise<string> =>
+        p.evaluate(() => {
+          const out = ['.hs-pic', '.hs-do'].filter((s) => {
+            const b = document.querySelector('.hstage ' + s)?.getBoundingClientRect();
+            return !b || b.width < 100 || b.top < 0 || b.left < 0 || b.bottom > innerHeight + 1 || b.right > innerWidth + 1;
+          });
+          return [...out, ...(document.documentElement.scrollWidth > innerWidth ? ['too wide'] : [])].join(' ');
+        });
+      const sheetGone = (p = page): Promise<boolean> => p.waitForFunction(() => !document.querySelector('.handwrap') && !document.querySelector<HTMLElement>('#app')!.inert, null, { timeout: 3000 }).then(() => true, () => false);
+
+      // the handbook: the drawing stands until a movement is asked for, gives it its place and gets it back
+      await page.goto(base + '?autostart#/basics/press');
+      await page.waitForSelector('.hh-row');
+      await page.waitForTimeout(700);
+      const offered = await page.locator('.hh-row [data-view]').allInnerTexts();
+      check('hand, handbook: the drawing stands, the buttons say what they show, and nothing moves or is fetched before it is asked for', (await page.locator('#leaf .pic > svg').isVisible()) && offered.length === 3 && offered.join(' ').includes('A dead string') && (await state()) === 'none' && fetched.length === 0, `${offered.join(' | ').replace(/\s+/g, ' ')} · fetched: ${fetched.length}`);
+      await page.keyboard.press('d');
+      const began = await plays();
+      const one = await frame();
+      await page.waitForTimeout(1500);
+      check('hand, handbook: D plays the first movement in the place of the drawing', began && one !== (await frame()) && !(await page.locator('#leaf .pic > svg').isVisible()) && (await text(page, '.hs-say')).length > 10, await text(page, '.hs-say'));
+      await page.waitForTimeout(600);
+      check('hand, handbook: at 1280 by 600 the picture and its buttons are in view', (await inView()) === '', await inView());
+      await page.screenshot({ path: resolve(out, 'hand-handbook.png') });
+      await page.click('.hh-row [data-view="1"]');
+      await page.waitForFunction(() => /G string|dead|C/.test(document.querySelector('.hs-say')?.textContent ?? '') && document.querySelector<HTMLElement>('.hstage')?.dataset.state === 'play', null, { timeout: 6000 }).catch(() => undefined);
+      check('hand, handbook: another movement takes its place on the same stage', (await page.locator('.hstage').count()) === 1 && (await page.locator('.hh-row [data-view="1"]').getAttribute('aria-pressed')) === 'true' && (await page.locator('.hh-row [data-view="0"]').getAttribute('aria-pressed')) === 'false', await text(page, '.hs-say'));
+      await page.click('.hh-back');
+      check('hand, handbook: "The drawing" gives the drawing back', (await state()) === 'none' && (await page.locator('#leaf .pic > svg').isVisible()) && !(await page.locator('.hh-back').isVisible()));
+      await page.keyboard.press('d');
+      await plays();
+      await page.click('#toc [data-page="barre"]');
+      await page.waitForFunction(() => document.querySelector('#leaf .hh-row')?.textContent?.includes('index finger'), null, { timeout: 4000 }).catch(() => undefined);
+      check('hand, handbook: turning the page ends the picture, and the next page begins with its drawing', (await state()) === 'none' && (await page.locator('#leaf .pic > svg').isVisible()) && (await text(page, '.hh-row')).includes('The index finger lies down'), (await text(page, '.hh-row')).replace(/\s+/g, ' '));
+
+      // an introduction, before the screen it belongs to
+      await page.goto(base + '?autostart&intros#/chord/Em');
+      await page.waitForSelector('.intro .hh-row');
+      const introSaid = (await text(page, '.intro .hh-row')).replace(/\s+/g, ' ');
+      check('hand, introduction: the drawing stands and the movement waits to be asked for', (await page.locator('#art').isVisible()) && introSaid.includes('How Em is built') && (await state()) === 'none', introSaid);
+      await page.keyboard.press('d');
+      await plays();
+      await page.waitForTimeout(500);
+      check('hand, introduction: it plays where the drawing stood, in view and in the place of the text, which waits', !(await page.locator('#art').isVisible()) && (await inView()) === '' && !(await page.locator('#h1').isVisible()) && (await page.locator('#ok').isVisible()), await inView());
+      await page.click('#ok');
+      await page.waitForFunction(() => /2 of/.test(document.querySelector('#eb')?.textContent ?? ''), null, { timeout: 3000 }).catch(() => undefined);
+      check('hand, introduction: "Got it" goes on to the next page and leaves no picture behind', (await state()) === 'none' && (await page.locator('#art').isVisible()) && (await page.locator('.hh-host').count()) === 1, await text(page, '#eb'));
+
+      // the page of a song: a tap on a chord picture
+      await page.goto(base + '?autostart#/songs/amazing-grace-chords');
+      await page.waitForSelector('[data-hand-chord="D"]');
+      const songUrl = page.url();
+      const chordName = await page.locator('[data-hand-chord="D"]').getAttribute('title');
+      await page.locator('[data-hand-chord="D"]').focus();
+      await page.keyboard.press('Enter');
+      const opened = await plays();
+      check('hand, song page: a chord picture opens the sheet with this chord being built, and the page behind waits', opened && chordName === 'Show me D' && (await text(page, '#handh')) === 'D' && (await page.evaluate(() => document.querySelector<HTMLElement>('#app')!.inert)) && (await text(page, '#handclose')).includes('Back to the song'), `${chordName} · ${await text(page, '#handclose')}`);
+      check('hand, song page: the sheet fits at 1280 by 600', (await inView()) === '' && (await page.evaluate(() => document.querySelector('.handsheet')!.scrollHeight <= document.querySelector('.handsheet')!.clientHeight + 1)), await inView());
+      await page.screenshot({ path: resolve(out, 'hand-sheet.png') });
+      await page.keyboard.press('Escape');
+      check('hand, song page: Escape closes it, and the focus is back on the chord', (await sheetGone()) && page.url() === songUrl && (await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.handChord)) === 'D');
+      await page.waitForTimeout(200);
+      await page.keyboard.press('Enter');
+      await plays();
+      await page.goBack().catch(() => undefined);
+      check('hand, song page: Back closes the sheet too and stays on the page', (await sheetGone()) && page.url() === songUrl && (await page.locator('[data-hand-chord="D"]').isVisible()), page.url().split('#')[1]);
+
+      // the chord library: the card leads to the check as before, the button beside it to the hand
+      await page.goto(base + '?autostart#/chords');
+      await page.waitForSelector('.chordcell');
+      check('hand, library: every card still leads to its chord check and has a button of its own for the hand', (await page.locator('.chordcell a.chordcard[href^="#/chord/"]').count()) === (await page.locator('.chordcell').count()) && (await page.locator('.chordcell [data-hand-chord]').count()) === (await page.locator('.chordcell').count()), `${await page.locator('.chordcell').count()} chords`);
+      await page.click('[data-hand-chord="F#m"]');
+      await plays();
+      const tabs = (await page.locator('.handsheet [data-view]').allInnerTexts()).join(' | ');
+      await page.click('.handsheet [data-view="1"]');
+      await page.waitForFunction(() => /index finger/i.test(document.querySelector('.hs-say')?.textContent ?? ''), null, { timeout: 6000 }).catch(() => undefined);
+      check('hand, library: a barre chord shows its barre as well', tabs === 'How F♯m is built | The barre' && (await page.locator('.handsheet [data-view="1"]').getAttribute('aria-pressed')) === 'true' && /index finger/i.test(await text(page, '.hs-say')), `${tabs} · ${await text(page, '.hs-say')}`);
+      await page.click('#handclose');
+      check('hand, library: the close button closes it', await sheetGone());
+
+      // a lesson without a clock: at a change, D shows this very change and nothing is counted meanwhile
+      await page.goto(base + '?autostart#/song/amazing-grace-chords/1');
+      await page.waitForSelector('#handbtn');
+      for (let i = 0; i < 12 && !(await page.locator('.handsay').count()); i++) {
+        const was = await text(page, '#eb');
+        await page.keyboard.press('n');
+        await page.waitForFunction((w) => document.querySelector<HTMLElement>('#eb')?.innerText !== w, was, { timeout: 4000 }).catch(() => undefined);
+      }
+      const at = async (p = page): Promise<string> => `${await text(p, '#eb')} · ${await text(p, '#h1')}`;
+      const saved = (p = page): Promise<string> => p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('noise-floor/v1')!).skills ?? {}));
+      const bar = await at();
+      const count = await text(page, '#eb');
+      const known = await saved();
+      check('hand, lesson: at a change the chord picture and the sentence can be pressed', (await page.locator('.handsay').count()) === 1 && (await page.locator('#handbtn').isEnabled()), await text(page, '#sub'));
+      await page.keyboard.press('d');
+      await plays();
+      const title = await text(page, '#handh');
+      await press(page, 'n', 3, 500);
+      check('hand, lesson: D shows this very change, and the lesson hears nothing meanwhile', /^From \S+ to \S+$/.test(title) && (await at()) === bar && (await saved()) === known, `${title} · ${await at()}`);
+      await page.screenshot({ path: resolve(out, 'hand-lesson.png') });
+      await page.keyboard.press('Escape');
+      check('hand, lesson: closed, it stands at the same strum', (await sheetGone()) && (await at()) === bar, await at());
+      await page.waitForTimeout(600);
+      await page.keyboard.press('n');
+      await page.waitForFunction((w) => document.querySelector<HTMLElement>('#eb')?.innerText !== w, count, { timeout: 4000 }).catch(() => undefined);
+      check('hand, lesson: and the first strum afterwards counts', (await at()) !== bar, await at());
+
+      // the same line with the click: a take that runs is dropped, and the line waits for its first strum again
+      await page.goto(base + '?autostart#/song/amazing-grace-chords/2');
+      await page.waitForSelector('#app[data-armed]');
+      const armed = await text(page, '#h1');
+      await page.keyboard.press('n');
+      await page.waitForFunction(() => Number(document.querySelector<HTMLElement>('#app')!.dataset.step) >= 1, null, { timeout: 15000 }).catch(() => undefined);
+      const before = await saved();
+      await page.click('#handbtn');
+      await plays();
+      const stands = await page.evaluate(() => document.querySelector<HTMLElement>('#app')!.dataset.step ?? 'none');
+      check('hand, lesson with the click: a tap on the chord picture stops the take', stands === 'none' && (await text(page, '#handh')).length > 0, `step ${stands}, ${await text(page, '#handh')}`);
+      await page.waitForFunction(() => document.querySelector<HTMLElement>('.hstage')?.dataset.state === 'done', null, { timeout: 40000 }).catch(() => undefined);
+      const lead = (await text(page, '#handclose')).replace(/\s+/g, ' ');
+      await page.keyboard.press('Space');
+      check('hand, lesson with the click: shown to its end, Space leads back to the line, which waits again with nothing counted', lead.includes('Space') && (await sheetGone()) && (await page.waitForSelector('#app[data-armed]', { timeout: 3000 }).then(() => true, () => false)) && (await text(page, '#h1')) === armed && (await saved()) === before, `${lead} · ${await text(page, '#h1')}`);
+      await page.waitForTimeout(600);
+      await page.keyboard.press('n');
+      check('hand, lesson with the click: the first strum starts it', await page.waitForFunction(() => document.querySelector<HTMLElement>('#app')!.dataset.step !== undefined, null, { timeout: 4000 }).then(() => true, () => false), await text(page, '#h1'));
+
+      // the piano: the chord of this bar, for a piece with chords only; in German and as narrow as a phone
+      const keys = await visitor({ instrument: 'piano', lang: 'de' }, [390, 844]);
+      await keys.goto(base + '?autostart#/piano/swing-low~keys/1');
+      await keys.waitForSelector('#handbtn:not([hidden])');
+      const bar1 = await at(keys);
+      const shows = await text(keys, '#handbtn');
+      await keys.click('#handbtn');
+      await plays(keys);
+      await keys.waitForTimeout(400);
+      check('hand, piano lesson: a piece with chords offers the chord of the bar, and the sheet fits a phone', shows.startsWith('Zeig mir ') && (await text(keys, '#handh')) === shows.replace('Zeig mir ', '').trim() && (await inView(keys)) === '', `${shows} · ${await inView(keys)}`);
+      await keys.screenshot({ path: resolve(out, 'hand-piano-phone.png') });
+      await keys.click('#handclose');
+      check('hand, piano lesson: closed, it stands at the same chord', (await sheetGone(keys)) && (await at(keys)) === bar1, await at(keys));
+      await keys.goto(base + '?autostart#/piano/ode-to-joy/1');
+      await keys.waitForSelector('#h1');
+      await keys.waitForTimeout(500);
+      check('hand, piano lesson: a melody offers no chord', !(await keys.locator('#handbtn').isVisible()));
+
+      // the setting; and a drawing that cannot be fetched
+      const other = await visitor({}, [1440, 900]);
+      await other.goto(base + '?autostart#/settings');
+      await other.waitForSelector('#hands');
+      const first = await other.locator('#hands').inputValue();
+      await other.selectOption('#hands', 'dots');
+      check('hand, settings: with the hand unless the player wants the dots alone, and the choice is kept', first === 'hand' && (await other.evaluate(() => JSON.parse(localStorage.getItem('noise-floor/v1')!).settings.hands)) === 'dots', first);
+      await other.route(/\/src\/hand\//, (r) => r.abort());
+      await other.goto(base + '?autostart#/songs/amazing-grace-chords');
+      await other.click('[data-hand-chord="G"]');
+      await other.waitForSelector('.handsheet .note:not([hidden])', { timeout: 6000 }).catch(() => undefined);
+      check('hand: if the moving picture cannot be loaded, the still one stays and says so', (await other.locator('.handsheet .hh-still svg').isVisible()) && (await text(other, '.handsheet .note')).includes('could not be loaded') && (await other.locator('.hstage').count()) === 0, await text(other, '.handsheet .note'));
+      await other.keyboard.press('Escape');
+      check('hand: and the sheet closes as ever', await sheetGone(other));
+      check('hand: no script errors', errors.length === 0, errors.join(' | '));
+      await browser.close();
+    }
+  }],
+  ['2x', async () => {
+    // 2x. where the moving pictures are found: Technique to watch (from Learn and in the toolbox), the line of a
+    // lesson, the page of a song, the handbook's new pages, and the exercises: finger gym, tuner, muted strumming
+    {
+      const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--lang=en-US'] });
+      const errors: string[] = [];
+      const visitor = async (settings: Record<string, unknown>, size: [number, number]): Promise<Page> => {
+        const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] } });
+        await ctx.addInitScript((s) => {
+          if (!localStorage.getItem('noise-floor/v1')) localStorage.setItem('noise-floor/v1', JSON.stringify({ settings: { mic: false, practiceInstrument: true, lang: 'en', lessonHowOff: { guitar: true, piano: true }, ...s } }));
+        }, settings);
+        const p = await ctx.newPage();
+        p.on('pageerror', (e) => errors.push(e.message));
+        return p;
+      };
+      const page = await visitor({}, [1280, 600]);
+      const state = (p = page): Promise<string> => p.evaluate(() => document.querySelector<HTMLElement>('.hstage')?.dataset.state ?? 'none');
+      /** a picture was asked for and has begun (a short one may be over by now) */
+      const shows = (p = page): Promise<boolean> => p.waitForFunction(() => ['play', 'done'].includes(document.querySelector<HTMLElement>('.hstage')?.dataset.state ?? ''), null, { timeout: 15000 }).then(() => true, () => false);
+      const gone = (p = page): Promise<boolean> => p.waitForFunction(() => !document.querySelector('.handwrap'), null, { timeout: 3000 }).then(() => true, () => false);
+      const names = async (p = page): Promise<string> => (await p.locator('.handsheet [data-view]').allInnerTexts()).map((t) => t.trim()).join(' | ');
+      const pressed = (p = page): Promise<string | null> => p.locator('.handsheet [data-view][aria-pressed="true"]').getAttribute('data-view');
+      /** the sheet is whole in the window, with its picture and its buttons, and nothing is wider than the window */
+      const fits = (p = page): Promise<string> =>
+        p.evaluate(() => {
+          const out = ['.handsheet', '.hs-pic', '.hs-do', '#handclose'].filter((q) => {
+            const b = document.querySelector(q)?.getBoundingClientRect();
+            return !b || b.width < 60 || b.top < -1 || b.left < -1 || b.bottom > innerHeight + 1 || b.right > innerWidth + 1;
+          });
+          return [...out, ...(document.documentElement.scrollWidth > innerWidth ? ['too wide'] : [])].join(' ');
+        });
+      const seen = (sel: string, p = page): Promise<boolean> =>
+        p.evaluate((q) => {
+          const b = document.querySelector<HTMLElement>(q);
+          const r = b?.getBoundingClientRect();
+          return !!r && b!.offsetParent !== null && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+        }, sel);
+
+      // Learn leads there from its first screen, and shows three of them further down
+      await page.goto(base + '?autostart#/learn');
+      await page.waitForSelector('.wt-to');
+      check('watch, Learn: the way to the technique is on the first screen, and three pictures are on the page', (await seen('.wt-to')) && (await page.locator('.wt-band .wt-tile').count()) === 3 && (await state()) === 'none');
+      await page.click('.wt-to');
+      await page.waitForSelector('.watchpage .wt-tile');
+      const said = await page.evaluate(() => [...document.querySelectorAll('.wt-tile')].map((t) => [t.querySelector('b')?.textContent, t.querySelector('small')?.textContent]));
+      check('watch: every picture has a name and a sentence, in groups under headings', said.length > 30 && said.every(([a, b]) => !!a && !!b) && (await page.locator('.wt-group h2').count()) === 5, `${said.length} pictures`);
+      const drawn = await page.waitForFunction(() => { const c = document.querySelector<HTMLCanvasElement>('canvas[data-still="lead"]'); return !!c && 'done' in c.dataset; }, null, { timeout: 15000 }).then(() => true, () => false);
+      const late = await page.evaluate(() => { const c = [...document.querySelectorAll<HTMLElement>('canvas[data-still]')]; return 'done' in c[c.length - 1].dataset; });
+      check('watch: the small pictures are drawn as they come into view, and nothing moves', drawn && !late && (await state()) === 'none');
+      await page.screenshot({ path: resolve(out, 'watch.png') });
+      await page.keyboard.press('Space');
+      check('watch: Space plays the line of the player\'s own song', (await shows()) && (await fits()) === '', await fits());
+      await page.keyboard.press('Escape');
+      await gone();
+      await page.locator('[data-watch="patterns"]').focus();
+      await page.keyboard.press('ArrowRight');
+      const right = await page.evaluate(() => (document.activeElement as HTMLElement).dataset.watch);
+      await page.keyboard.press('ArrowLeft');
+      const left = await page.evaluate(() => (document.activeElement as HTMLElement).dataset.watch);
+      check('watch: the arrow keys go from picture to picture', right === 'palm' && left === 'patterns', `${right}, ${left}`);
+      await page.keyboard.press('Enter');
+      const plays = await shows();
+      check('watch: one press plays it on the sheet, with a tab for each pattern, whole in the window', plays && (await page.locator('.handsheet [data-view]').count()) === 4 && (await fits()) === '', `${await names()} · ${await fits()}`);
+      await page.keyboard.press('Escape');
+      check('watch: closed, the focus is back on the picture', (await gone()) && (await page.evaluate(() => (document.activeElement as HTMLElement).dataset.watch)) === 'patterns');
+      await page.keyboard.press('Enter');
+      await shows();
+      await page.click('.hh-go');
+      const led = await page.waitForFunction(() => location.hash === '#/strum' && !document.querySelector('.handwrap'), null, { timeout: 4000 }).then(() => true, () => false);
+      await page.goBack();
+      const again = await page.waitForSelector('.watchpage', { timeout: 4000 }).then(() => true, () => false);
+      check('watch: from the sheet to where it is practised, and Back returns to the pictures', led && again && !(await page.locator('.handwrap').count()), page.url().split('#')[1]);
+
+      // in the toolbox, over any page
+      await page.goto(base + '?autostart#/songs');
+      await page.waitForSelector('.nav');
+      await page.keyboard.press('q');
+      await page.click('.tbtabs a[href="#/watch"]');
+      await page.waitForSelector('.toolbox .wt-tile');
+      await page.locator('.toolbox [data-watch="sit"]').click();
+      check('watch, toolbox: the same pictures over any page', (await shows()) && (await text(page, '#handh')) === 'Two ways to sit', await text(page, '#handh'));
+      await page.keyboard.press('Escape');
+      check('watch, toolbox: Escape closes the picture first, and the tools stay', (await gone()) && (await page.locator('.toolbox').count()) === 1);
+
+      // a lesson: the line, where the player learns which finger takes what
+      await page.goto(base + '?autostart#/song/riff-low-e/1');
+      await page.waitForSelector('#linebtn:not([hidden])');
+      const stands = async (p = page): Promise<string> => `${await text(p, '#eb')} · ${await text(p, '#h1')}`;
+      const saved = (p = page): Promise<string> => p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('noise-floor/v1')!).skills ?? {}));
+      const [was, known] = [await stands(), await saved()];
+      check('lesson, riff: "Show me this line" is in sight, and D is its key', (await seen('#linebtn')) && /Show me this line\s*D/.test(await text(page, '#linebtn')), await text(page, '#linebtn'));
+      await page.keyboard.press('d');
+      const riff = await shows();
+      await press(page, 'n', 2, 300);
+      check('lesson, riff: D shows the hand playing the line, and nothing is counted meanwhile', riff && (await text(page, '#handh')) === 'Line 1' && (await stands()) === was && (await saved()) === known, `${await text(page, '#handh')} · ${await stands()}`);
+      await page.keyboard.press('Escape');
+      check('lesson, riff: closed, it stands at the same note', (await gone()) && (await stands()) === was, await stands());
+      await page.goto(base + '?autostart#/song/amazing-grace-chords/1');
+      await page.waitForSelector('#linebtn:not([hidden])');
+      await page.click('#linebtn');
+      await shows();
+      check('lesson, chords: the line is a tab on the sheet of the chord', (await names()) === 'How G is built | This line' && (await pressed()) === '1' && (await text(page, '#handh')) === 'Line 1', `${await names()} · ${await text(page, '#handh')}`);
+      await page.click('.handsheet [data-view="0"]');
+      await page.waitForFunction(() => document.querySelector('#handh')?.textContent === 'G', null, { timeout: 4000 }).catch(() => undefined);
+      check('lesson, chords: and the chord stays the first one, under its own name', (await text(page, '#handh')) === 'G');
+      await page.keyboard.press('Escape');
+      await gone();
+      await page.goto(base + '?autostart#/song/riff-low-e/2');
+      await page.waitForSelector('#app[data-armed]');
+      const armed = await page.locator('#linebtn').isVisible();
+      await page.keyboard.press('n');
+      await page.waitForFunction(() => document.querySelector<HTMLElement>('#app')!.dataset.step !== undefined, null, { timeout: 8000 }).catch(() => undefined);
+      check('lesson with the click: offered while it waits, away while the click runs', armed && !(await page.locator('#linebtn').isVisible()));
+
+      // the piano, in German and as narrow as a phone
+      const keys = await visitor({ instrument: 'piano', lang: 'de' }, [390, 844]);
+      await keys.goto(base + '?autostart#/piano/ode-to-joy/1');
+      await keys.waitForSelector('#linebtn:not([hidden])');
+      const small = await seen('#linebtn', keys);
+      await keys.click('#linebtn');
+      check('lesson, piano: a melody has its phrase to show, on a phone too', small && (await shows(keys)) && (await text(keys, '#handh')) === 'Phrase 1' && (await fits(keys)) === '', `${await text(keys, '#handh')} · ${await fits(keys)}`);
+      await keys.click('#handclose');
+      await gone(keys);
+      await keys.goto(base + '?autostart#/watch');
+      await keys.waitForSelector('.wt-tile');
+      check('watch, piano: groups of its own, in German, no wider than a phone', (await keys.locator('.wt-group h2').allInnerTexts()).includes('Von Taste zu Taste') && (await keys.evaluate(() => document.documentElement.scrollWidth <= innerWidth)) && (await text(keys, 'h1')) === 'Technik zum Anschauen');
+
+      // the page of a song
+      await page.goto(base + '?autostart#/songs/amazing-grace-chords');
+      await page.click('#sp-watch');
+      check('song page: "Watch the hand" shows the first line, and the strumming hand beside it', (await shows()) && (await names()) === 'Line 1 | The strumming hand' && (await fits()) === '', `${await names()} · ${await fits()}`);
+      await page.keyboard.press('Escape');
+      await gone();
+
+      // the handbook
+      await page.goto(base + '?autostart#/basics/bend');
+      await page.waitForSelector('.hh-row');
+      check('handbook: slides, bends and vibrato have a page with a picture for each', (await text(page, '#leaf h2, #leaf h1')).includes('Slides, bends and vibrato') && (await page.locator('.hh-row [data-view]').count()) === 3, await text(page, '.hh-row'));
+
+      // the exercises: before a run, at the tuner, with muted strings
+      await page.goto(base + '?autostart#/run/fingers');
+      await page.waitForSelector('#nfhand');
+      await page.keyboard.press('d');
+      const gym = await shows();
+      await press(page, 'n', 2, 300);
+      check('finger gym: D shows the patterns on the start card, and a note does not start the run behind it', gym && (await page.locator('.handsheet [data-view]').count()) === 3 && (await page.locator('#brief').count()) === 1, await names());
+      await page.keyboard.press('Escape');
+      await gone();
+      await page.waitForTimeout(400);
+      await page.keyboard.press('Space');
+      check('finger gym: closed, Space starts the run', await page.waitForFunction(() => !document.querySelector('#brief'), null, { timeout: 8000 }).then(() => true, () => false));
+      await page.goto(base + '?autostart#/tuner');
+      await page.waitForSelector('#peghand');
+      await page.keyboard.press('d');
+      const peg = await shows();
+      // while it plays its own notes the app does not listen; after that the string is the player's
+      await page.waitForFunction(() => document.querySelector<HTMLElement>('.hstage')?.dataset.state === 'done', null, { timeout: 40000 }).catch(() => undefined);
+      await page.waitForTimeout(400);
+      await page.keyboard.press('n');
+      check('tuner: D shows the hand at the peg, and a plucked string takes it away', peg && (await page.waitForFunction(() => !document.querySelector('.hstage') && !!document.querySelector<HTMLElement>('#strings')?.offsetParent, null, { timeout: 4000 }).then(() => true, () => false)));
+      await page.goto(base + '?autostart#/strum/folk/0');
+      await page.waitForSelector('#showhand');
+      await page.keyboard.press('d');
+      await shows();
+      const both = (await page.locator('.hp-tabs button').allInnerTexts()).join(' | ');
+      check('strumming, muted stage: the pattern, and how the strings are stopped', both.endsWith('| Muted strings'), both);
+      check('watch: no script errors', errors.length === 0, errors.join(' | '));
+      await browser.close();
+    }
+  }],
+  ['2e', async () => {
+    // 2e. the encore takes turns: the swap on Today, then Freestyle and Dares as the last step of the session
+    {
+      const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+      const id = 'amazing-grace-chords';
+      const song = SONGS.find((s) => s.id === id)!;
+      const lines = songLines(song).length;
+      const at = { 'session:guitar:day': today, 'session:guitar:step': 3 };
+      const settings = { a4: 440, mic: false, practiceInstrument: true, lang: 'en', band: 'phones' };
+      const weeks = { guitar: { id, start: today - 2 } };
+      const rings = Object.fromEntries(['G', 'C', 'D', 'Em', 'Am'].map((c) => [`chord:${c}`, { level: 2, best: 10, last: Date.now() - 86400000, tops: 0, strings: 6 }]));
+      /** the first half of the song in time, its second not begun */
+      const half = { [`guitar:${id}`]: { n: lines, l: Array.from({ length: lines }, (_, k) => (k < Math.ceil(lines / 2) ? { learned: Date.now() - 86400000, best: 100 } : {})) } };
+      /** nothing of the page lies outside a window of 1280 by 600, and nothing scrolls */
+      const fits = (page: Page): Promise<string> =>
+        page.evaluate(() => {
+          const lost = [...document.querySelectorAll<HTMLElement>('#app button, #app a')].filter((e) => e.offsetParent && !e.closest('.night-sheet') && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().bottom > innerHeight + 1)).map((e) => e.id || e.textContent);
+          const sheet = document.querySelector('.night-sheet');
+          const low = !!sheet && sheet.scrollHeight > sheet.clientHeight + 1;
+          return [document.documentElement.scrollHeight > innerHeight + 1 ? 'the page scrolls' : '', low ? `the sheet scrolls, ${sheet.scrollHeight} of ${sheet.clientHeight}` : '', ...lost].filter(Boolean).join(', ');
+        });
+
+      // yesterday was the night: today is Freestyle, and one press makes it the night
+      {
+        const { browser, page, errors } = await guitarPage({ settings, weeks, skills: rings, progress: { ['encore:' + (today - 1)]: 1 } });
+        await page.goto(base + '?autostart#/');
+        await page.waitForSelector('#encswap');
+        check('encore: the day after the night it is Freestyle, over the band, with the other game one press away', /Encore: Freestyle[\s\S]*over the band/.test(await text(page, '.plan')) && (await text(page, '#encswap')) === "Play tonight's game instead", await text(page, '.plan'));
+        await page.click('#encswap');
+        await page.waitForFunction(() => /tonight's game/.test(document.querySelector('.plan li:last-child b')?.textContent ?? ''), null, { timeout: 4000 }).catch(() => undefined);
+        await page.reload();
+        await page.waitForSelector('#encswap');
+        const swapped = await text(page, '.plan');
+        check('encore: swapped, it stays swapped after a reload, and says whose chords the band is led through', swapped.includes("Encore: tonight's game") && /You lead the band through Amazing Grace/.test(swapped) && (await text(page, '#encswap')) === 'Play Freestyle instead', swapped);
+        // on a phone the card stays in the window when it is swapped
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.locator('#encswap').scrollIntoViewIfNeeded();
+        await page.click('#encswap');
+        await page.waitForTimeout(300);
+        const seen = await page.evaluate(() => {
+          const r = document.querySelector('#encswap')!.getBoundingClientRect();
+          return { top: Math.round(r.top), bottom: Math.round(r.bottom), high: innerHeight, wide: document.documentElement.scrollWidth - innerWidth };
+        });
+        check('encore: swapped on a phone, the card stays where it was, and nothing runs out at the side', seen.top > 0 && seen.bottom < seen.high && seen.wide <= 0, JSON.stringify(seen));
+        await page.click('#editplan');
+        await page.waitForSelector('.plan.editing');
+        const list = await text(page, '.plan.editing');
+        check('plan: the list of steps names what takes turns, not the game or the chord of today', /Freestyle or Dares, in turn/.test(list) && /A new chord, the pattern, a song that grows, a change or your ear, in turn/.test(list) && !/Encore:|Focus:/.test(list), list.replace(/\s+/g, ' '));
+        check('encore swap: no script errors', errors.length === 0, errors.join(' | '));
+        await browser.close();
+      }
+      // the first evening with Freestyle: it is introduced, inside the session
+      {
+        const { browser, page, errors } = await guitarPage({ settings, weeks, skills: rings, progress: { ...at, ['encore:' + (today - 1)]: 1 } });
+        await page.goto(base + '?autostart&intros&secs=12#/session');
+        const shown = await page.waitForSelector('.intro', { timeout: 8000 }).then(() => true).catch(() => false);
+        check('encore, Freestyle: the first time it is introduced as a step of the session', shown && (await page.locator('.rail li').count()) === 4 && /Freestyle|Pluck/i.test((await page.locator('body').textContent()) ?? ''), (await text(page, '.intro')).replace(/\s+/g, ' ').slice(0, 120));
+        check('encore, introduced: no script errors', errors.length === 0, errors.join(' | '));
+        await browser.close();
+      }
+      // Freestyle as step 4: in the session's own address, and Space leads to the end of the day
+      for (const lang of ['en', 'de']) {
+        const { browser, page, errors } = await guitarPage({ settings: { ...settings, lang }, weeks, skills: rings, progress: { ...at, ['encore:' + (today - 1)]: 1 } });
+        await page.setViewportSize({ width: 1280, height: 600 });
+        await page.goto(base + '?autostart&secs=12#/session');
+        await page.waitForSelector('#brief #begin', { timeout: 8000 });
+        await page.keyboard.press('2');
+        await page.waitForTimeout(200);
+        const said = await text(page, '#ftitle');
+        check(`encore, Freestyle (${lang}): it says its step, and choosing a spot does not leave the session`, /^(Step 4 of 4|Schritt 4 von 4)$/i.test(said) && page.url().endsWith('#/session'), `${said} | ${page.url()}`);
+        const ready = await fits(page);
+        await page.screenshot({ path: resolve(out, `encore-free-ready-${lang}.png`) });
+        await page.keyboard.press('Space');
+        await page.waitForFunction(() => (document.querySelector('#arena') as HTMLElement).dataset.view === 'play', null, { timeout: 10000 });
+        const play = await fits(page);
+        await page.waitForSelector('#result', { timeout: 30000 });
+        const end = await fits(page);
+        check(`encore, Freestyle (${lang}): everything lies inside 1280 by 600`, `${ready}${play}${end}` === '', [ready, play, end].join(' | '));
+        check(`encore, Freestyle (${lang}): nothing moves on by itself at its end; the way on is the first button, another go beside it`, (await page.locator('#onward').count()) === 1 && (await page.locator('#again').count()) === 1, await text(page, '#result .row'));
+        await page.screenshot({ path: resolve(out, `encore-free-${lang}.png`) });
+        await page.keyboard.press('Space');
+        const ended = await page.waitForSelector('#endh1', { timeout: 8000 }).then(() => true).catch(() => false);
+        check(`encore, Freestyle (${lang}): Space after the run ends the day`, ended && errors.length === 0, errors.join(' | '));
+        await browser.close();
+      }
+      // Dares as step 4, on the part that sits in time
+      for (const lang of ['en', 'de']) {
+        const { browser, page, errors } = await guitarPage({ settings: { ...settings, lang }, weeks, skills: rings, lines: half, progress: { ...at, ['encore:' + today]: 3 } });
+        await page.setViewportSize({ width: 1280, height: 600 });
+        await page.goto(base + '?autostart#/session');
+        await page.waitForSelector('#drpick .dares-dare', { timeout: 8000 });
+        check(`encore, Dares (${lang}): it says its step, and a round is the part in time`, /^(Step 4 of 4|Schritt 4 von 4)/i.test(await text(page, '#drkick')) && (await page.getAttribute('[data-choice="1"]', 'aria-pressed')) === 'true' && (await page.locator('.rail li').count()) === 4, await text(page, '#drkick'));
+        const pick = await fits(page);
+        await page.screenshot({ path: resolve(out, `encore-dares-pick-${lang}.png`) });
+        await page.keyboard.press('Space');
+        await page.waitForTimeout(1500);
+        const play = await fits(page);
+        await page.screenshot({ path: resolve(out, `encore-dares-play-${lang}.png`) });
+        await page.keyboard.press('Space');
+        await page.waitForSelector('#dragain', { timeout: 5000 });
+        const end = await fits(page);
+        check(`encore, Dares (${lang}): everything lies inside 1280 by 600`, `${pick}${play}${end}` === '', `${pick} | ${play} | ${end}`);
+        await page.screenshot({ path: resolve(out, `encore-dares-${lang}.png`) });
+        await page.keyboard.press('Space');
+        const ended = await page.waitForSelector('#endh1', { timeout: 8000 }).then(() => true).catch(() => false);
+        check(`encore, Dares (${lang}): Space after the run ends the day`, ended && errors.length === 0, errors.join(' | '));
+        await browser.close();
+      }
+      // a short shelf: the warm-up borrows four bars from the book, played in the groove
+      {
+        const { browser, page, errors } = await guitarPage({ settings, weeks, skills: rings, progress: {} });
+        await page.setViewportSize({ width: 1280, height: 600 });
+        await page.goto(base + '?autostart#/session');
+        await page.waitForSelector('#skip', { timeout: 8000 });
+        await page.click('#skip');
+        await page.waitForSelector('#gplay', { timeout: 8000 });
+        check('warm-up: a song from the book is named, and nothing is measured', /nothing is measured/.test(await text(page, '#gsub')) && /Warm-up: (?!Amazing Grace)\S+/.test(await text(page, '#gkick')) && (await fits(page)) === '', `${await text(page, '#gkick')} | ${await text(page, '#gsub')} | ${await fits(page)}`);
+        await page.screenshot({ path: resolve(out, 'warm-book.png') });
+        check('warm-up from the book: no script errors', errors.length === 0, errors.join(' | '));
+        await browser.close();
+      }
+      // five minutes on an evening with a new chord: tuned in passing, then that chord, then the song
+      {
+        const { browser, page, errors } = await guitarPage({ settings, weeks });
+        await page.goto(base + '?autostart#/session/short');
+        await page.waitForSelector('#skip', { timeout: 8000 });
+        const first = await text(page, '#eb');
+        await page.click('#skip');
+        await page.waitForSelector('#tiles', { timeout: 8000 });
+        check('short session: a chord never tried comes first, after tuning, still step 1 of 2', /Step 1 of 2/.test(first) && /Step 1 of 2/.test(await text(page, '#eb')) && /How to hold/.test(await text(page, '#tip')), `${first} | ${await text(page, '#eb')}`);
+        check('short session with a chord: no script errors', errors.length === 0, errors.join(' | '));
+        await browser.close();
+      }
+      // begun anew after the visit of the warm-up: the visit is made, so the song is a groove and not measured a second time
+      {
+        const seen = 'guitar:skip-to-my-lou';
+        const { browser, page, errors } = await guitarPage({
+          settings,
+          weeks,
+          skills: rings,
+          reviews: { [seen]: { since: Date.now() - 9 * 86400000, step: 1, due: Date.now() + 9 * 86400000, at: 2, last: Date.now() - 600000, ok: true } },
+          lines: { [seen]: { n: 4, l: [{}, {}, {}, {}], whole: Date.now() - 9 * 86400000 } },
+          progress: { ...at, 'session:guitar:step': 1, ['warmed:' + seen]: Date.now() - 700000, ['encore:' + today]: 1 },
+        });
+        await page.goto(base + '?autostart#/');
+        await page.waitForSelector('#anew', { timeout: 8000 });
+        await page.click('#anew');
+        await page.waitForSelector('#skip', { timeout: 8000 });
+        await page.click('#skip');
+        const groove = await page.waitForSelector('#gplay', { timeout: 8000 }).then(() => true).catch(() => false);
+        check('session begun anew: the visit made this evening is not measured a second time', groove && /Step 1 of 4 · Warm-up: Skip to My Lou/.test(await text(page, '#gkick')), await text(page, '#gkick'));
+        check('session begun anew: no script errors', errors.length === 0, errors.join(' | '));
+        await browser.close();
+      }
+      // on a phone the chord check and the introductions are read whole: nothing lies over the words or is cut off
+      for (const [w, h] of [[390, 844], [844, 390]]) {
+        const { browser, page, errors } = await guitarPage({ settings: { ...settings, lang: 'de', practiceInstrument: false }, weeks });
+        await page.setViewportSize({ width: w, height: h });
+        await page.goto(base + '?autostart&intros#/chord/G');
+        await page.waitForSelector('.two.intro', { timeout: 8000 });
+        const intro = await page.evaluate(() => {
+          const box = document.querySelector('.two.intro')!;
+          const words = document.querySelector('#pts')!.getBoundingClientRect();
+          const art = document.querySelector('#art')!.getBoundingClientRect();
+          box.scrollTop = box.scrollHeight;
+          const last = (document.querySelector<HTMLElement>('#try')!.hidden ? document.querySelector('#pts')! : document.querySelector('#try')!).getBoundingClientRect();
+          return { wide: Math.round(words.width), over: Math.round(Math.min(art.right - words.left, art.bottom - words.top)), left: Math.round(box.getBoundingClientRect().bottom - last.bottom) };
+        });
+        check(`introduction on a phone, ${w} by ${h}: the sentences have the width, the picture is not over them, and all of it can be reached`, intro.wide > 300 && intro.over <= 0 && intro.left >= -1, JSON.stringify(intro));
+        await page.goto(base + '?autostart#/session/short');
+        await page.reload();
+        await page.waitForSelector('#skip', { timeout: 8000 });
+        await page.click('#skip');
+        await page.waitForSelector('#tiles .tile', { timeout: 8000 });
+        const held = await page.evaluate(() => {
+          const stage = document.querySelector('.stage')!.getBoundingClientRect();
+          const tip = document.querySelector('#tip')!.getBoundingClientRect();
+          const hint = document.querySelector('.stage > .auto')?.getBoundingClientRect();
+          return { tiles: Math.round(stage.bottom - document.querySelector('#tiles')!.getBoundingClientRect().bottom), over: !!hint && hint.height > 0 && hint.top < tip.bottom && hint.bottom > tip.top };
+        });
+        await page.screenshot({ path: resolve(out, `short-chord-${w}.png`) });
+        check(`chord check on a phone, ${w} by ${h}: the hint is not over the words, and the strings are inside the page`, !held.over && held.tiles >= 0, JSON.stringify(held));
+        check(`chord check on a phone, ${w} by ${h}: no script errors`, errors.length === 0, errors.join(' | '));
+        await browser.close();
+      }
+    }
+  }],
+  ['2r', async () => {
+    // 2r. The falling notes of the piano. They are painted on a canvas; over it lie the same shapes empty, for these
+    // checks: a bar (.fb) with its step, its key and its hand, a gap (.fgap), a key (.fk) and whether it is lit.
+    {
+      const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--lang=en-US'] });
+      const errors: string[] = [];
+      const visit = async <T>(route: string, wait: string, fn: (page: Page) => Promise<T>, settings: Record<string, unknown> = {}, size = { width: 1280, height: 600 }): Promise<T> => {
+        const ctx = await browser.newContext({ viewport: size });
+        await ctx.addInitScript((s) => {
+          if (!localStorage.getItem('noise-floor/v1')) localStorage.setItem('noise-floor/v1', JSON.stringify(s));
+        }, { settings: { mic: false, practiceInstrument: true, instrument: 'piano', lang: 'en', ...settings } });
+        const page = await ctx.newPage();
+        page.on('pageerror', (e) => errors.push(e.message));
+        await page.goto(base + '?autostart#/' + route);
+        await page.waitForSelector(wait, { timeout: 8000 }).catch(() => undefined);
+        await page.waitForTimeout(500);
+        try {
+          return await fn(page);
+        } finally {
+          await ctx.close();
+        }
+      };
+      /** plays every step of a take the moment the lesson asks for it, up to a step (that one not) */
+      const playSteps = (page: Page, until = 999): Promise<void> =>
+        page.evaluate((n) => {
+          let last = -1;
+          const w = window as unknown as { auto?: number };
+          clearInterval(w.auto);
+          w.auto = window.setInterval(() => {
+            const s = Number(document.querySelector<HTMLElement>('#app')!.dataset.step ?? -1);
+            if (s === last) return;
+            last = s;
+            if (s >= 0 && s < n) document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));
+          }, 8);
+        }, until);
+      const at = async (page: Page): Promise<number> => Number(await page.getAttribute('#fall', 'data-at'));
+      /** the picture and the words beside it: where they stand */
+      const room = (page: Page): Promise<{ top: number; height: number; line: number; bars: number; over: boolean; sideways: boolean }> =>
+        page.evaluate(() => {
+          const fall = document.querySelector<HTMLElement>('#fall')!;
+          const f = fall.getBoundingClientRect();
+          // does anything of the words lie over the picture?
+          const over = [...document.querySelectorAll('.stage .eyebrow, .stage h1, .stage .sub, .stage #fbk, .stage .btn, .practice')].some((el) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && r.left < f.right - 1 && r.right > f.left + 1 && r.top < f.bottom - 1 && r.bottom > f.top + 1;
+          });
+          return { top: Math.round(f.top), height: Math.round(f.height), line: Number(fall.dataset.line), bars: Number(fall.dataset.bars), over, sideways: document.documentElement.scrollWidth > innerWidth + 1 };
+        });
+
+      // the first mode: the bar stands at the keys and waits; a wrong key gets a sign and an arrow to the right one
+      const learn = await visit('piano/ode-to-joy/1', '#fall .fb', async (p) => {
+        const start = { lit: await p.locator('#fall .fk[data-hot]').getAttribute('data-midi'), bars: await p.locator('#fall .fb').count(), at: await at(p), room: await room(p) };
+        await pressUntil(p, 'w', '#fall .farrow', 1);
+        const wrong = { arrow: await p.locator('#fall .farrow').count(), to: await p.locator('#fall .farrow').first().getAttribute('data-to').catch(() => null), says: await text(p, '#fbk'), at: await at(p), room: await room(p) };
+        await p.waitForTimeout(700);
+        await p.keyboard.press('n');
+        await p.waitForFunction((a) => Number(document.querySelector<HTMLElement>('#fall')!.dataset.at) >= a + 0.995, start.at, { timeout: 4000 }).catch(() => undefined);
+        const next = { at: await at(p), room: await room(p) };
+        // the app plays the phrase: the picture runs along, and then stands where the player was
+        await p.keyboard.press('h');
+        await p.waitForTimeout(2200);
+        const during = await at(p);
+        // the phrase to its end, some eleven seconds, and the way back
+        await p.waitForFunction((a) => Number(document.querySelector<HTMLElement>('#fall')!.dataset.at) > a + 8, next.at, { timeout: 16000 }).catch(() => undefined);
+        await p.waitForFunction((a) => Number(document.querySelector<HTMLElement>('#fall')!.dataset.at) === a, next.at, { timeout: 8000 }).catch(() => undefined);
+        await p.waitForTimeout(300);
+        return { start, wrong, next, during, back: await at(p) };
+      });
+      check('falling notes: the bars of the phrase over the keyboard, the key asked for lit', learn.start.lit === '64' && learn.start.bars >= 6 && learn.start.at === 0, JSON.stringify(learn.start));
+      check('falling notes: a wrong key gets an arrow to the right one and is named, and the picture stays where it is', learn.wrong.arrow > 0 && learn.wrong.to === '64' && /^That was .+\. E4 is /.test(learn.wrong.says) && learn.wrong.at === learn.start.at, `${learn.wrong.says} | at ${learn.wrong.at}`);
+      check('falling notes: the right key brings the next bar down', Math.abs(learn.next.at - 1) < 0.01, `at ${learn.next.at}`);
+      check('falling notes: while the app plays they run along, and then stand where the player was', learn.during !== learn.next.at && learn.back === learn.next.at, `${learn.next.at}, during ${learn.during}, after ${learn.back}`);
+      const rooms = [learn.start.room, learn.wrong.room, learn.next.room];
+      check('falling notes: at 1280 by 600 the keys are 290 pixels or more below the top of the picture, a bar and a half of music or more in view (it has eighths), the words beside it, and no sentence moves it', rooms.every((r) => r.line >= 290 && r.bars >= 1.5 && !r.over && !r.sideways && r.top === rooms[0].top && r.height === rooms[0].height), JSON.stringify(rooms));
+
+      // with the click: each bar reaches the keys at its moment
+      const click = await visit('piano/ode-to-joy/2', '#fall .fb', async (p) => {
+        const rest = await at(p);
+        const lead = await p.locator('#fall .fb[data-step="0"]').count();
+        await p.keyboard.press('Space');
+        await playSteps(p);
+        const off = await p.evaluate(
+          () =>
+            new Promise<{ offs: number[]; back: number }>((done) => {
+              const app = document.querySelector<HTMLElement>('#app')!;
+              const fall = document.querySelector<HTMLElement>('#fall')!;
+              const offs: number[] = [];
+              let back = 0;
+              let was = -99;
+              const t0 = performance.now();
+              const look = (): void => {
+                const u = Number(fall.dataset.at);
+                if (u < was - 0.02) back++;
+                was = u;
+                const s = Number(app.dataset.step ?? -1);
+                // the picture on the way past the moment of a step: how far its bar is from the line, less what it has moved since
+                const bar = fall.querySelector(`.fb[data-step="${s}"]`);
+                const line = fall.querySelector('.fline');
+                if (s >= 0 && s === Math.floor(u + 1e-6) && u - s < 0.2 && bar && line) {
+                  const per = (Number(fall.dataset.line) / Number(fall.dataset.bars)) / 4;
+                  offs.push(bar.getBoundingClientRect().bottom - line.getBoundingClientRect().top - (u - s) * per);
+                }
+                if (s >= 8 || performance.now() - t0 > 14000) done({ offs, back });
+                else requestAnimationFrame(look);
+              };
+              look();
+            }),
+        );
+        return { rest, lead, ...off };
+      });
+      const worst = Math.max(...click.offs.map(Math.abs));
+      check('falling notes, with the click: before the sign the first bar stands in view above the keys', click.rest < -0.5 && click.lead === 1, `at ${click.rest}`);
+      check('falling notes, with the click: a bar is at the keys at its moment, within four pixels, and nothing runs backwards', click.offs.length >= 8 && worst <= 4 && click.back === 0, `${click.offs.length} looks, at most ${worst.toFixed(1)} px off, ${click.back} times back`);
+
+      // the whole piece: the bars run on over the end of a phrase
+      const whole = await visit('piano/ode-to-joy/3', '#fall .fb', async (p) => {
+        await p.keyboard.press('Space');
+        await playSteps(p);
+        await p.waitForFunction(() => Number(document.querySelector<HTMLElement>('#fall')!.dataset.at) > 12, null, { timeout: 20000 }).catch(() => undefined);
+        return p.evaluate(
+          () =>
+            new Promise<{ from: number; to: number; jump: number }>((done) => {
+              const fall = document.querySelector<HTMLElement>('#fall')!;
+              const from = Number(fall.dataset.at);
+              let was = from;
+              let t = performance.now();
+              const t0 = t;
+              let jump = 0;
+              const look = (): void => {
+                const u = Number(fall.dataset.at);
+                const now = performance.now();
+                // more than what falls in this time at the quickest tempo there is, or anything backwards
+                jump = Math.max(jump, was - u, u - was - ((now - t) / 1000) * 4 - 0.1);
+                was = u;
+                t = now;
+                if (u > from + 6 || now - t0 > 9000) done({ from, to: u, jump });
+                else requestAnimationFrame(look);
+              };
+              look();
+            }),
+        );
+      });
+      check('falling notes, the whole piece: the bars run on over the end of a phrase without a jump', whole.from < 16 && whole.to > 16.5 && whole.jump <= 0.05, JSON.stringify(whole));
+
+      // a loop: the next round stands above the end and comes down as if there were none
+      const loop = await visit('piano/ode-to-joy/2', '#fall .fb', async (p) => {
+        await p.keyboard.press('l');
+        await p.waitForTimeout(400);
+        await p.keyboard.press('Space');
+        await playSteps(p);
+        await p.waitForFunction(() => document.querySelectorAll('#fall .fagain').length > 0, null, { timeout: 20000 }).catch(() => undefined);
+        return p.evaluate(
+          () =>
+            new Promise<{ seen: number; jump: number; again: boolean }>((done) => {
+              const fall = document.querySelector<HTMLElement>('#fall')!;
+              // where the first bar of the next round is, before and after the round begins
+              const y = (): number | null => (fall.querySelector('.fagain[data-step="0"]') ?? (Number(fall.dataset.at) < 0 ? fall.querySelector('.fb[data-step="0"]') : null))?.getBoundingClientRect().bottom ?? null;
+              let was: number | null = null;
+              let t = performance.now();
+              const t0 = t;
+              let jump = 0;
+              let seen = 0;
+              const look = (): void => {
+                const now = performance.now();
+                const v = y();
+                const fell = Number(fall.dataset.at) < -0.5 && seen > 5;
+                if (v !== null && was !== null) {
+                  seen++;
+                  jump = Math.max(jump, was - v, v - was - ((now - t) / 1000) * 160 - 6);
+                }
+                was = v;
+                t = now;
+                if ((fell && now - t0 > 1500) || now - t0 > 12000) done({ seen, jump, again: Number(fall.dataset.at) < 1 });
+                else requestAnimationFrame(look);
+              };
+              look();
+            }),
+        );
+      });
+      check('falling notes, in a loop: the next round comes down after this one without a jump', loop.seen > 10 && loop.jump <= 4 && loop.again, JSON.stringify(loop));
+
+      // S goes round the three ways the music is shown, and the one chosen is kept
+      const round = await visit('piano/ode-to-joy/1', '#fall .fb', async (p) => {
+        const seen: string[] = [];
+        const which = (): Promise<string> =>
+          p.evaluate(() => {
+            const shown = (s: string): boolean => (document.querySelector(s)?.getBoundingClientRect().height ?? 0) > 20;
+            return shown('#fall') ? 'falling' : (document.querySelector('#rowA')?.textContent ?? '').includes('𝄞') ? 'staff' : shown('#rowA') && shown('#hands') ? 'blocks' : 'none';
+          });
+        for (let i = 0; i < 4; i++) {
+          seen.push(await which());
+          await p.keyboard.press('s');
+          await p.waitForTimeout(300);
+        }
+        await p.reload();
+        await p.waitForTimeout(1200);
+        return { seen: seen.join(' '), kept: await which() };
+      });
+      check('falling notes: S goes on to the blocks, the staff and round again, and what was chosen is still there after a reload', round.seen === 'falling blocks staff falling' && round.kept === 'blocks', JSON.stringify(round));
+
+      // by ear: nothing on show gives the notes away, until T asks for them
+      const ear = await visit('piano/ode-to-joy/1', '#fall .fb', async (p) => {
+        await p.keyboard.press('e');
+        await p.waitForTimeout(600);
+        const hidden = { bars: await p.locator('#fall .fb').count(), lit: await p.locator('#fall [data-hot]').count(), next: await p.locator('#fall [data-next]').count(), hand: await p.getAttribute('#fall', 'data-hand'), h1: await text(p, '#h1') };
+        await p.keyboard.press('t');
+        await p.waitForTimeout(600);
+        return { hidden, shown: await p.locator('#fall .fb').count() };
+      });
+      check('falling notes, by ear: no bar, no lit key and no name in the words, until T shows them', ear.hidden.bars === 0 && ear.hidden.lit === 0 && ear.hidden.next === 0 && !ear.hidden.hand && !/[A-G]\d/.test(ear.hidden.h1) && ear.shown >= 6, JSON.stringify(ear));
+
+      // the way out of the bars: G leaves some out, T shows one again
+      const gaps = await visit('piano/ode-to-joy/1', '#fall .fb', async (p) => {
+        const all = await p.locator('#fall .fb').count();
+        await p.keyboard.press('g');
+        await p.waitForTimeout(400);
+        const left = { bars: await p.locator('#fall .fb').count(), gaps: await p.locator('#fall .fgap').count() };
+        // up to the first gap
+        for (let i = 0; i < 6 && !/Which key/.test(await text(p, '#h1')); i++) {
+          await p.keyboard.press('n');
+          await p.waitForTimeout(500);
+        }
+        // the key before it keeps its tick for a moment
+        await p.waitForFunction(() => !document.querySelector('#fall [data-hot]'), null, { timeout: 3000 }).catch(() => undefined);
+        const asked = { h1: await text(p, '#h1'), lit: await p.locator('#fall [data-hot]').count(), room: await room(p) };
+        await p.keyboard.press('t');
+        await p.waitForTimeout(400);
+        const shown = await p.locator('#fall .fk[data-hot]').count();
+        // a second press leaves out more
+        await p.keyboard.press('g');
+        await p.waitForTimeout(400);
+        return { all, left, asked, shown, more: await p.locator('#fall .fgap').count() };
+      });
+      check('falling notes: G leaves gaps, at a gap the key is asked for without being shown, and T shows it', gaps.left.gaps > 0 && gaps.left.bars + gaps.left.gaps === gaps.all && /Which key comes now/.test(gaps.asked.h1) && gaps.asked.lit === 0 && !gaps.asked.room.over && gaps.shown === 1, JSON.stringify(gaps));
+      check('falling notes: G again leaves out more', gaps.more > gaps.left.gaps, `${gaps.left.gaps} gaps, then ${gaps.more}`);
+
+      // dropped out in the middle of the whole piece: F takes it up again where the thread was lost
+      const lost = await visit('piano/ode-to-joy/3', '#fall .fb', async (p) => {
+        await p.keyboard.press('Space');
+        await playSteps(p, 6);
+        await p.waitForSelector('#fromhere', { timeout: 20000 }).catch(() => undefined);
+        const said = { h1: await text(p, '#h1'), at: await at(p) };
+        await p.keyboard.press('f');
+        await p.waitForTimeout(700);
+        return { said, again: await at(p), h1: await text(p, '#h1') };
+      });
+      check('falling notes: after a bar without a key the lesson offers to go on from there, and F does, counted in', /Lost the thread/.test(lost.said.h1) && lost.said.at > 8 && lost.again < 0.5, JSON.stringify(lost));
+
+      // the finger gym falls too, in the console of the run
+      const gym = await visit('run/keys/1', '#brief', async (p) => {
+        await startRun(p);
+        const score = async (): Promise<number> => Number((await text(p, '#score')).replace(/,/g, ''));
+        const before = { bars: await p.locator('#confall .fb').count(), keys: await p.locator('#confall .fk').count(), strip: await p.locator('#con').isVisible() };
+        await press(p, 'n', 6, 420);
+        return { ...before, score: await score() };
+      });
+      check('falling notes: the finger gym shows its keys the same way, and playing them scores', gym.bars >= 2 && gym.keys >= 14 && !gym.strip && gym.score >= 30, JSON.stringify(gym));
+
+      // the page of a piece: while it is heard its notes fall, with bars and keys in the window
+      for (const [name, size] of [['a small window', { width: 1280, height: 600 }], ['an upright phone', { width: 390, height: 844 }]] as const) {
+        const page = await visit('songs/ode-to-joy', '#sp-fall .fb', async (p) => {
+          const u = async (): Promise<number> => Number(await p.getAttribute('#sp-fall', 'data-at'));
+          const before = await u();
+          await p.keyboard.press('p');
+          await p.waitForTimeout(2600);
+          const first = await u();
+          const lit = await p.locator('#sp-fall [data-hot]').count();
+          const box = await p.evaluate(() => {
+            const r = document.querySelector('#sp-fall')!.getBoundingClientRect();
+            const bar = document.querySelector('.tabbar')?.getBoundingClientRect();
+            return { top: Math.round(r.top), bottom: Math.round(r.bottom), floor: bar && bar.height ? Math.round(bar.top) : innerHeight };
+          });
+          await p.waitForTimeout(700);
+          return { before, first, second: await u(), lit, box };
+        }, {}, size);
+        check(`falling notes: on the page of a piece they fall while it plays, bars and keys in view in ${name}`, page.before < 0 && page.second > page.first && page.first > 0 && page.lit > 0 && page.box.top >= 0 && page.box.bottom <= page.box.floor, JSON.stringify(page));
+      }
+
+      // both hands, on a phone lying down and a tablet standing: the picture keeps clear of the words, each hand named
+      const rooms2: string[] = [];
+      for (const [w, h, lang] of [[844, 390, 'en'], [768, 1024, 'de'], [1440, 900, 'de'], [390, 844, 'de']] as const) {
+        const r = await visit('piano/mary-lamb~together/1', '#fall .fb', async (p) => ({ ...(await room(p)), hand: await p.getAttribute('#fall', 'data-hand'), left: await p.locator('#fall .fb[data-hand="left"]').count() }), { lang, practiceInstrument: false }, { width: w, height: h });
+        if (r.over || r.sideways || r.line < 140 || r.bars < 1 || r.hand !== 'both' || !r.left) rooms2.push(`${w}x${h} ${lang}: ${JSON.stringify(r)}`);
+      }
+      check('falling notes: both hands on phones, a tablet and a large window, the words beside or above the picture and never over it', rooms2.length === 0, rooms2.join('; '));
+
+      check('falling notes: no script errors', errors.length === 0, errors.join(' | '));
+      await browser.close();
+    }
+  }],
+  ['2h', async () => {
+    // 2h. a song grows: a visit that holds opens its next form, the form is the focus of an evening, and what is
+    // reached is how the song comes back. A song made for it, two bars long, so slow that the practice instrument
+    // is heard striking the same chord again (docs/testing.md).
+    {
+      const DAY = 86400000;
+      const now = Date.now();
+      const today = Math.floor((now - new Date().getTimezoneOffset() * 60000) / DAY);
+      const verse = (noteDur: number) => ({ id: 'my-verse', title: 'My verse', custom: true, noteDur, beat: 2, bars: ['G', 'Em'].map((c, i) => ({ chord: c, words: ['Slowly now', 'and again'][i], notes: [0, 1, 2, 3].map(() => ({ s: 0, f: 0, strum: c, len: 2 })) })) });
+      const rings = { ...Object.fromEntries(['G', 'C', 'D', 'Em', 'Am', 'A7'].map((c) => [`chord:${c}`, { level: 2, best: 10, last: now - DAY, tops: 0, strings: 6 }])), 'beat:strum-folk': { level: 3, best: 90, last: now - DAY, tops: 0 } };
+      const settings = { a4: 440, mic: false, practiceInstrument: true, lang: 'en', band: 'click', strumSelect: false };
+      const record = { n: 1, l: [{ learned: now - 20 * DAY, best: 100 }], whole: now - 20 * DAY };
+      const review = (forms: Record<string, unknown> | undefined, o: Record<string, unknown> = {}) => ({ since: now - 20 * DAY, step: 1, due: now + 9 * DAY, at: 0, ...(forms ? { forms } : {}), ...o });
+      const weeks = { guitar: { id: 'amazing-grace-chords', start: today - 2 } };
+      const start = (o: { nd?: number; forms?: Record<string, unknown>; review?: Record<string, unknown>; more?: Record<string, unknown>; lang?: string }) =>
+        guitarPage({ settings: { ...settings, lang: o.lang ?? 'en' }, skills: rings, songs: [verse(o.nd ?? 0.5)], lines: { 'guitar:my-verse': record }, reviews: { 'guitar:my-verse': review(o.forms, o.review) }, weeks, ...o.more });
+      type Saved = { reviews: Record<string, { step: number; forms?: Record<string, { reached?: number; at?: number; skipped?: boolean; days?: number }> }>; lines: Record<string, { n: number; l: unknown[]; whole?: number }>; skills: Record<string, unknown>; progress: Record<string, number> };
+      const saved = (page: Page): Promise<Saved> => page.evaluate(() => JSON.parse(localStorage.getItem('noise-floor/v1')!));
+      const forms = async (page: Page) => (await saved(page)).reviews['guitar:my-verse'].forms ?? {};
+      /** the song's own record of its line, as it was put there */
+      const untouched = async (page: Page): Promise<string> => {
+        const s = await saved(page);
+        const l = s.lines['guitar:my-verse'];
+        const keys = [...Object.keys(s.lines), ...Object.keys(s.skills), ...Object.keys(s.reviews), ...Object.keys(s.progress)].filter((k) => k.includes('~'));
+        return l.n === record.n && JSON.stringify(l.l) === JSON.stringify(record.l) && !keys.length ? '' : JSON.stringify([l, keys]);
+      };
+      /** strikes at every step from one to another (the last one not included), as the marker reaches it */
+      const strike = async (page: Page, from: number, to: number): Promise<void> => {
+        for (let i = from; i < to; i++) {
+          await page.waitForFunction((n) => Number((document.querySelector('#app') as HTMLElement).dataset.step ?? -1) >= n, i, { timeout: 15000, polling: 15 });
+          await page.keyboard.press('n');
+        }
+      };
+      const says = (page: Page, sel: string, re: RegExp, ms = 8000): Promise<boolean> =>
+        page.waitForFunction(([s, r]) => new RegExp(r).test(document.querySelector(s)?.textContent ?? ''), [sel, re.source], { timeout: ms }).then(() => true).catch(() => false);
+      const fits = (page: Page): Promise<string> =>
+        page.evaluate(() => {
+          const stage = document.querySelector('.stage');
+          // each form in its row: a class of its state ("later") must not make something else of it
+          const astray = [...document.querySelectorAll('.grow-line li, .grow-form')].some((e) => getComputedStyle(e).position !== 'static');
+          return [document.documentElement.scrollWidth > innerWidth ? 'runs out at the side' : '', astray ? 'a form stands outside its row, at the side' : '', stage && stage.scrollHeight > stage.clientHeight + 1 ? `the stage scrolls, ${stage.scrollHeight} of ${stage.clientHeight}` : ''].filter(Boolean).join(', ');
+        });
+      const shot = (page: Page, name: string) => page.screenshot({ path: resolve(out, `grow-${name}.png`) });
+
+      // a visit from cold that holds opens the first form, and the page of the song shows it
+      {
+        const { browser, page, errors } = await start({ review: { due: now - DAY } });
+        await page.setViewportSize({ width: 1280, height: 600 });
+        await page.goto(base + '?autostart#/song/my-verse/review');
+        await page.waitForSelector('#app[data-armed]', { timeout: 6000 }).catch(() => undefined);
+        await page.keyboard.press('Space');
+        await strike(page, 0, 8);
+        await says(page, '#fbk', /Still there, from cold|slipped a little/);
+        const said = await text(page, '#fbk');
+        check('a song grows: a visit from cold that holds opens the pattern with upstrokes, and says so', said.includes('Still there, from cold.') && said.includes('One of the next evenings it gets upstrokes.') && !!(await forms(page)).strum && !(await forms(page)).memory, `${said} | ${JSON.stringify(await forms(page))}`);
+        await shot(page, 'visit');
+        await page.goto(base + '?autostart#/songs/my-verse');
+        await page.waitForSelector('#sp-grow');
+        const rows = await page.locator('#sp-grow .grow-form').allInnerTexts();
+        check('a song grows: its page has a row for each form, the open one to practise or to leave out', rows.length === 4 && /As learned/.test(rows[0]) && /With upstrokes[\s\S]*whole song at full speed[\s\S]*Practise[\s\S]*Leave out/.test(rows[1]) && /From memory/.test(rows[2]) && /Sung/.test(rows[3]), rows.join(' | ').replace(/\s+/g, ' '));
+        // left out: the next one opens at once, and it can be taken up again
+        await page.click('#sp-grow [data-leave="strum"]');
+        const left = await forms(page);
+        await page.click('#sp-grow [data-take="strum"]');
+        const back = await forms(page);
+        check('a song grows: a form left out makes room for the next at once, and can be taken up again', left.strum.skipped === true && !!left.memory && !back.strum.skipped, `${JSON.stringify(left)} | ${JSON.stringify(back)}`);
+        await page.locator('#sp-grow').scrollIntoViewIfNeeded();
+        await shot(page, 'page');
+        check('a song grows, the visit and the page: no script errors, nothing runs out', errors.length === 0 && (await fits(page)).indexOf('side') < 0, `${errors.join(' | ')} ${await fits(page)}`);
+        await browser.close();
+      }
+
+      // the form as the focus of an evening: announced, the whole song in the new pattern until it holds, then onwards
+      {
+        const { browser, page, errors } = await start({ nd: 0.75, forms: { strum: { opened: now - 2 * DAY, at: 90 } }, more: { progress: { 'session:guitar:day': today, 'session:guitar:step': 1, ['focus:' + (today - 1)]: 1 } } });
+        await page.setViewportSize({ width: 1280, height: 600 });
+        await page.goto(base + '?autostart#/');
+        await page.waitForSelector('.plan');
+        check('a song grows: the plan of the day names it', /My verse grows: with upstrokes/.test(await text(page, '.plan')), (await text(page, '.plan')).replace(/\s+/g, ' '));
+        await page.goto(base + '?autostart#/session');
+        const there = await page.waitForSelector('#grow', { timeout: 8000 }).then(() => true).catch(() => false);
+        const ready = await fits(page);
+        await shot(page, 'ready');
+        check('a song grows: the focus of the session is the form, and nothing runs before the sign', there && /^Step 2 of 4 · My verse grows$/i.test(await text(page, '#grkick')) && (await text(page, '#grh1')) === 'With upstrokes' && (await text(page, '#grgo')).startsWith('Play') && !(await page.getAttribute('#app', 'data-step')), `${await text(page, '#grkick')} | ${await text(page, '#grh1')} | ${await text(page, '#grgo')}`);
+        await page.waitForTimeout(1600);
+        await page.keyboard.press('Space');
+        await strike(page, 0, 7);
+        await shot(page, 'play');
+        const play = await fits(page);
+        await strike(page, 7, 12);
+        await says(page, '#grh1', /holds|of \d+\.|Too many/);
+        const over = `${await text(page, '#grh1')} ${await text(page, '#grsub')}`;
+        await shot(page, 'holds');
+        const s = await forms(page);
+        check('a song grows: the whole song with upstrokes held at full speed, and what comes next is said', over.startsWith('It holds.') && /That is how it comes back from now on\. Next: from memory/.test(over) && !!s.strum.reached && s.strum.days === 1, `${over} | ${JSON.stringify(s)}`);
+        check('a song grows: the record of the lines it was learned in is not touched, and nothing is kept under the name of the version', (await untouched(page)) === '', await untouched(page));
+        check('a song grows: before, while and after it everything lies inside 1280 by 600', `${ready}${play}${await fits(page)}` === '', `${ready} | ${play} | ${await fits(page)}`);
+        await page.keyboard.press('Space');
+        await page.waitForFunction(() => !document.querySelector('#grow'), null, { timeout: 8000 }).catch(() => undefined);
+        check('a song grows: Space leads on to the song of the week', /Step 3 of 4/i.test((await page.locator('body').innerText()) ?? ''), errors.join(' | '));
+        check('a song grows, the focus: no script errors', errors.length === 0, errors.join(' | '));
+        await browser.close();
+      }
+
+      // from then on a visit is in the new pattern, and named so; its lines are not the ones the song was learned in
+      {
+        const { browser, page, errors } = await start({ nd: 0.75, forms: { strum: { opened: now - 5 * DAY, reached: now - 4 * DAY, at: 100 } }, review: { due: now - DAY } });
+        await page.setViewportSize({ width: 1280, height: 600 });
+        await page.goto(base + '?autostart#/');
+        await page.waitForSelector('.plan');
+        check('a song that has grown: the visit is announced in its pattern', /My verse, with upstrokes, from cold/.test(await text(page, '.plan')), (await text(page, '.plan li >> nth=0')).replace(/\s+/g, ' '));
+        await page.goto(base + '?autostart#/song/my-verse/review');
+        await page.waitForSelector('#app[data-armed]', { timeout: 6000 }).catch(() => undefined);
+        await page.keyboard.press('Space');
+        await strike(page, 0, 7);
+        await shot(page, 'visit-grown');
+        const way = await page.locator('.slband .slpath').isVisible();
+        await strike(page, 7, 12);
+        await says(page, '#fbk', /Still there, from cold|slipped a little/);
+        const said = await text(page, '#fbk');
+        check('a song that has grown: the visit is played with upstrokes, holds, and opens the form after it', said.includes('Still there, from cold.') && said.includes('you play it from memory') && !!(await forms(page)).memory && !way, `${said} | ${JSON.stringify(await forms(page))}`);
+        check('a song that has grown: its visit leaves the record of the lines alone', (await untouched(page)) === '' && errors.length === 0, `${await untouched(page)} ${errors.join(' | ')}`);
+        await browser.close();
+      }
+
+      // from memory: the chart is dark while it is played
+      {
+        const { browser, page, errors } = await start({ forms: { strum: { opened: now - 9 * DAY, skipped: true }, memory: { opened: now - 2 * DAY, at: 2 } } });
+        await page.setViewportSize({ width: 1280, height: 600 });
+        await page.goto(base + '?autostart#/grow/my-verse/memory');
+        await page.waitForSelector('#grow');
+        const asks = await text(page, '#grsub');
+        await page.keyboard.press('Space');
+        await strike(page, 0, 4);
+        const dark = (await page.getAttribute('#grchart', 'class')) ?? '';
+        const chords = await page.locator('#grl0 text').allTextContents();
+        await shot(page, 'dark');
+        await strike(page, 4, 8);
+        await says(page, '#grh1', /holds|of \d+\.|Too many/);
+        check('from memory: the last round is in the dark, without chords or strokes to read, and holding it is it', /goes dark/.test(asks) && /dark3/.test(dark) && !chords.includes('G') && !chords.includes('Em') && !!(await forms(page)).memory.reached, `${asks} | ${dark} | ${chords.join(' ')} | ${await text(page, '#grh1')}`);
+        check('from memory: the lines of the song are left alone, no script errors', (await untouched(page)) === '' && errors.length === 0, `${await untouched(page)} ${errors.join(' | ')}`);
+        await browser.close();
+      }
+
+      // sung: the words over the chords, and the player says whether it was sung
+      {
+        const { browser, page, errors } = await start({ forms: { strum: { opened: now - 9 * DAY, skipped: true }, memory: { opened: now - 9 * DAY, reached: now - 5 * DAY, at: 3 }, sung: { opened: now - 2 * DAY } } });
+        await page.setViewportSize({ width: 1280, height: 600 });
+        await page.goto(base + '?autostart#/grow/my-verse/sung');
+        await page.waitForSelector('#go');
+        await says(page, '#h1', /Sing it/);
+        const ready = `${await text(page, '#sub')} ${await fits(page)}`;
+        const line = await text(page, '#grsong, #lines, .sbar');
+        await shot(page, 'sing');
+        await page.keyboard.press('Space');
+        for (let bar = 0; bar < 2; bar++) {
+          await page.waitForFunction((n) => Number((document.querySelector('#app') as HTMLElement).dataset.bar ?? -1) >= n, bar, { timeout: 15000, polling: 15 });
+          await page.waitForTimeout(150);
+          await page.keyboard.press('n');
+        }
+        await says(page, '#h1', /Did you sing it|of \d+ bars/, 12000);
+        const asked = await text(page, '#h1');
+        await shot(page, 'sung-asks');
+        await page.keyboard.press('Space');
+        await says(page, '#h1', /Sung and played/, 3000);
+        check('sung: the words stand over the chords, the app asks whether it was sung, and yes is the form', /from 80%/.test(ready) && /Slowly now/.test(line) && asked === 'Did you sing it?' && !!(await forms(page)).sung.reached && /It has all its forms/.test(await text(page, '#sub')), `${ready} | ${line} | ${asked} | ${await text(page, '#h1')} ${await text(page, '#sub')}`);
+        check('sung: everything lies inside 1280 by 600, no script errors', (await fits(page)) === '' && !/scrolls|runs out/.test(ready) && errors.length === 0, `${ready} | ${await fits(page)} ${errors.join(' | ')}`);
+        await browser.close();
+      }
+
+      // what a song can grow into depends on the song; an address that leads nowhere says why
+      {
+        const kept = { ...review({ memory: { opened: now - DAY } }) };
+        const { browser, page, errors } = await start({ more: { reviews: { 'guitar:tom-dooley': kept, 'guitar:home-on-the-range': kept, 'guitar:my-verse': review({ strum: { opened: now - 3 * DAY, reached: now - 2 * DAY, at: 100 }, memory: { opened: now - DAY, at: 1 } }) } } });
+        const names = async (id: string): Promise<string> => {
+          await page.goto(base + '?autostart#/songs/' + id);
+          await page.waitForSelector('#sp-grow');
+          return (await page.locator('#sp-grow .grow-form b').allInnerTexts()).join(', ');
+        };
+        const plain = await names('tom-dooley');
+        const up = await names('home-on-the-range');
+        check('a song grows: one without words is never sung, one with upstrokes already gets no pattern', plain === 'As learned, With upstrokes, From memory' && up === 'As learned, From memory, Sung', `${plain} | ${up}`);
+        await page.goto(base + '?autostart#/songs/skip-to-my-lou');
+        await page.waitForSelector('#sp-grow');
+        check('a song grows: a song that is not on the shelf says what is ahead of it there', /On your shelf it goes on: with upstrokes, from memory, sung\./.test(await text(page, '#sp-grow')), await text(page, '#sp-grow'));
+        await page.goto(base + '?autostart#/grow/skip-to-my-lou/strum');
+        await says(page, 'h1', /shelf/);
+        check('a song grows: a form of a song that is not on the shelf says when it opens, and leads to the song', /opens once the song is on your shelf/.test(await text(page, 'h1')) && (await page.getAttribute('#go', 'href')) === '#/songs/skip-to-my-lou', await text(page, 'h1'));
+        // the shelf on Today and the repertoire show the forms
+        await page.goto(base + '?autostart#/');
+        await page.waitForSelector('.wsong-spine');
+        const spine = page.locator('.wsong-spine[aria-label^="My verse"]');
+        check('the shelf on Today: a song shows its forms by marks, and says them', (await spine.getAttribute('aria-label')) === 'My verse: as learned, with upstrokes. Growing: from memory.' && (await spine.locator('.wsong-marks s').count()) === 3 && (await spine.locator('.wsong-marks s.on').count()) === 1, String(await spine.getAttribute('aria-label').catch(() => 'no spine')));
+        await spine.scrollIntoViewIfNeeded().catch(() => undefined);
+        await shot(page, 'shelf');
+        await page.goto(base + '?autostart#/repertoire');
+        await page.waitForSelector('h1');
+        await shot(page, 'repertoire');
+        check('the repertoire: a song says what it has grown into and what comes', /As learned, with upstrokes\. Growing: from memory\./.test(await text(page, '#app')) && errors.length === 0, `${(await text(page, '#app .rep')).replace(/\s+/g, ' ').slice(0, 300)} ${errors.join(' | ')}`);
+        await browser.close();
+      }
+
+      // five minutes: every second evening the form takes the warm-up's place
+      for (const last of [2, 3]) {
+        const { browser, page, errors } = await start({ forms: { strum: { opened: now - 3 * DAY } }, more: { sessions: [now - DAY], progress: { ['focus:' + (today - 1)]: last } } });
+        await page.goto(base + '?autostart#/session/short');
+        await page.waitForSelector('#skip', { timeout: 8000 });
+        await page.click('#skip');
+        const grows = await page.waitForSelector('#grow', { timeout: 4000 }).then(() => true).catch(() => false);
+        check(`five minutes, a form is open and the evening before ${last === 3 ? 'had' : 'did not have'} one: ${last === 3 ? 'the warm-up' : 'the form'} comes first, after tuning`, grows === (last !== 3) && errors.length === 0 && (last === 3 || /^Step 1 of 2/i.test(await text(page, '#grkick'))), `${await text(page, '#grkick')} ${errors.join(' | ')}`);
+        await browser.close();
+      }
+
+      // German, and a phone held upright: what is said fits
+      {
+        const { browser, page, errors } = await start({ nd: 0.75, lang: 'de', forms: { strum: { opened: now - DAY }, memory: { opened: now - DAY, at: 1 }, sung: { opened: now - DAY } } });
+        const bad: string[] = [];
+        for (const [w, h] of [[1280, 600], [390, 844], [844, 390]]) {
+          await page.setViewportSize({ width: w, height: h });
+          for (const [name, route] of [['strum', 'grow/my-verse/strum'], ['memory', 'grow/my-verse/memory'], ['sung', 'grow/my-verse/sung'], ['page', 'songs/my-verse'], ['today', '']]) {
+            await page.goto(base + '?autostart#/' + route);
+            await page.waitForTimeout(700);
+            if (name === 'page') await page.locator('#sp-grow').scrollIntoViewIfNeeded();
+            const f = await fits(page);
+            if (name === 'page' || name === 'today' ? f.includes('side') : f) bad.push(`${name} ${w}: ${f}`);
+            await shot(page, `de-${name}-${w}`);
+          }
+        }
+        check('a song grows: in German, at 1280 by 600 and on a phone, nothing runs out or scrolls', bad.length === 0 && errors.length === 0, `${bad.join(' | ')} ${errors.join(' | ')}`);
+        await browser.close();
+      }
     }
   }],
   ['2f', async () => {
@@ -2447,7 +4272,7 @@ const sections: [string, () => Promise<void>][] = [
       await pickInstrument(page, 'guitar');
       await page.waitForFunction(() => document.querySelector('[data-inst="guitar"]')?.getAttribute('aria-pressed') === 'true', null, { timeout: 4000 }).catch(() => undefined);
       await page.waitForSelector('.wsong-choose h1', { timeout: 6000 }).catch(() => undefined);
-      check('german: the guitar asks for the song of the week in German', (await text(page, '.wsong-choose h1')).includes('Welchen Song') && (await text(page, '[data-week] >> nth=0')).includes('Diesen'), (await text(page, '.wsong-choose h1')).slice(0, 160));
+      check('german: the guitar asks for the song of the week in German', (await text(page, '.wsong-choose h1')) === 'Welcher Song als Nächstes?' && (await text(page, '[data-week] >> nth=0')).includes('Diesen') && /am leichtesten|liegt dir/i.test(await text(page, '.wsong-pick .kick >> nth=0')), (await text(page, '.wsong-choose h1')).slice(0, 160));
       await page.goto(base + '?autostart#/song/scarborough-fair');
       await page.waitForSelector('#h1');
       check('german: a lesson speaks German', /^(Greif|Halte|Zupf|Schlag)/.test(await h1()) && (await text(page, '.ladder')).includes('Lernen'), await h1());
@@ -2479,7 +4304,7 @@ const chosen = sections.filter(([name]) => !only || only.includes(name));
 for (const name of only?.filter((n) => !sections.some(([s]) => s === n)) ?? []) check(`E2E_ONLY names a section there is: "${name}"`, false, `the sections are ${sections.map(([s]) => s).join(', ')}`);
 const width = Math.max(1, Math.min(chosen.length, Number(process.env.E2E_JOBS) || Math.floor((cpus().length * 3) / 8)));
 // the longest first, so that the short ones fill in beside them at the end (measured: seconds each, alone)
-const LONG = ['2d', '2a', '2q', '2n', '2g', '2p', '3', '2'];
+const LONG = ['2d', '2a', '2q', '2t', '2n', '2k', '2r', '2g', '2p', '3', '2', '2w'];
 try {
   const queue = [...LONG.map((n) => chosen.find(([name]) => name === n)).filter((x): x is (typeof chosen)[number] => !!x), ...chosen.filter(([name]) => !LONG.includes(name))];
   await Promise.all(
