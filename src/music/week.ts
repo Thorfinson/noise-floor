@@ -14,6 +14,7 @@ import { dayOf, dayStart } from '../core/days';
 import { L } from '../core/i18n';
 import { store, type Instrument } from '../core/store';
 import { allPieces, allSongs, findPiece, findSong, wholeSong, type Song } from './content';
+import { madeTitle } from './duet';
 import { pieceMaterial, songMaterial, unitDe, type Material } from './material';
 import { begunAt, lineStates, nextOn, settleLines, songKey, wholeRuns, type Next } from './lines';
 import { reviewKey } from './review';
@@ -103,8 +104,8 @@ export function partSaid(name: string): string {
 
 /** The material of a song or piece by its id on an instrument. */
 export function materialOf(inst: Instrument, id: string): Material | null {
-  if (inst === 'guitar') return allSongs().some((s) => s.id === id) ? songMaterial(findSong(id)) : null;
-  if (inst === 'piano') return allPieces().some((p) => p.id === id) ? pieceMaterial(findPiece(id)) : null;
+  if (inst === 'guitar') return allSongs().some((s) => s.id === id) || madeTitle(inst, id) !== null ? songMaterial(findSong(id)) : null;
+  if (inst === 'piano') return allPieces().some((p) => p.id === id) || madeTitle(inst, id) !== null ? pieceMaterial(findPiece(id)) : null;
   return null;
 }
 

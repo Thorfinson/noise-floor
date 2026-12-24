@@ -81,6 +81,8 @@ export function songMaterial(song: Song): Material {
       const bar = song.bars[b];
       const { at, total } = noteTimes(bar.notes);
       bar.notes.forEach((n, i) => {
+        // held over from the bar before: nothing to play
+        if (n.hold) return;
         steps.push({ midis: stepMidis(n), chord: n.strum, at: u + at[i], bar: b, tab: n });
         if (!n.strum) for (const x of [n, ...(n.more ?? [])]) frets.push(x.f);
       });

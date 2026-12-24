@@ -27,7 +27,7 @@ A painted hand shows how it is done, when you ask for it: on a piece's page a ta
 - **Chords struck as a whole** where the song is strummed on the beat or lively; **broken into keys** (up and back, or rocking between bottom and top) where it is picked and calm. A song of broken chords also comes in a basic version of whole chords.
 - A song is played in the key in which its chords lie best under the hand, most of all on white keys, so it is often not in the key of its guitar version; the list says which chords it has on the guitar.
 
-A piece opens its page first, as a song does on the guitar (see [A song's page](guitar.md#a-songs-page)): hear it while its notes fall onto the keys, the chords it asks for, the way through it phrase by phrase. The lessons have the same rungs, loop, tempo, backing, recordings and performance as on the guitar (see [Guitar](guitar.md#lessons)).
+A piece opens its page first, as a song does on the guitar (see [A song's page](guitar.md#a-songs-page)): hear it while its notes fall onto the keys, the chords it asks for, the way through it phrase by phrase. Where the app knows both parts of a song, you choose at the top what you play: **Accompaniment**, **Melody** or **Both** (the melody in the right hand, a bass in the left). The lessons have the same rungs, loop, tempo, backing, recordings and performance as on the guitar (see [Guitar](guitar.md#lessons)).
 
 ## Both hands
 
@@ -38,6 +38,10 @@ That is also how the microphone can hear both. Tested on recordings of a real pi
 ### Both hands together
 
 The next step (**Pieces → Both hands together**, or the stage of that name beside the path): a melody in the right hand, and on the first beat of each bar a bass key in the left, struck at the same moment. The bass is the root of the bar's chord (I, IV or V of the key, or vi, found from the melody), or its third where the melody key lies in the root's own overtones. Tested on recordings of a real piano before it was built: a bass key with a melody key was heard as the pair 68 times of 82, never taken for the melody alone or for another bass, and every miss was a melody key at an overtone of the bass (a fifth or an octave and a fifth above it, two octaves and a third or a fifth, the seventh). The app therefore uses only distances it heard right every time (13 to 22 semitones, not 19); where none fits, the left hand rests for that bar. 91 tunes have such a version.
+
+## Playing as a team
+
+**Pieces → Play together**: the app plays the other part on the guitar while you play yours, 77 songs in all. You play the melody and the guitar strums, or you play the chords and the guitar has the melody; with both hands you play melody and bass over its strums. Your partner's notes come down in a column of their own beside yours, to the same line. The three ways to practise, the keys and the headphones are the same [as on the guitar](guitar.md#playing-as-a-team).
 
 ## Falling notes
 

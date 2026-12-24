@@ -4,7 +4,7 @@
  * the lesson is one click away. Nothing listens here: it is a page to read and to hear.
  */
 import { chooseWeek, partsOfMaterial } from '../music/week';
-import { barUnits, tuneOf, wholeTune } from '../music/accompany';
+import { barUnits, melodyWords, tuneOf, wholeTune } from '../music/accompany';
 import { songSound, type SongSound } from '../audio/songsound';
 import { dayMonth, L } from '../core/i18n';
 import { store, type Instrument } from '../core/store';
@@ -17,12 +17,14 @@ import { begunAt, lineStates, nextOn, playedWhole, wholeRuns } from '../music/li
 import { relDay, reviewKey } from '../music/review';
 import { formAsks, formsOf, formName, formViews, skipForm, takeUp, type FormId, type FormView } from '../music/forms';
 import { STRUM_PATTERNS, strumPatternOf } from '../music/strums';
-import { CHORDS, pianoChord } from '../music/theory';
+import { CHORDS, noteName, pianoChord } from '../music/theory';
+import { nameIn } from '../music/titles';
 import { guitarA4 } from '../music/tuning';
 import { $, $$, esc, go, icon, keys, type Screen } from '../ui/dom';
 import { chordBox, LEARN } from '../ui/draw';
 import { chordStill, chordViews, openHand, showMe } from '../ui/handsheet';
 import { songViews } from '../ui/handlist';
+import { duetOf, isMade, type Duet, type Role } from '../music/duet';
 import { frame } from './frame';
 import { bindWordSwitch, wordSwitch } from './wordswitch';
 
@@ -131,6 +133,18 @@ function about(id: string) {
   const flat = words && !barWords ? words.flatMap((w, k) => w.map((s) => ({ s, k }))) : [];
   const aligned = !!tune && !barWords && flat.length === tune.melody.length;
 
+  // a tune on the guitar has no chords to write out: its lines show their words, or else their notes by name
+  const syl = song && !strummed && !words ? melodyWords(m.id, m.lines.reduce((n, l) => n + l.steps.length, 0)) : null;
+  const tones: string[][] | null = song && !strummed && !words ? song.bars.map(() => []) : null;
+  const over = tones && !syl ? duetOf(inst, m.id) : null;
+  if (over?.chart.bars.some((b) => b.words)) {
+    // the words are known bar by bar only: those of the bar of the chords each bar of the tune stands over
+    barStart.forEach((u, b) => {
+      const said = over.chart.bars[over.bars.findIndex((x) => Math.abs(x - u) < 0.03)]?.words;
+      if (said) tones![b].push(said);
+    });
+  } else if (tones) m.lines.flatMap((l) => l.steps).forEach((st, i) => tones[st.bar]?.push(syl ? syl[i] : st.midis.length ? noteName(st.midis[0]).replace(/-?\d+$/, '') : (CHORDS[st.chord!]?.name ?? '')));
+
   // how far the player has come
   const lineState = lineStates(m).map((s) => ({ learned: s.learned, tempo: s.tempo, full: s.clicked }));
   const begun = begunAt(inst, m.id);
@@ -141,7 +155,7 @@ function about(id: string) {
     // with words, the chord stands where it changes; without, every bar is named (faint where it stays) so the line reads as a chart
     const change = !!c && (first || c !== m.chordOf(b - 1));
     const show = !!c && (change || !words);
-    return `<div class="sp-bar"><span class="sp-c${change ? '' : ' same'}" data-bar="${b}">${show ? esc(chordName(c!)) : ''}</span><span class="sp-w" data-b="${b}">${sung(b, words?.[b] ?? [])}</span></div>`;
+    return `<div class="sp-bar"><span class="sp-c${change ? '' : ' same'}" data-bar="${b}">${show ? esc(chordName(c!)) : ''}</span><span class="sp-w" data-b="${b}">${sung(b, (words ?? tones)?.[b] ?? [])}</span></div>`;
   };
   /** The words of a bar as they are shown: whole words of a bar, or syllables that light up one by one. */
   const sung = (b: number, ws: string[]): string => {
@@ -156,10 +170,10 @@ function about(id: string) {
     : m.lines.map((l, li) => `${named && song!.bars[l.bars[0]].part ? `<p class="sp-pt">${esc(partLabel(song!.bars[l.bars[0]].part!))}</p>` : ''}<div class="sp-line" data-line="${li}"><span class="sp-ln">${Unit} ${li + 1}</span>${l.bars.map((b, i) => cell(b, i === 0)).join('')}</div>`).join('');
   // the whole form as chips, in the order it is sung: one to click to read its words in the lines
   const rounds = `${parts.length > 1 ? `<div class="sp-form" role="group" aria-label="${L('The whole song', 'Der ganze Song')}">${parts.map((p, k) => `<button type="button" class="sp-fp${k === 0 ? ' sel' : ''}" data-k="${k}" aria-pressed="${k === 0}">${esc(p.label)}</button>`).join('')}</div>` : ''}`;
-  const both = words ? wordSwitch(id) : '';
+  const both = words || syl || over ? wordSwitch(id) : '';
   const formRow = both ? `<div class="sp-words">${rounds}${both}</div>` : rounds;
   const listenSub = tune ? L('The tune and the chords, as the song goes', 'Melodie und Akkorde, so wie der Song geht') : strummed ? L('The chords, as the song goes', 'Die Akkorde, so wie der Song geht') : L('As it is played', 'So, wie es gespielt wird');
-  return { inst, piano, song, piece, m, title, by, profile, strummed, tune, Unit, unitWord, chordName, pattern, seconds, barStart, words, barWords, flat, aligned, lineState, begun, sheet, listenSub, parts, wm, wb, wholeNotes, wholeStart, formRow, sung };
+  return { inst, piano, song, piece, m, title, by, profile, strummed, tune, Unit, unitWord, chordName, pattern, seconds, barStart, words, barWords, flat, aligned, lineState, begun, sheet, listenSub, parts, wm, wb, wholeNotes, wholeStart, formRow, sung, tones };
 }
 type About = ReturnType<typeof about>;
 
@@ -372,6 +386,23 @@ function formRows(song: Song): string {
   }</div></li>`;
 }
 
+/** Which part of the song the player takes, where the app knows both: one tap to the other version, and playing them together. */
+function partRow(d: Duet): string {
+  const name: Record<Role, string> = { chords: L('Accompaniment', 'Begleitung'), melody: L('Melody', 'Melodie'), both: L('Both', 'Beides') };
+  const theirs =
+    d.partner.inst === 'piano'
+      ? d.partner.part === 'melody'
+        ? L('The app can play the melody with you, on the piano.', 'Die App kann dazu die Melodie auf dem Klavier spielen.')
+        : L('The app can accompany you on the piano.', 'Die App kann dich dazu auf dem Klavier begleiten.')
+      : d.partner.part === 'melody'
+        ? L('The app can play the melody with you, on the guitar.', 'Die App kann dazu die Melodie auf der Gitarre spielen.')
+        : L('The app can accompany you on the guitar.', 'Die App kann dich dazu auf der Gitarre begleiten.');
+  return `<div class="sp-part"><span class="k">${L('You play', 'Du spielst')}</span><nav class="seg" aria-label="${L('Which part you play', 'Welche Stimme du spielst')}">${(['chords', 'melody', 'both'] as const)
+    .filter((r) => d.ways[r])
+    .map((r) => `<a href="#/songs/${encodeURIComponent(r === d.role ? d.id : d.ways[r]!)}"${r === d.role ? ' aria-current="true"' : ''}>${name[r]}</a>`)
+    .join('')}</nav><a class="btn" href="#/duo/${encodeURIComponent(d.id)}">${L('Play together', 'Zusammen spielen')}${icon('right')}</a><span class="note">${theirs}</span></div>`;
+}
+
 export const songPage: Screen = (root, [idParam]) => {
   // a song in its next pattern has no page of its own
   const id = baseId(idParam ?? '');
@@ -389,8 +420,8 @@ export const songPage: Screen = (root, [idParam]) => {
     if (s.barWords) {
       const t = lineWords(m, li);
       if (t) return esc(t);
-    } else if (words) {
-      const t = l.bars.flatMap((b) => words[b] ?? []).filter((w) => w && w !== '_').map((w) => (w.endsWith('-') ? w.slice(0, -1) : w + ' ')).join('').trim();
+    } else if (words || s.tones) {
+      const t = l.bars.flatMap((b) => (words ?? s.tones)![b] ?? []).filter((w) => w && w !== '_').map((w) => (w.endsWith('-') ? w.slice(0, -1) : w + ' ')).join('').trim();
       if (t) return esc(t);
     }
     if (!piano) {
@@ -432,14 +463,16 @@ export const songPage: Screen = (root, [idParam]) => {
   // any song can be made the song of the week from its page: one chosen among three, or one of the player's own.
   // Not one on the shelf: its way is through, and Today would only ask for the next one at once
   const isWeek = store.weeks.guitar?.id === m.id;
-  const weekBtn = !piano && (isWeek || !review) ? (isWeek ? `<p class="note sp-week">${L('Your song of the week.', 'Dein Song der Woche.')}</p>` : `<p class="sp-week"><button class="btn quiet" id="sp-weekbtn">${L('Make it the song of the week', 'Als Song der Woche nehmen')}</button></p>`) : '';
+  const duet = duetOf(inst, m.id);
+  const weekBtn = !piano && !isMade(m.id) && (isWeek || !review) ? (isWeek ? `<p class="note sp-week">${L('Your song of the week.', 'Dein Song der Woche.')}</p>` : `<p class="sp-week"><button class="btn quiet" id="sp-weekbtn">${L('Make it the song of the week', 'Als Song der Woche nehmen')}</button></p>`) : '';
   root.innerHTML = `<div class="page bare songp">
     <div><a class="btn quiet" href="#/songs">${icon('left')}${piano ? L('All pieces', 'Alle Stücke') : L('All songs', 'Alle Songs')}</a></div>
     <section class="paper sp-head">
       <p class="kick">${piano ? L('Piece', 'Stück') : L('Song', 'Song')}${by ? ` · ${esc(byLine(by, m.id))}` : ''}</p>
-      <h1>${esc(title)}</h1>${weekBtn}
+      <h1>${esc(duet && isMade(m.id) ? nameIn(duet.chart.id, duet.chart.title) : title)}</h1>${weekBtn}
       <p class="lede">${what} ${begun ? '' : L('Hear it once, then learn it a line at a time.', 'Hör ihn dir einmal an, dann lernst du ihn Zeile für Zeile.')}</p>
-      <div class="sp-facts"><span>${m.lines.length} ${unitWord(m.lines.length)}</span>${chords.length ? `<span>${L(`${chords.length} ${chords.length === 1 ? 'chord' : 'chords'}`, `${chords.length} ${chords.length === 1 ? 'Akkord' : 'Akkorde'}`)}: ${chords.map((c) => esc(chordName(c))).join(' ')}</span>` : ''}${pattern ? `<span>${esc(pattern.name)}</span>` : ''}<span>${s.parts.length > 1 ? L(`${clock(seconds)} with every verse`, `${clock(seconds)} mit allen Strophen`) : seconds < 90 ? L(`about ${Math.round(seconds / 5) * 5} seconds`, `etwa ${Math.round(seconds / 5) * 5} Sekunden`) : L(`about ${Math.round(seconds / 60)} minutes`, `etwa ${Math.round(seconds / 60)} Minuten`)}</span></div>
+      ${duet ? partRow(duet) : ''}
+      <div class="sp-facts"><span>${m.lines.length} ${unitWord(m.lines.length)}</span>${chords.length ? `<span>${L(`${chords.length} ${chords.length === 1 ? 'chord' : 'chords'}`, `${chords.length} ${chords.length === 1 ? 'Akkord' : 'Akkorde'}`)}: ${chords.map((c) => esc(chordName(c))).join(' ')}</span>` : ''}${pattern ? `<span>${esc(pattern.name)}</span>` : ''}<span>${s.wm ? L(`${clock(seconds)} with every verse`, `${clock(seconds)} mit allen Strophen`) : seconds < 90 ? L(`about ${Math.round(seconds / 5) * 5} seconds`, `etwa ${Math.round(seconds / 5) * 5} Sekunden`) : L(`about ${Math.round(seconds / 60)} minutes`, `etwa ${Math.round(seconds / 60)} Minuten`)}</span></div>
     </section>
 
     <section class="paper sp-listen" aria-labelledby="sp-hear">
@@ -488,7 +521,7 @@ export const songPage: Screen = (root, [idParam]) => {
               : done
                 ? L('In your repertoire already, but never played from start to end here. The next visit is all of it.', 'Schon in deinem Repertoire, aber hier noch nie von Anfang bis Ende gespielt. Beim nächsten Besuch kommt alles dran.')
                 : `${runs.held ? L(`It has held at ${runs.held}% so far. `, `Bei ${runs.held} % hat es schon gehalten. `) : ''}${L('Recorded, so you can listen back. Once it holds at full speed, it joins your repertoire: nine of ten right is enough.', 'Aufgenommen, damit du es dir anhören kannst. Hält es im vollen Tempo, kommt es in dein Repertoire: neun von zehn richtig genügen.')}`
-          }</p></div></li>
+          }</p>${duet ? `<p>${L(`Then with a partner, who takes the other part: <a href="#/duo/${encodeURIComponent(m.id)}">play together</a>.`, `Dann mit einem Partner, der die andere Stimme übernimmt: <a href="#/duo/${encodeURIComponent(m.id)}">zusammen spielen</a>.`)}</p>` : ''}</div></li>
           <li class="${review ? 'ok' : ''}"><span class="dot">${review ? icon('check') : '4'}</span><h3>${L('Keep it', 'Behalten')} <span>· ${review ? L(`next visit ${relDay(review.due)}`, `nächster Besuch ${relDay(review.due)}`) : L('it comes back in a few days', 'es kommt in ein paar Tagen wieder')}</span></h3><div class="body"><p>${L('Played from cold, without warming up, at growing gaps, so that it stays in your hands.', 'Aus dem Stand gespielt, ohne Aufwärmen, in wachsenden Abständen, damit es in deinen Händen bleibt.')}</p></div></li>
           ${s.song ? formRows(s.song) : ''}
         </ol>

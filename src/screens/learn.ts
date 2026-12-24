@@ -8,6 +8,7 @@ import type { ChordEvent, NoteEvent, ThudEvent } from '../audio/listener';
 import { engine } from '../audio/engine';
 import { backing } from '../audio/backing';
 import { renderBand, type BandHandle } from '../audio/band';
+import { partnerSound, takeEvents } from '../audio/partner';
 import { songSound } from '../audio/songsound';
 import { mixInto, strum, tone } from '../audio/synth';
 import { L } from '../core/i18n';
@@ -15,6 +16,7 @@ import { runHolds, Take, TEMPOS, type TakeStep } from '../core/playalong';
 import { saveTake, TAKE_MAX } from '../core/takes';
 import { store, type Instrument } from '../core/store';
 import { baseId, findPiece, findSong, partLabel, shapeOf, stepKeys, type Song } from '../music/content';
+import { duetOf, isMade } from '../music/duet';
 import { playedId } from '../music/forms';
 import { afterTake, afterWait, clickedLine, lineStates, nextOn, playedLine, playedThrough, playedWhole, startWork, wholeRuns, wholeTempo, type LineState, type Move, type WholeRun, type Work } from '../music/lines';
 import { pieceMaterial, songMaterial, unitDe, type Material, type Step } from '../music/material';
@@ -163,6 +165,19 @@ function lesson(root: HTMLElement, m: Material, wanted: string | undefined, ctx?
   const grown = baseId(m.id) !== m.id;
   /** a song of chords as it is sung over them: its tune (heard with H) and the words of each bar (under the tab) */
   const tune = song ? tuneOf(song) : null;
+  /** the two parts of the song, where the app knows both: a partner can play the other one */
+  const duet = duetOf(inst, m.id);
+  const partAt: number[] = [];
+  m.lines.reduce((u, l) => (partAt.push(u), u + l.units), 0);
+  const partnerPart = (): string =>
+    duet?.partner.part === 'melody'
+      ? duet.partner.inst === 'piano'
+        ? L('the melody on the piano', 'die Melodie auf dem Klavier')
+        : L('the melody on the guitar', 'die Melodie auf der Gitarre')
+      : duet?.partner.inst === 'piano'
+        ? L('the chords on the piano', 'die Akkorde auf dem Klavier')
+        : L('the chords on the guitar', 'die Akkorde auf der Gitarre');
+  const partnerSaid = (): string => cap(partnerPart());
   // the line asked for in the address (counted from 1), otherwise where the song was left
   const asked = Number(at);
   const given = Number.isInteger(asked) && asked >= 1 && asked <= n;
@@ -289,6 +304,7 @@ function lesson(root: HTMLElement, m: Material, wanted: string | undefined, ctx?
        ${m.piano ? `<p class="k">${L('The music', 'Die Noten')}</p><div class="row"><span class="seg" role="group" aria-label="${L('How the music is shown', 'Wie die Musik gezeigt wird')}"><button type="button" data-view="falling" aria-pressed="false">${L('Falling notes', 'Fallende Noten')}</button><button type="button" data-view="strip" aria-pressed="false">${L('Blocks', 'Blöcke')}</button><button type="button" data-view="staff" aria-pressed="false">${L('Staff', 'Notenzeile')}</button></span> <kbd>S</kbd></div><div class="row"><button class="btn quiet tog" id="fingersbtn" aria-pressed="true">${L('Finger numbers', 'Fingernummern')}</button><button class="btn quiet" id="gapsbtn">${L('Leave gaps', 'Lücken lassen')} <kbd>G</kbd></button><button class="btn quiet" id="namesbtn"></button></div><p class="note">${L('Falling notes are the quick way in: a bar reaches its key when its moment comes. Blocks are read from left to right. The staff is as in printed music, with the left hand on its own staff below. The names under the notes are a help to leave away: by default they go once a phrase sits.', 'Fallende Noten sind der schnelle Einstieg: Ein Balken erreicht seine Taste, wenn ihr Moment kommt. Blöcke liest du von links nach rechts. Die Notenzeile ist wie in gedruckten Noten, die linke Hand auf einem eigenen System darunter. Die Namen unter den Noten sind eine Hilfe zum Weglassen: Von selbst verschwinden sie, sobald eine Phrase sitzt.')}</p>` : ''}
        <p class="k">${L('Loop', 'Schleife')}</p><div class="row"><button class="btn quiet" id="widenl">${L('Take in the bar before', 'Takt davor dazu')} <kbd>[</kbd></button><button class="btn quiet" id="widenr">${L('Take in the bar after', 'Takt danach dazu')} <kbd>]</kbd></button></div>
        <p class="k">${L('Playing along', 'Mitspielen')}</p><div class="row"><button class="btn quiet tog" id="backbtn" aria-pressed="false">${m.piano ? L('Backing: bass and chords', 'Begleitung: Bass und Akkorde') : `<span id="bandname">${bandName()}</span>`} <kbd>A</kbd></button>${melody ? `<button class="btn quiet tog" id="wordsbtn" aria-pressed="${wordsOn.on}">${L('Words under the notes', 'Text unter den Noten')} <kbd>K</kbd></button>` : ''}${SING_ALONG[baseId(m.id)] ? `<a class="btn quiet" href="#/singalong/${encodeURIComponent(baseId(m.id))}">${L('Sing and play: the words under the chords', 'Singen und spielen: der Text unter den Akkorden')}</a>` : ''}</div><p class="note">${m.piano ? L('Headphones only: through speakers the microphone would hear the backing as your playing.', 'Nur mit Kopfhörern: Über Lautsprecher würde das Mikrofon die Begleitung als dein Spiel hören.') : L('A switches: full band for headphones, the band for speakers, the click alone.', 'A schaltet um: volle Band für Kopfhörer, die Band für Lautsprecher, nur der Klick.')}</p>
+       ${duet ? `<div class="row"><button class="btn quiet tog" id="partnerbtn" aria-pressed="false">${L(`A partner: ${partnerPart()}`, `Ein Partner: ${partnerPart()}`)} <kbd>O</kbd></button><a class="btn quiet" href="#/duo/${encodeURIComponent(m.id)}">${L('Play together, without a click', 'Zusammen spielen, ohne Klick')}</a></div><p class="note">${L('The other part of the song, in place of the band. Headphones only.', 'Die andere Stimme des Songs anstelle der Band. Nur mit Kopfhörern.')}</p>` : ''}
        <p class="k">${L('Learning a line', 'Eine Zeile lernen')}</p><div class="row"><button class="btn quiet tog" id="earbtn" aria-pressed="false">${L('By ear: notes hidden', 'Nach Gehör: Töne verdeckt')} <kbd>E</kbd></button><button class="btn quiet tog" id="imagbtn" aria-pressed="false">${L('Rest the hands: listen and imagine', 'Hände ausruhen: zuhören und vorstellen')} <kbd>I</kbd></button></div><p class="note">${L('On rung 1 the line is played first and the notes stay hidden; T shows them.', 'Auf Stufe 1 wird die Zeile zuerst vorgespielt, und die Töne bleiben verdeckt; T zeigt sie.')}</p>
        <p class="k">${L('Full speed', 'Volles Tempo')}</p><div class="row"><button class="btn quiet tog" id="perfbtn" aria-pressed="false">${L('Performance: no marks, recorded', 'Vortrag: ohne Markierungen, aufgenommen')} <kbd>V</kbd></button></div><p class="note">${L('The whole thing from the top. You say how it went before the app does, then listen back bar by bar.', 'Das Ganze von vorn. Du sagst, wie es lief, bevor die App es tut; dann hörst du es Takt für Takt an.')}</p>
      </div></details>`,
@@ -1219,6 +1235,11 @@ function lesson(root: HTMLElement, m: Material, wanted: string | undefined, ctx?
       const uEnd = range ? (after >= 0 ? gu[after] : u0) : u0;
       // a line that begins with an upbeat starts that much before the click the count leads up to
       const upbeat = range ? 0 : (m.lines[idxs[0]].clicks[0]?.u ?? 0);
+      const lead = m.count * m.beat - upbeat;
+      // the partner is made before the take is set: a whole song of it takes a moment, and nothing may begin late
+      const theirs = store.settings.partner && duet && engine.ctx ? takeEvents(duet, idxs.map((li) => ({ u: partAt[li], units: m.lines[li].units })), { from: uShift, to: uEnd, beat: m.beat, lead }) : null;
+      const partner = theirs ? partnerSound(theirs, { from: -lead, to: uEnd - uShift, unit, sr: engine.ctx!.sampleRate, a4: m.piano ? store.settings.pianoA4 : guitarA4() }) : null;
+      if (partner) start = engine.now() + 0.5;
       t0 = start + m.count * beat - upbeat * unit;
       const vol = store.settings.click;
       const low = store.settings.clickSound === 'click';
@@ -1233,7 +1254,8 @@ function lesson(root: HTMLElement, m: Material, wanted: string | undefined, ctx?
       steps.forEach((s, i) => (s.t === -1e9 ? (take!.state[i] = 'hit') : undefined));
       // the band: on the guitar under every take in time, unless the player wants the click alone; through
       // speakers it is the band arranged around what the microphone listens for (audio/band.ts)
-      if (store.settings.band !== 'click' && engine.ctx && !m.piano) {
+      if (partner) engine.playAt(t0 - lead * unit, partner, store.settings.bandVolume);
+      else if (store.settings.band !== 'click' && engine.ctx && !m.piano) {
         const chords: { u: number; id: string }[] = [];
         let was: string | undefined;
         flat.forEach((s, i) => {
@@ -1902,7 +1924,9 @@ function lesson(root: HTMLElement, m: Material, wanted: string | undefined, ctx?
     $('#loopbtn', root).setAttribute('aria-pressed', String(!!loop));
     $<HTMLButtonElement>('#widenl', root).disabled = !loop || loop.from === 0;
     $<HTMLButtonElement>('#widenr', root).disabled = !loop || loop.to === lastBar;
-    $('#backbtn', root).setAttribute('aria-pressed', String(m.piano ? store.settings.backing : store.settings.band !== 'click'));
+    const withPartner = !!duet && store.settings.partner;
+    $('#backbtn', root).setAttribute('aria-pressed', String(!withPartner && (m.piano ? store.settings.backing : store.settings.band !== 'click')));
+    root.querySelector('#partnerbtn')?.setAttribute('aria-pressed', String(withPartner));
     const bn = root.querySelector('#bandname');
     if (bn) bn.textContent = bandName();
     $('#perfbtn', root).setAttribute('aria-pressed', String(perform));
@@ -1963,6 +1987,8 @@ function lesson(root: HTMLElement, m: Material, wanted: string | undefined, ctx?
 
   /** B: the accompaniment, on or off. It is kept for next time. */
   function toggleBacking(): void {
+    // the band and the partner take turns: whoever asks for the band has the partner sit out
+    if (store.settings.partner && duet) store.settings.partner = false;
     if (!m.piano) {
       // the guitar: full band, the band for speakers, the click alone, and round again
       store.settings.band = store.settings.band === 'phones' ? 'speakers' : store.settings.band === 'speakers' ? 'click' : 'phones';
@@ -1975,6 +2001,15 @@ function lesson(root: HTMLElement, m: Material, wanted: string | undefined, ctx?
     store.save();
     extras();
     say('info', store.settings.backing ? L('Backing on: a bass and the chords under the click, from the next take. Headphones only: through speakers the microphone would hear it as your playing.', 'Begleitung an: ein Bass und die Akkorde unter dem Klick, ab dem nächsten Durchgang. Nur mit Kopfhörern: Über Lautsprecher würde das Mikrofon sie als dein Spiel hören.') : L('Backing off.', 'Begleitung aus.'));
+  }
+
+  /** O: the other part of the song, played by a partner in place of the band, or the band again. Kept for next time. */
+  function togglePartner(): void {
+    if (!duet) return;
+    store.settings.partner = !store.settings.partner;
+    store.save();
+    extras();
+    say('info', store.settings.partner ? L(`${partnerSaid()} from the next take, in time with the click. Headphones only: through speakers the microphone would hear it as your playing.`, `${partnerSaid()} ab dem nächsten Durchgang, im Takt mit dem Klick. Nur mit Kopfhörern: Über Lautsprecher würde das Mikrofon das als dein Spiel hören.`) : L('Your partner sits out.', 'Dein Partner setzt aus.'));
   }
 
   /** V: a performance of the whole thing, or back to practice. */
@@ -2040,6 +2075,7 @@ function lesson(root: HTMLElement, m: Material, wanted: string | undefined, ctx?
     '[': () => widen(-1),
     ']': () => widen(1),
     a: toggleBacking,
+    o: togglePartner,
     v: togglePerform,
     e: toggleEar,
     s: () => setView(),
@@ -2069,6 +2105,7 @@ function lesson(root: HTMLElement, m: Material, wanted: string | undefined, ctx?
   $('#widenl', root).onclick = () => widen(-1);
   $('#widenr', root).onclick = () => widen(1);
   $('#backbtn', root).onclick = toggleBacking;
+  root.querySelector('#partnerbtn')?.addEventListener('click', togglePartner);
   $('#perfbtn', root).onclick = togglePerform;
   $('#earbtn', root).onclick = toggleEar;
   $('#imagbtn', root).onclick = imagine;
@@ -2208,7 +2245,7 @@ export const songLesson: Screen = (root, [id, rung, at], ctx) => {
   // an address to a song that is not there (an own song deleted since) shows the first one, but does not
   // make it the song the session works on
   if (own === baseId(id)) {
-    if (!ctx && store.current.guitar !== own) {
+    if (!ctx && store.current.guitar !== own && !isMade(own)) {
       store.current.guitar = own;
       store.save();
     }
@@ -2221,7 +2258,7 @@ export const songLesson: Screen = (root, [id, rung, at], ctx) => {
 export const pianoLesson: Screen = (root, [id, rung, at], ctx) => {
   const piece = findPiece(id);
   if (piece.id === id) {
-    if (!ctx && store.current.piano !== piece.id) {
+    if (!ctx && store.current.piano !== piece.id && !isMade(piece.id)) {
       store.current.piano = piece.id;
       store.save();
     }

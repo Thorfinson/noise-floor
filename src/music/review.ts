@@ -16,6 +16,7 @@ import { store, type Instrument, type Review } from '../core/store';
 import { allPieces, allSongs, barKey, baseId, findPiece, findSong, phraseKey, songLines } from './content';
 import { formNews, openNext } from './forms';
 import { markWhole, playedWhole } from './lines';
+import { madeTitle } from './duet';
 import { findSongToSing, sungPhraseKey, voiceBook } from './voicebook';
 
 /** Days to the next visit after so many visits passed in a row. */
@@ -61,7 +62,14 @@ export function everything(inst: Instrument): { id: string; title: string }[] {
   return allSongs();
 }
 
-const exists = (inst: Instrument, id: string): boolean => everything(inst).some((x) => x.id === id);
+/** The title of a song by its id, a melody made from its chart (music/duet.ts) included, which stands in no list; null when there is no such song. */
+export const titleOf = (inst: Instrument, id: string): string | null => everything(inst).find((x) => x.id === id)?.title ?? madeTitle(inst, id);
+const exists = (inst: Instrument, id: string): boolean => titleOf(inst, id) !== null;
+/** The titles of an instrument's songs, looked up by id. */
+const titles = (inst: Instrument): ((id: string) => string | null) => {
+  const all = new Map(everything(inst).map((x) => [x.id, x.title]));
+  return (id) => all.get(id) ?? madeTitle(inst, id);
+};
 
 /** The last time any part of a song was measured clean. */
 export function lastPlayed(inst: Instrument, id: string): number {
@@ -85,10 +93,10 @@ export const visitWhole = (inst: Instrument, id: string): boolean => !!store.rev
 /** The songs due today: first those that slipped last time, then the longest waiting. */
 export function dueReviews(inst: Instrument, now = Date.now()): { id: string; title: string; review: Review }[] {
   const prefix = inst + ':';
-  const titles = new Map(everything(inst).map((x) => [x.id, x.title]));
+  const named = titles(inst);
   return Object.entries(store.reviews)
-    .filter(([k, r]) => k.startsWith(prefix) && isDue(r, now) && titles.has(k.slice(prefix.length)))
-    .map(([k, review]) => ({ id: k.slice(prefix.length), title: titles.get(k.slice(prefix.length))!, review }))
+    .filter(([k, r]) => k.startsWith(prefix) && isDue(r, now) && named(k.slice(prefix.length)) !== null)
+    .map(([k, review]) => ({ id: k.slice(prefix.length), title: named(k.slice(prefix.length))!, review }))
     .sort((a, b) => Number(!!b.review.relearn) - Number(!!a.review.relearn) || a.review.due - b.review.due);
 }
 
@@ -163,9 +171,9 @@ export interface RepertoireItem {
 /** What the player can play on an instrument: every song that has been played from start to end at full speed. */
 export function repertoire(inst: Instrument, now = Date.now()): RepertoireItem[] {
   const prefix = inst + ':';
-  const titles = new Map(everything(inst).map((x) => [x.id, x.title]));
+  const named = titles(inst);
   return Object.entries(store.reviews)
-    .filter(([k]) => k.startsWith(prefix) && titles.has(k.slice(prefix.length)))
+    .filter(([k]) => k.startsWith(prefix) && named(k.slice(prefix.length)) !== null)
     .map(([k, r]): RepertoireItem => {
       const id = k.slice(prefix.length);
       const recs = songSkills(inst, id).map((key) => store.skills.get(key));
@@ -174,7 +182,7 @@ export function repertoire(inst: Instrument, now = Date.now()): RepertoireItem[]
       const colds = recs.map((x) => (x?.cold && x.cold[0] === coldDay ? x.cold[1] : null)).filter((v): v is number => v !== null);
       return {
         id,
-        title: titles.get(id)!,
+        title: named(id)!,
         since: r.since,
         last: Math.max(r.last ?? 0, lastPlayed(inst, id)),
         best: Math.round(best),
