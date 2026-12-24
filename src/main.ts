@@ -33,6 +33,7 @@ import { earTraining } from './screens/ear';
 import { strumTrainer } from './screens/strum';
 import { fileAtStart, fileState } from './core/progressfile';
 import { singAlong, singAlongList } from './screens/singalong';
+import { duo } from './screens/duo';
 import { rhythmReading } from './screens/rhythm';
 import { hearingCheck } from './screens/check';
 import { slurTrainer } from './screens/slur';
@@ -74,6 +75,8 @@ const routes: Record<string, Route> = {
   ear: { screen: withIntro('ear', earTraining), mode: 'learn', audio: true },
   strum: { screen: withIntro('strumming', strumTrainer), mode: 'learn', audio: true },
   singalong: { screen: singAlong, mode: 'learn', audio: true },
+  duo: { screen: duo, mode: 'learn', audio: true },
+  duos: { screen: duo, nav: true, mode: 'learn', audio: false },
   rhythm: { screen: rhythmReading, mode: 'learn', audio: true },
   check: { screen: hearingCheck, mode: 'learn', audio: true },
   slur: { screen: withIntro('slur', slurTrainer), mode: 'learn', audio: true },
@@ -184,7 +187,7 @@ const places = (): [string, string, string][] => [
   ['progress', L('Progress', 'Fortschritt'), 'progress'],
 ];
 /** Pages that belong to a place light up its entry. */
-const PLACE_OF: Record<string, string> = { week: '', basics: 'learn', watch: 'learn', import: 'songs', repertoire: 'songs', takes: 'songs', singalongs: 'songs', compose: 'songs', trends: 'progress' };
+const PLACE_OF: Record<string, string> = { week: '', basics: 'learn', watch: 'learn', import: 'songs', repertoire: 'songs', takes: 'songs', singalongs: 'songs', duos: 'songs', compose: 'songs', trends: 'progress' };
 
 /**
  * The toolbox: tuner, metronome, drone, chords and the hearing check, opened over whatever page is on show (Q,
@@ -334,6 +337,8 @@ function route(): void {
     ear: L('By ear', 'Nach Gehör'),
     strum: L('Strumming', 'Anschlagen'),
     singalong: L('Sing and play', 'Singen und spielen'),
+    duo: L('Playing together', 'Zusammen spielen'),
+    duos: L('Playing together', 'Zusammen spielen'),
     rhythm: L('Reading rhythm', 'Rhythmus lesen'),
     check: L('Hearing check', 'Hörcheck'),
     slur: L('Hammer-on and pull-off', 'Hammer-on und Pull-off'),

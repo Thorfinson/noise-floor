@@ -21,7 +21,7 @@ Every move the app makes by itself shows a countdown, and <kbd>Esc</kbd> stays w
 
 ## A song's page
 
-A song in the list (and **Your song** on the start page) opens its page first (`#/songs/<id>`), in three parts:
+A song in the list (and **Your song** on the start page) opens its page first (`#/songs/<id>`). Where the app knows both parts of a song, you choose at the top which one you play, **Accompaniment** or **Melody**: each has its own lines, records and place in the repertoire. **Play together** has the app play the other one (see [Playing as a team](#playing-as-a-team)). Below that the page has three parts:
 
 1. **Hear it first.** The tune sung over the strummed chords, slower or as written, the tune or the chords each on or off; the words light up as they are sung, the chord over them as it comes. A song the app has no tune for yet plays its chords alone and says so, with a link that searches for a recording (on YouTube, in a new tab; nothing is sent until you click it).
 2. **What it asks of you.** Its chords, those you can already play and those that are new (each with the way to learn it first), its strumming as arrows over the count, and how a line of strums is written.
@@ -45,6 +45,7 @@ When a line has gone clean on rung 1, the lesson does not move on by itself: it 
 | − + | The tempo in steps of 5 %, from 25 % up to 125 % (beyond the song's own speed, to have room to spare). |
 | L | **Loop:** the bars on show go round and round with the click, one bar counted in, until L again. **[** and **]** take in the bar before or after. Clean bars are measured as on rung 2; after three clean runs in a row the tempo rises by 5 % (**Settings → in a loop the tempo rises by itself** is on by default). |
 | A | **Backing:** a soft bass and the chords under the click. For headphones only: through speakers the microphone would hear it as playing. |
+| O | **A partner:** the other part of the song, on the piano, in place of the band, from the next take on. For headphones only. |
 | E | **By ear:** on rung 1 the line is played first and its notes stay hidden; T shows them. |
 | V | **Performance:** the whole song from the top at full speed with no marks while you play. Afterwards you say how many slips you heard (0 to 3) before the app says how it heard it; both are kept, so that you can see how your own ear and the app's compare. |
 | P | Listen back to the recording of the take. |
@@ -105,6 +106,24 @@ In the song list they are tagged "exercise" and have a filter of their own. The 
 ## Sing and play
 
 **Songs → Sing and play** (`#/singalong/…`, also from a song's **More**): the chords of a song over its words, four bars a line, with the click counted in; under headphones the melody to sing to, or a backing. The app listens to the guitar only, and a bar turns green when its chord was heard in it. Nothing is measured: on real recordings with a singer mixed in as loud as the guitar, the chord of 94 % of the stretches was still heard, but 13 % of the strums were covered by the voice (5 % without it). Seven songs: Oh! Susanna, Skip to My Lou, Auld Lang Syne, Jingle Bells, La Cucaracha, Drunken Sailor and Amazing Grace. As the last form of a song that [grows](levels.md#a-song-grows), every strummed song with words can be sung, also one pasted as a chord sheet: from 80 %, and at the end the app asks whether you sang.
+
+## Playing as a team
+
+**Songs → Play together** (`#/duos`, also from a song's page and from **More** in a lesson): you play one part of a song and the app the other, always on the other instrument. On the guitar you strum the chords and the piano plays the melody, or you play the melody and the piano accompanies you; [on the piano](piano.md#playing-as-a-team) it is the other way round. **S** swaps the parts. There are 83 such songs for the guitar and 77 for the piano. A tune that has no chords in the app has no accompaniment.
+
+Your partner's part stands in plum over yours. After the count-in there is no click: your partner is the time (**C** puts a click under it).
+
+| Key | Way | What it trains |
+|---|---|---|
+| 1 | **Together** | listening while you play. Afterwards you see how far apart you typically were, in thousandths of a second. Duos who have practised a piece play some 30 to 50 apart. |
+| 2 | **Two bars alone** | keeping the time yourself: after every four bars your partner is silent for two and comes back on the beat. The result says how close you met again. |
+| 3 | **You lead** | leading: your partner follows your tempo, also when you slow down at the end. The result shows the tempo you took. |
+
+**H** plays both parts before a run; after a run played into the microphone it plays the recording of the two of you. **−** and **+** set the tempo.
+
+Say at the top right whether you hear your partner through headphones or speakers. **Only with headphones is anything measured.** Through speakers the microphone hears both of you: in a trial with simulated speakers, 9 to 14 of 16 strums were still heard over a piano melody, against 14 without it. That is too few to judge you by, so there you simply play together, and *You lead* is not offered.
+
+A steady distance between you and your partner may be the computer's own delay, so it is not held against you: what counts is how far your notes stray from their usual place.
 
 ## Reading rhythm
 

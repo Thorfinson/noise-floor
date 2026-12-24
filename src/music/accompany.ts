@@ -167,6 +167,13 @@ export const singAlongSongs = (): Song[] => allSongs().filter((s) => !!SING_ALON
  * to sing with words; null when it has none, or when its notes are not the sung ones one for one.
  */
 export function melodyWords(id: string, notes: number): string[] | null {
+  // a melody made from a song of chords (duet.ts) has the words that stand over those chords
+  const over = /^(.*)~(?:keys-)?tune(?:~together)?$/.exec(id)?.[1];
+  if (over) {
+    const song = allSongs().find((s) => s.id === over);
+    const syl = song ? sheet(song)?.words.flat() : undefined;
+    return syl?.length === notes ? syl : null;
+  }
   const v = voiceBook().find((x) => x.from === id || x.from === `${id}~keys`);
   if (!v || !LYRICS[v.id]) return null;
   const syl = v.phrases.flatMap((_, k) => syllables(v.id, k));

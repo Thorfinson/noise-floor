@@ -3382,6 +3382,71 @@ const sections: [string, () => Promise<void>][] = [
       await browser.close();
     }
   }],
+  ['2z', async () => {
+    // 2z. playing as a team: the two parts of a song, a run through with the partner, the partner in a lesson
+    {
+      const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--lang=en-US'] });
+      const errors: string[] = [];
+      const visit = async <T>(route: string, settings: Record<string, unknown>, wait: string, fn: (page: Page) => Promise<T>): Promise<T> => {
+        const ctx = await browser.newContext({ viewport: { width: 1366, height: 650 } });
+        await ctx.addInitScript((s) => localStorage.setItem('noise-floor/v1', JSON.stringify(s)), { settings: { mic: false, practiceInstrument: true, lang: 'en', lessonHowOff: { guitar: true, piano: true }, ...settings } });
+        const page = await ctx.newPage();
+        page.on('pageerror', (e) => errors.push(e.message));
+        await page.goto(base + '?autostart#/' + route);
+        await page.waitForSelector(wait, { timeout: 8000 }).catch(() => undefined);
+        await page.waitForTimeout(300);
+        try {
+          return await fn(page);
+        } finally {
+          await ctx.close();
+        }
+      };
+      const txt = (p: Page, sel: string): Promise<string> => p.locator(sel).first().innerText({ timeout: 3000 }).catch(() => '');
+
+      const parts = await visit('songs/i-saw-three-ships-chords', { instrument: 'guitar' }, '.sp-part', async (p) => {
+        const on = await txt(p, '.sp-part [aria-current]');
+        await p.click('.sp-part nav a:not([aria-current])');
+        await p.waitForTimeout(500);
+        return { on, then: await txt(p, '.sp-part [aria-current]'), lines: await p.locator('.sp-line').count(), duo: await p.locator('.sp-part > a').getAttribute('href') };
+      });
+      check('two parts: the song page switches between accompaniment and melody, and leads to playing together', parts.on === 'Accompaniment' && parts.then === 'Melody' && parts.lines > 1 && parts.duo === `#/duo/${encodeURIComponent('i-saw-three-ships-chords~tune')}`, JSON.stringify(parts));
+      const team = await visit('duo/i-saw-three-ships-chords', { instrument: 'guitar', partnerEars: 'phones' }, '#go', async (p) => {
+        await p.keyboard.press(' ');
+        // plays each strum on its moment, as the partner reaches it
+        const over = await p.evaluate(
+          () =>
+            new Promise<boolean>((done) => {
+              const t0 = performance.now();
+              let last = '-1';
+              const look = (): void => {
+                if (!document.querySelector<HTMLElement>('#end')!.hidden) return done(true);
+                if (performance.now() - t0 > 40000) return done(false);
+                const s = document.querySelector('[data-step]')?.getAttribute('data-step') ?? '-1';
+                if (s !== last && s !== '-1') document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));
+                last = s;
+                setTimeout(look, 4);
+              };
+              look();
+            }),
+        );
+        const best = await p.evaluate(() => (JSON.parse(localStorage.getItem('noise-floor/v1') ?? '{}').progress ?? {})['duo:guitar:i-saw-three-ships-chords']);
+        const said = await txt(p, '#fbk');
+        await p.keyboard.press('s');
+        await p.waitForTimeout(500);
+        return { over, best, said, swapped: await p.evaluate(() => location.hash) };
+      });
+      check('playing together: a run through to its end, how close it was, and the parts swapped', team.over && team.best > 0 && team.best <= 50 && /of 16 came in time/.test(team.said) && decodeURIComponent(team.swapped).startsWith('#/duo/i-saw-three-ships-chords~tune'), JSON.stringify(team));
+      const mate = await visit('song/clementine/2/1', { instrument: 'guitar' }, '#more', async (p) => {
+        await p.keyboard.press('o');
+        await p.keyboard.press(' ');
+        await p.waitForTimeout(1500);
+        return { on: await p.locator('#partnerbtn').getAttribute('aria-pressed'), head: await txt(p, '#h1') };
+      });
+      check('a lesson: O has a partner play the other part from the next take on', mate.on === 'true' && /Get ready/.test(mate.head), JSON.stringify(mate));
+      check('playing as a team: no script errors', errors.length === 0, errors.join(' | '));
+      await browser.close();
+    }
+  }],
   ['2e', async () => {
     // 2e. the encore takes turns: the swap on Today, then Freestyle and Dares as the last step of the session
     {

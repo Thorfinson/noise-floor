@@ -241,9 +241,15 @@ export function tabLine(t: TabLine, p: Palette, big = false): Drawn {
     if (bar.chord && !strummed) names.push({ x: x0 + 14, text: bar.chord });
     starts.push({ u: u0, x: x0 + BAR_LEAD * scale });
     const words = t.barWords?.[b]?.trim();
-    if (words) said.push({ x: x0 + 14, w: (Math.max(1, times[b].total) + BAR_PAD) * scale - 22, text: words, cur: bar.notes.some((_, j) => t.look(n + j) === 'cur') });
+    if (words) said.push({ x: x0 + 14, w: (Math.max(1, times[b].total) + BAR_PAD) * scale - 22, text: words, cur: bar.notes.filter((x) => !x.hold).some((_, j) => t.look(n + j) === 'cur') });
     bar.notes.forEach((note, j) => {
       const x = x0 + (BAR_LEAD + times[b].at[j]) * scale;
+      // held over from the bar before: its fret in brackets, and it is no step
+      if (note.hold) {
+        const y = top + (5 - note.s) * gap;
+        h += `<text x="${x}" y="${y + fs * 0.29}" class="tn held" text-anchor="middle" style="font-size:${(fs * 0.8).toFixed(1)}px;paint-order:stroke;stroke:${p.bg};stroke-width:7px" fill="${p.faint}">(${note.f})</text>`;
+        return;
+      }
       const look = t.look(n);
       const ink = look === 'done' ? p.good : look === 'miss' ? p.bad : look === 'off' ? p.line : p.text;
       const stroke = strokeOf[b]?.[j];

@@ -1,6 +1,7 @@
 /** What there is to play: songs for guitar, pieces for piano, finger patterns and chord pairs. */
 import { L } from '../core/i18n';
 import { store } from '../core/store';
+import { tunePiece, tuneSong } from './duet';
 import { pianoBook } from './pianobook';
 import { SONGBOOK } from './songbook';
 import { SONG_WORDS } from './songwords';
@@ -25,11 +26,13 @@ export interface TabNote {
   strum?: string;
   /** a strum made on the way up: the hand comes back across the thin strings */
   up?: boolean;
+  /** nothing is struck here: the note of this string and fret goes on over the bar line */
+  hold?: boolean;
 }
 
 export const tabMidi = (n: TabNote): number => OPEN_STRINGS[n.s] + n.f;
 /** Every pitch of a plucked step; any of them counts when the app listens. A strum has none. */
-export const stepMidis = (n: TabNote): number[] => (n.strum ? [] : [tabMidi(n), ...(n.more ?? []).map(tabMidi)]);
+export const stepMidis = (n: TabNote): number[] => (n.strum || n.hold ? [] : [tabMidi(n), ...(n.more ?? []).map(tabMidi)]);
 
 /** Where a pitch sits in open position: the highest string that has it within the first four frets. */
 export const midiToTab = (midi: number): TabNote => place(midi);
@@ -351,7 +354,7 @@ export function grownVersion(song: Song): Song | null {
 export const allSongs = (): Song[] => [...SONGS, ...SONGS.map(basicVersion).filter((s): s is Song => !!s), ...store.songs];
 /** A song by its id, also in its next strumming pattern (grownId); the first one when there is none of that id. */
 export const findSong = (id: string | undefined): Song => {
-  const base = id ? allSongs().find((s) => s.id === baseId(id)) : undefined;
+  const base = id ? (allSongs().find((s) => s.id === baseId(id)) ?? tuneSong(id)) : undefined;
   return (base && id !== base.id ? grownVersion(base) : null) ?? base ?? SONGS[0];
 };
 /** Skill a bar measures. Bars over the same chord share one; melody bars have one each. A song in its next pattern measures the chords of the song. */
@@ -359,7 +362,7 @@ export const barKey = (song: Song, bar: number): string => `bar:${baseId(song.id
 
 /** Bars shown side by side as one line: more of them when the bars are short. A new part always begins a new line. */
 export function songLines(song: Song): number[][] {
-  const steps = song.bars.reduce((sum, b) => sum + b.notes.length, 0) / Math.max(1, song.bars.length);
+  const steps = song.bars.reduce((sum, b) => sum + b.notes.filter((n) => !n.hold).length, 0) / Math.max(1, song.bars.length);
   const per = steps <= 3 ? 4 : steps <= 6 ? 2 : 1;
   const lines: number[][] = [];
   song.bars.forEach((b, i) => {
@@ -702,7 +705,7 @@ export function harmonize(notes: { u: number; len: number; midi: number }[], bar
 /** How far above the bass the melody key may lie: the distances the real recordings were tested at and passed. */
 export const TOGETHER_GAPS = [13, 22];
 
-export function togetherVersion(p: PianoPiece): PianoPiece | null {
+export function togetherVersion(p: PianoPiece, own?: ({ root: number; tones: number[] } | null)[]): PianoPiece | null {
   if ((p.kind ?? 'melody') !== 'melody' || p.of || p.custom || !p.bar || p.hand === 'left hand') return null;
   const bar = p.bar;
   const flat: { u: number; len: number; midi: number; k: number; i: number }[] = [];
@@ -710,7 +713,8 @@ export function togetherVersion(p: PianoPiece): PianoPiece | null {
   p.phrases.forEach((ph, k) => ph.forEach((n, i) => (flat.push({ u, len: n.len ?? 1, midi: n.midi, k, i }), (u += n.len ?? 1))));
   const lead = p.leads?.[0] ?? 0;
   const bars = Math.ceil((u - lead) / bar - 1e-6);
-  const roots = harmonize(flat, bar, lead, bars);
+  // the song's own chords where they are known, otherwise the ones the tune asks for
+  const roots = own ?? harmonize(flat, bar, lead, bars);
   if (!roots) return null;
   const bassAt = new Map<string, number>();
   roots.forEach((chord, b) => {
@@ -748,11 +752,11 @@ let withHands: PianoPiece[] | null = null;
 export const allPieces = (): PianoPiece[] => {
   if (!withHands) {
     const book = [...PIANO_PIECES, ...pianoBook()];
-    withHands = [...book, ...book.map(handsVersion).filter((p): p is PianoPiece => !!p), ...book.map(togetherVersion).filter((p): p is PianoPiece => !!p)];
+    withHands = [...book, ...book.map(handsVersion).filter((p): p is PianoPiece => !!p), ...book.map((p) => togetherVersion(p)).filter((p): p is PianoPiece => !!p)];
   }
   return [...withHands, ...store.pieces];
 };
-export const findPiece = (id: string | undefined): PianoPiece => allPieces().find((p) => p.id === id) ?? PIANO_PIECES[0];
+export const findPiece = (id: string | undefined): PianoPiece => allPieces().find((p) => p.id === id) ?? (id ? tunePiece(id) : null) ?? PIANO_PIECES[0];
 
 const sameAs = new WeakMap<PianoPiece, number[]>();
 /** Skill a phrase measures. Phrases that are note for note the same share one: the first of them. */

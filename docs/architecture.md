@@ -14,6 +14,7 @@ src/audio        hearing and sounding
   synth.ts         synthesized guitar, piano and singing voice (for the practice instrument and the tests)
   backing.ts       the soft bass and chords under playing along
   wav.ts           reading and writing sound files, resampling for listening back
+  partner.ts       the other part of a song, played by the app: its notes one by one, or as one sound
   songsound.ts     a song as it sounds, to hear before learning it: its tune sung over its strums, any speed, any lines
 src/core         state and measures, without drawing
   skills.ts        measured skill: kinds, thresholds, levels, rusty, due again, the first value of a day, the course of days
@@ -21,6 +22,7 @@ src/core         state and measures, without drawing
   takes.ts         the recordings of the player, kept in IndexedDB at 16 kHz
   days.ts          local days and weeks
   playalong.ts     playing along with the click: what was on time
+  together.ts      playing with a partner: a clock that can follow the player, and how close the two were
   singing.ts       a sung note held, how steady a tone was, the range of a voice, moving a song into it
   i18n.ts          the two languages
   progressfile.ts  your progress in a file of your own choosing, written after every change, read when newer
@@ -45,6 +47,7 @@ src/music        what is played
   season.ts        which songs are winter songs, and when it is their time
   wordlang.ts      the language a song's words are shown in, where it has them in two
   harmony.ts       a second voice a third below a tune
+  duet.ts          the two parts of a song and how they lie over each other; melodies made from the tune over the chords
   accompany.ts     a song's words over its chords bar by bar, the words under the notes of a tune, a song's tune (tuneOf)
   tunes.ts         the tunes of songs of chords that have no words, laid over their bars
   rhythms.ts       the rhythms to read, in note values, level by level
@@ -72,6 +75,7 @@ src/screens      one file per screen or family of screens; each is a function (r
   strum.ts         the strumming trainer; rhythm.ts reading rhythm; slur.ts hammer-on and pull-off
   round.ts         a round of a song with the band and the chart going dark, shared by dares.ts and grow.ts
   grow.ts          a song of the shelf in its next form (#/grow/<id>/<strum|memory|sung>), and the step of the session
+  duo.ts           playing as a team: the player one part of a song, the app the other
   singalong.ts     sing and play: the chords over the words; check.ts the hearing check
   repertoire.ts    the repertoire and the recordings; trends.ts the course over weeks; habit.ts the week and the plan
   tools.ts         the tools page, the metronome, the drone, the chord library; compose.ts your own song, playing freely

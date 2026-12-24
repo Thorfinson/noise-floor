@@ -218,7 +218,8 @@ export function fingering(phrases: number[][]): number[][] {
   return phrases.map((p) => p.map(() => out[k++]));
 }
 
-const fingered = (phrases: PianoNote[][]): PianoNote[][] => {
+/** The phrases with the fingering worked out for them. */
+export const fingered = (phrases: PianoNote[][]): PianoNote[][] => {
   const fg = fingering(phrases.map((p) => p.map((x) => x.midi)));
   return phrases.map((p, i) => p.map((x, k) => ({ ...x, fg: fg[i][k] })));
 };

@@ -3,6 +3,7 @@ import { RHYTHM_LEVELS } from './rhythms';
 import { L } from '../core/i18n';
 import { PATTERNS } from '../game/stride';
 import { allPieces, allSongs, FINGER_PATTERNS, PIANO_PATTERNS, PIANO_SCALES } from './content';
+import { madeTitle } from './duet';
 import { KNOWN_FROM } from './songbook';
 import { STRUM_PATTERNS } from './strums';
 import { chordName, CHORDS, pianoChord } from './theory';
@@ -78,7 +79,7 @@ export function skillLabel(key: string): string {
     const pattern = FINGER_PATTERNS.find((p) => p.id === id)?.name ?? a;
     return L(`${pattern} pattern`, `Muster ${pattern}`);
   }
-  const title = allSongs().find((s) => s.id === a)?.title ?? allPieces().find((p) => p.id === a)?.title ?? a;
+  const title = allSongs().find((s) => s.id === a)?.title ?? allPieces().find((p) => p.id === a)?.title ?? madeTitle('guitar', a) ?? madeTitle('piano', a) ?? a;
   const onKeys = a.endsWith('~keys') || a.endsWith('~keys-basic');
   return L(
     `${title}${onKeys ? ' (piano)' : ''}, ${CHORDS[b] ? CHORDS[b].name + ' bar' : b?.startsWith('p') ? 'phrase ' + b.slice(1) : 'bar ' + (b ?? '').slice(1)}`,

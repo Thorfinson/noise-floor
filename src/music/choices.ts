@@ -34,7 +34,8 @@ import { chordKey, LEVELS, pairKey, pieceProfile, piecesByDifficulty, readiness,
 import { settleLines, songKey } from './lines';
 import { LYRICS } from './lyrics';
 import { OPEN_CHORDS } from './path';
-import { everything, lineCount, repertoire } from './review';
+import { isMade } from './duet';
+import { everything, lineCount, repertoire, titleOf } from './review';
 import { inSeason, isWinter } from './season';
 import { isGerman } from './winter';
 import { isFolk, taste } from './songbook';
@@ -141,7 +142,8 @@ function begunSongs(inst: Instrument, shelf: Set<string>): string[] {
   const ids = new Set<string>();
   for (const k of Object.keys(settleLines())) if (k.startsWith(`${inst}:`)) ids.add(k.slice(inst.length + 1));
   for (const k of Object.keys(store.skills.data)) if (k.startsWith('bar:')) ids.add(k.split(':')[1]);
-  return everything(inst).filter((x) => ids.has(x.id) && !shelf.has(x.id)).map((x) => x.id);
+  const made = [...ids].filter((id) => titleOf(inst, id) !== null && isMade(id));
+  return [...everything(inst).filter((x) => ids.has(x.id)).map((x) => x.id), ...made].filter((id) => !shelf.has(id));
 }
 
 /** The song that was begun, left for another, and has come furthest: it can be gone on with where it stands. */
@@ -152,7 +154,7 @@ export function underWay(inst: Instrument): { id: string; title: string; said: s
   const riffs = new Set(inst === 'guitar' ? allSongs().filter((s) => s.exercise).map((s) => s.id) : []);
   const songs = begunSongs(inst, shelfOf(inst)).filter((id) => id !== now && !riffs.has(id));
   const best = songs.map((id) => ({ id, s: standOf(inst, id) })).filter((x): x is { id: string; s: Stand } => !!x.s).sort((a, b) => far(b.s) - far(a.s))[0];
-  return best ? { id: best.id, title: everything(inst).find((x) => x.id === best.id)!.title, said: standSaid(inst, best.s) } : null;
+  return best ? { id: best.id, title: titleOf(inst, best.id)!, said: standSaid(inst, best.s) } : null;
 }
 
 /** The open chords ring and four of their changes run at 30 a minute: a player who starts beyond the easy songs. */

@@ -61,6 +61,10 @@ export interface Settings {
   band: 'phones' | 'speakers' | 'click';
   /** how loud the band plays, 0..1 */
   bandVolume: number;
+  /** how the player hears a partner who plays the other part of a song (screens/duo.ts); '' until they have said */
+  partnerEars: '' | 'phones' | 'speakers';
+  /** in a lesson the other part of the song plays along instead of the band (headphones) */
+  partner: boolean;
   /**
    * How strongly the speakers reach the microphone on this computer, in each frequency band the listener takes the
    * band off in (src/audio/echo.ts, ECHO_BANDS): learned by the speaker test (the hearing check). Empty until then.
@@ -297,7 +301,7 @@ interface Saved {
 const KEY = 'noise-floor/v1';
 /** Where saved data that could not be read is kept aside, so that the next save does not wipe it out. */
 export const ASIDE_KEY = 'noise-floor/v1-unreadable';
-const DEFAULTS: Settings = { a4: 440, pianoA4: 440, buzz: 0.5, mic: true, deviceId: '', practiceInstrument: false, strumSelect: true, instrument: 'guitar', click: 0.5, clickSound: 'tick', chimes: 0.5, ring: 0.05, ringTypical: 0, smallShapes: true, mutePause: true, latency: -1, lang: '', voiceLow: 0, voiceHigh: 0, voiceTol: 50, weekGoal: 4, backing: false, band: 'speakers', bandVolume: 0.7, bandCoupling: [], uiScale: 1, leftHanded: false, hands: 'hand', capo: 0, tuning: 'standard', autoTempo: true, pianoView: 'falling', fallFingers: true, fallSaid: {}, noteNames: 'auto', voiceHelp: 0, recordTakes: true, lessonHowOff: {}, wordsIn: {} };
+const DEFAULTS: Settings = { a4: 440, pianoA4: 440, buzz: 0.5, mic: true, deviceId: '', practiceInstrument: false, strumSelect: true, instrument: 'guitar', click: 0.5, clickSound: 'tick', chimes: 0.5, ring: 0.05, ringTypical: 0, smallShapes: true, mutePause: true, latency: -1, lang: '', voiceLow: 0, voiceHigh: 0, voiceTol: 50, weekGoal: 4, backing: false, band: 'speakers', bandVolume: 0.7, partnerEars: '', partner: false, bandCoupling: [], uiScale: 1, leftHanded: false, hands: 'hand', capo: 0, tuning: 'standard', autoTempo: true, pianoView: 'falling', fallFingers: true, fallSaid: {}, noteNames: 'auto', voiceHelp: 0, recordTakes: true, lessonHowOff: {}, wordsIn: {} };
 
 /*
  * What is read back (from this browser, a backup or a progress file) is checked field by field before the app
@@ -371,7 +375,7 @@ const shape =
   };
 const all = <T>(fields: { [K in keyof T]-?: Check<T[K]> }): Check<T> => shape(fields, Object.keys(fields) as (keyof T)[]);
 
-const tabNote: Check<TabNote> = shape<TabNote>({ s: within(0, 5), f: within(0, 30), fg: num, len: positive, more: (v) => list(tabNote, true)(v), strum: str, up: bool }, ['s', 'f']);
+const tabNote: Check<TabNote> = shape<TabNote>({ s: within(0, 5), f: within(0, 30), fg: num, len: positive, more: (v) => list(tabNote, true)(v), strum: str, up: bool, hold: bool }, ['s', 'f']);
 const bar = shape<Bar>({ chord: str, notes: list(tabNote, true), part: str, words: str }, ['notes']);
 const wordRows: Check<string[][]> = (v) => (Array.isArray(v) && v.every((r) => Array.isArray(r) && r.every((x) => typeof x === 'string')) ? (v as string[][]) : undefined);
 const song = shape<Song>({ id, title: str, by: str, noteDur: positive, beat: positive, bars: some(list(bar, true)), custom: bool, of: id, exercise: bool, guitarOnly: bool, form: list(str, true), verses: dict(wordRows), formNames: list(str, true) }, ['id', 'title', 'noteDur', 'beat', 'bars']);
@@ -413,6 +417,8 @@ const SETTINGS: { [K in keyof Settings]-?: Check<Settings[K]> } = {
   backing: bool,
   band: oneOf('phones', 'speakers', 'click'),
   bandVolume: within(0, 1),
+  partnerEars: oneOf('', 'phones', 'speakers'),
+  partner: bool,
   bandCoupling: (v) => (Array.isArray(v) && v.length <= 32 && v.every((x) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 1e4) ? (v as number[]) : undefined),
   uiScale: within(1, 1.3),
   leftHanded: bool,
